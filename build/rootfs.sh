@@ -10,6 +10,8 @@ IMG=build/icpc.qcow2
 SIZE=${SIZE:-6G}
 USER_NAME=${USER_NAME:-accuber}
 
+apt-get update -qq
+apt-get install -y -qq debootstrap qemu-utils curl ca-certificates >/dev/null
 need() { command -v "$1" >/dev/null || { echo "missing: $1"; exit 1; }; }
 need debootstrap
 need qemu-img
