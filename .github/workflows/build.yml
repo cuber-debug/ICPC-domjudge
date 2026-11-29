@@ -11,7 +11,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build rootfs
-        run: sudo bash -x build/rootfs.sh 2>&1 | tail -80
+        run: |
+          set +e
+          sudo bash -x build/rootfs.sh > /tmp/build.log 2>&1
+          rc=$?
+          tail -60 /tmp/build.log
+          echo "exit=$rc"
+          exit $rc
       - name: Split image
         run: bash build/split.sh
       - uses: actions/upload-artifact@v4
