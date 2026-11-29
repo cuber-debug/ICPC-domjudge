@@ -15,8 +15,9 @@ jobs:
           set +e
           sudo bash -x build/rootfs.sh > /tmp/build.log 2>&1
           rc=$?
-          tail -60 /tmp/build.log
-          echo "exit=$rc"
+          tail -40 /tmp/build.log
+          msg=$(grep -vE '^\+' /tmp/build.log | grep -v '^$' | tail -3 | tr '\n' ' | ')
+          echo "::error title=rootfs failed ($rc)::$msg"
           exit $rc
       - name: Split image
         run: bash build/split.sh
