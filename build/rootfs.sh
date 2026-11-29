@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Build the guest image: Debian 12 + XFCE + VS Code + Chromium + our contest stack.
+# Run as root on a Debian/Ubuntu host with debootstrap. Output: build/icpc.qcow2
+set -euo pipefail
+
+REL=bookworm
+MIRROR=${MIRROR:-https://mirrors.tuna.tsinghua.edu.cn/debian}
+ROOT=build/rootfs
+IMG=build/icpc.qcow2
+SIZE=${SIZE:-6G}
+USER_NAME=${USER_NAME:-accuber}
+
+need() { command -v "$1" >/dev/null || { echo "missing: $1"; exit 1; }; }
+need debootstrap
+need qemu-img
+
+rm -rf "$ROOT"
+mkdir -p build
+debootstrap --arch=amd64 --variant=minbase "$REL" "$ROOT" "$MIRROR"
+
+mount -t proc /proc "$ROOT/proc" 2>/dev/null || true
+cat > "$ROOT/etc/apt/sources.list" <<SRC
+deb $MIRROR $REL main contrib non-free non-free-firmware
+deb $MIRROR ${REL}-updates main contrib non-free non-free-firmware
+deb $MIRROR-security ${REL}-security main contrib non-free non-free-firmware
+SRC
+
+cat > "$ROOT/tmp/setup.sh" <<'SETUP'
+set -eux
+export DEBIAN_FRONTEND=noninteractive
+apt-get update
+apt-get install -y --no-install-recommends \
+  xfce4 xfce4-terminal lightdm-gtk-greeter lightdm \
+  chromium spice-vdagent qemu-guest-agent \
+  curl ca-certificates gnupg sudo git python3 python3-venv python3-pip \
+  nginx mariadb-server php8.2-fpm php8.2-cli php8.2-mbstring php8.2-intl \
+  php8.2-curl php8.2-xml php8.2-zip php8.2-gd php8.2-mysql composer unzip \
+  build-essential g++ jq sqlite3 poppler-utils fonts-noto-cjk
+# VS Code (desktop build)
+curl -fsSL https://packages.microsoft.com/keys/microsoft.asc \
+  | gpg --dearmour -o /usr/share/keyrings/ms.gpg
+echo "deb [arch=amd64 signed-by=/usr/share/keyrings/ms.gpg] https://packages.microsoft.com/repos/code stable main" \
+  > /etc/apt/sources.list.d/vscode.list
+apt-get update && apt-get install -y code
+# autologin + clipboard daemon
+sed -i 's/^#\?autologin-user=.*/autologin-user=accuber/' /etc/lightdm/lightdm.conf || true
+systemctl enable lightdm nginx mariadb
+SETUP
+
+chroot "$ROOT" /bin/bash /tmp/setup.sh
+# copy the contest stack assembled in this repository (see build/stack/)
+if [ -d build/stack ]; then
+  cp -a build/stack/. "$ROOT/opt/"
+fi
+umount "$ROOT/proc" 2>/dev/null || true
+
+qemu-img create -f qcow2 "$IMG" "$SIZE"
+echo "next: attach $IMG to a helper VM, copy the rootfs in, first-boot script wires services"

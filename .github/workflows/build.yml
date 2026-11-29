@@ -1,0 +1,31 @@
+name: build
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build rootfs
+        run: sudo bash build/rootfs.sh
+      - name: Split image
+        run: bash build/split.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: image
+          path: build/out/
+
+  launcher:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r launcher/requirements.txt
+      - run: pyinstaller launcher/icpc.spec --distpath dist
+      - uses: actions/upload-artifact@v4
+        with: { name: launcher, path: dist/ }
