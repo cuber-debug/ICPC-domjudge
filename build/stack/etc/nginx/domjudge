@@ -1,0 +1,51 @@
+upstream domjudge {
+    server unix:/var/run/php-fpm-domjudge.sock;
+}
+
+map $http_x_forwarded_proto $fastcgi_param_https_variable {
+    default $https;
+    https 'on';
+}
+
+server {
+    location = /qoj-board.js {
+        proxy_pass http://127.0.0.1:8090/api/official.json.js;
+        add_header Cache-Control "no-store, no-cache, must-revalidate" always;
+        expires off;
+    }
+
+    location = /qoj-status.js {
+        proxy_pass http://127.0.0.1:8090/api/official.js;
+        proxy_set_header Host $host;
+        add_header Cache-Control "no-store, no-cache, must-revalidate" always;
+        expires off;
+    }
+
+    location = /public { return 302 /login; }
+    location ^~ /public { return 404; }
+    listen 80;
+    location = / { return 302 /team; }
+    listen [::]:80;
+    server_name localhost;
+
+    root /opt/domjudge/domserver/webapp/public;
+    index index.php;
+    charset utf-8;
+    send_timeout 36000s;
+
+    location / {
+        try_files $uri $uri/ /index.php$is_args$args;
+    }
+
+    location ~ \.php$ {
+        try_files $uri =404;
+        fastcgi_pass domjudge;
+        fastcgi_index index.php;
+        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+        include fastcgi_params;
+    }
+
+    location ~ /\.ht {
+        deny all;
+    }
+}

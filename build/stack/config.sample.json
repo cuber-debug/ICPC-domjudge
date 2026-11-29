@@ -1,0 +1,16 @@
+{
+  "cid": 6,
+  "qoj_cid": 1865,
+  "alias": "QOJ1865",
+  "our_team": "kkt",
+  "interval": 60,
+  "lang": "cpp",
+  "auto_register": true,
+  "registered": false,
+  "register_url": "https://qoj.ac/contest/1865/virtual/register",
+  "duration_min": 300,
+  "start": "2026-11-29 19:32",
+  "initialized_for": 1865,
+  "registered_at": "2026-11-28 21:52:49",
+  "official_url": "https://board.xcpcio.com/icpc/49th/shenyang?group=official"
+}

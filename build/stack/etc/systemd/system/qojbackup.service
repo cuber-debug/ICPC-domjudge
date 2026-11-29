@@ -1,0 +1,6 @@
+[Unit]
+Description=ICPC local backup snapshot
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/qojbackup

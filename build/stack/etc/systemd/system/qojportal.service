@@ -1,0 +1,15 @@
+[Unit]
+Description=QOJ contest portal (statements, submit, standings)
+After=network.target
+
+[Service]
+Type=simple
+User=accuber
+WorkingDirectory=/opt/qojportal
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/home/accuber/.qojenv/.venv/bin/python /opt/qojportal/qojportal.py
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

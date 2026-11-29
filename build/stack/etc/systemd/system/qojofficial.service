@@ -1,0 +1,8 @@
+[Unit]
+Description=Fetch official (xcpcio) standings into the local cache
+
+[Service]
+Type=oneshot
+Environment=HOME=/home/accuber
+Environment=PLAYWRIGHT_BROWSERS_PATH=/home/accuber/.cache/ms-playwright
+ExecStart=/home/accuber/.qojenv/.venv/bin/python /opt/qojconsole/fetch_official.py

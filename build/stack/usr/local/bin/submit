@@ -1,0 +1,62 @@
+#!/home/accuber/.qojenv/.venv/bin/python
+"""Submit to the local DOMjudge as the currently bound team (no credentials)."""
+import argparse
+import json
+import subprocess
+import sys
+import time
+import urllib.request
+
+ENDPOINT = "http://127.0.0.1:8090/api/cli-submit"
+MYCNF = "/opt/qojjudge/.my.cnf"
+
+RESULT = {"0": "AC", "1": "WA", "2": "TLE", "3": "MLE", "4": "OLE",
+          "5": "RE", "6": "CE", "7": "JUDGE-FAILED"}
+COLOR = {"AC": "\033[1;32mAC\033[0m", "WA": "\033[1;31mWA\033[0m",
+         "TLE": "\033[1;33mTLE\033[0m", "MLE": "\033[1;33mMLE\033[0m",
+         "OLE": "\033[1;33mOLE\033[0m", "RE": "\033[1;35mRE\033[0m",
+         "CE": "\033[1;35mCE\033[0m", "JUDGE-FAILED": "\033[1;37mJUDGE-FAILED\033[0m"}
+
+
+def sql(query):
+    out = subprocess.run(
+        ["mysql", "--defaults-file=" + MYCNF, "-N", "-B", "domjudge", "-e", query],
+        capture_output=True, text=True)
+    return (out.stdout or "").strip()
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--problem", required=True)
+    ap.add_argument("--language", default="cpp")
+    ap.add_argument("--no-wait", action="store_true")
+    ap.add_argument("--timeout", type=int, default=180)
+    ap.add_argument("file")
+    a = ap.parse_args()
+
+    src = open(a.file, "rb").read().decode("utf-8", "replace")
+    lang = {"c++": "cpp", "cpp": "cpp", "c": "c", "java": "java",
+            "py": "py3", "py3": "py3", "python3": "py3"}.get(
+                a.language.lower(), a.language.lower())
+
+    body = json.dumps({"problem": a.problem, "language": lang, "code": src}).encode()
+    req = urllib.request.Request(ENDPOINT, data=body,
+                                 headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            res = json.loads(r.read().decode())
+    except Exception as exc:                       # noqa: BLE001
+        print("submit failed: %s" % exc)
+        return 2
+    if not res.get("ok"):
+        print("submit failed: %s" % res.get("error"))
+        return 2
+
+    sid = res["submitid"]
+    print("submitted to DOMjudge: submission %d (qoj.ac 判题中…)" % sid)
+    return 0  # verdict appears in DOMjudge; do not poll here
+
+
+
+if __name__ == "__main__":
+    sys.exit(main())

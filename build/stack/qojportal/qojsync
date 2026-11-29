@@ -1,0 +1,335 @@
+#!/home/accuber/.qojenv/.venv/bin/python
+"""qojsync — pull a QOJ contest into a local ICPC workspace.
+
+  qojsync init https://qoj.ac/contest/4694
+  qojsync init 4694 --dir wuhan
+  qojsync update            # refresh statements/PDFs in the current workspace
+  qojsync login             # (re)open the login page and store cookies
+  qojsync rank [--team accuber] [--html out.html]
+"""
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import qojapi as Q
+
+CHROME = os.path.expanduser("~/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome")
+PROFILE = os.path.expanduser("~/.qoj/profile")
+
+TEMPLATE_CPP = """#include <bits/stdc++.h>
+using namespace std;
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+
+    return 0;
+}
+"""
+
+TASKS = {
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "build",
+            "type": "shell",
+            "command": "g++ -std=c++17 -O2 -Wall -Wextra -o /tmp/${fileBasenameNoExtension} ${file}",
+            "group": {"kind": "build", "isDefault": True},
+            "problemMatcher": ["$gcc"],
+        },
+        {
+            "label": "run",
+            "type": "shell",
+            "command": "/tmp/${fileBasenameNoExtension} < ${fileDirname}/${fileBasenameNoExtension}.in 2>/dev/null || /tmp/${fileBasenameNoExtension}",
+            "dependsOn": "build",
+            "group": "test",
+            "presentation": {"reveal": "always", "panel": "shared"},
+        },
+        {
+            "label": "submit",
+            "type": "shell",
+            "command": "/usr/local/bin/submit --problem ${fileBasenameNoExtension} --language=cpp ${file}",
+            "dependsOn": "build",
+            "presentation": {"reveal": "always", "panel": "shared", "clear": True},
+            "problemMatcher": [],
+        },
+        {
+            "label": "rank",
+            "type": "shell",
+            "command": "/usr/local/bin/qojsync rank --team accuber",
+            "problemMatcher": [],
+        },
+    ],
+}
+
+
+def slugify(s):
+    s = re.sub(r"[^A-Za-z0-9]+", "-", s).strip("-").lower()
+    return s[:60] or "contest"
+
+
+def write_workspace(meta, root, s, want_pdf=True, attachments=False):
+    os.makedirs(os.path.join(root, "src"), exist_ok=True)
+    os.makedirs(os.path.join(root, "statements"), exist_ok=True)
+    with open(os.path.join(root, "contest.json"), "w") as f:
+        json.dump(meta, f, ensure_ascii=False, indent=1)
+
+    for p in meta["problems"]:
+        letter = p["letter"]
+        src = os.path.join(root, "src", "%s.cpp" % letter)
+        if not os.path.exists(src):
+            with open(src, "w") as f:
+                f.write(TEMPLATE_CPP)
+        if want_pdf:
+            pdf = os.path.join(root, "statements", "%s.pdf" % letter)
+            if not os.path.exists(pdf) or os.path.getsize(pdf) < 1000:
+                got = Q.download_statement_pdf(s, meta["cid"], p["pid"], pdf)
+                print("  %-3s %-55s %s" % (letter, p["title"][:55],
+                                           "pdf ok" if got else "pdf FAILED"), flush=True)
+            else:
+                print("  %-3s %-55s cached" % (letter, p["title"][:55]), flush=True)
+        if attachments:
+            zpath = os.path.join(root, "statements", "%s-attachments.zip" % letter)
+            if not os.path.exists(zpath):
+                got = Q.download_attachments(s, meta["cid"], p["pid"], zpath)
+                if got:
+                    print("     attachments -> %s" % zpath, flush=True)
+
+    vs = os.path.join(root, ".vscode")
+    os.makedirs(vs, exist_ok=True)
+    with open(os.path.join(vs, "tasks.json"), "w") as f:
+        json.dump(TASKS, f, indent=4)
+    with open(os.path.join(vs, "settings.json"), "w") as f:
+        json.dump({"files.associations": {"*.cpp": "cpp"},
+                   "C_Cpp.default.cppStandard": "c++17",
+                   "editor.tabSize": 4}, f, indent=4)
+
+    lines = ["# %s" % meta["name"], "",
+             "- QOJ: %s" % meta["url"],
+             "- scoreboard: %s/results/%s" % (Q.QOJ, meta["alias"]),
+             "- synced: %s" % meta["synced"], "",
+             "| # | problem | PDF | QOJ |", "|---|---|---|---|"]
+    for p in meta["problems"]:
+        lines.append("| %s | %s | statements/%s.pdf | %s/contest/%d/problem/%d |"
+                     % (p["letter"], p["title"], p["letter"], Q.QOJ, meta["cid"], p["pid"]))
+    lines += ["", "## usage", "",
+              "```bash",
+              "g++ -std=c++17 -O2 -o /tmp/a A.cpp && /tmp/a < A.in",
+              "submit --problem a --language=cpp A.cpp",
+              "qojsync rank --team accuber",
+              "```"]
+    with open(os.path.join(root, "README.md"), "w") as f:
+        f.write("\n".join(lines) + "\n")
+
+
+def cmd_init(a):
+    cid = Q.contest_id(a.url)
+    s = Q.session()
+    print("fetching contest %d ..." % cid, flush=True)
+    html = Q.fetch_contest(s, cid)
+    probs = Q.parse_contest(html, cid)
+    if not probs:
+        raise Q.QOJError("no problems parsed — cookie expired or contest is private")
+    name = Q.contest_name(html)
+    alias = Q.contest_alias(html, cid)
+    meta = {"cid": cid, "alias": alias, "name": name, "url": "%s/contest/%d" % (Q.QOJ, cid),
+            "synced": time.strftime("%Y-%m-%d %H:%M:%S"), "problems": probs}
+    root = a.dir or os.path.join(Q.WORKROOT, "%d-%s" % (cid, slugify(name)))
+    root = os.path.abspath(root)
+    os.makedirs(root, exist_ok=True)
+    print("%s  (%d problems, alias %s)" % (name, len(probs), alias), flush=True)
+    write_workspace(meta, root, s, want_pdf=not a.no_pdf, attachments=a.attachments)
+    print("\nworkspace: %s" % root)
+    print("  src/A.cpp ... src/%s.cpp" % probs[-1]["letter"])
+    print("  statements/A.pdf ...")
+    return root
+
+
+def cmd_update(a):
+    meta, root = find_meta()
+    if not meta:
+        sys.exit("no contest.json here")
+    s = Q.session()
+    html = Q.fetch_contest(s, meta["cid"])
+    probs = Q.parse_contest(html, meta["cid"])
+    meta["problems"] = probs or meta["problems"]
+    meta["name"] = Q.contest_name(html) or meta.get("name", "")
+    meta["alias"] = Q.contest_alias(html, meta["cid"]) or meta.get("alias", "")
+    meta["synced"] = time.strftime("%Y-%m-%d %H:%M:%S")
+    write_workspace(meta, root, s, want_pdf=not a.no_pdf, attachments=a.attachments)
+    print("updated %s" % root)
+
+
+def find_meta(start=None):
+    d = os.path.abspath(start or os.getcwd())
+    while True:
+        p = os.path.join(d, "contest.json")
+        if os.path.exists(p):
+            with open(p) as f:
+                return json.load(f), d
+        nd = os.path.dirname(d)
+        if nd == d:
+            return None, None
+        d = nd
+
+
+def cmd_login(a):
+    """Open a real Chrome (passes Cloudflare), fill the form, store cookies."""
+    if not os.path.exists(CHROME):
+        sys.exit("chrome not found at %s" % CHROME)
+    try:
+        import urllib.request
+        urllib.request.urlopen("http://127.0.0.1:9222/json/version", timeout=2)
+        print("reusing running chrome (cdp 9222)")
+    except Exception:
+        env = dict(os.environ)
+        env.setdefault("DISPLAY", ":0")
+        env.setdefault("XAUTHORITY", "/run/user/%d/gdm/Xauthority" % os.getuid())
+        subprocess.Popen([CHROME, "--user-data-dir=" + PROFILE,
+                          "--remote-debugging-port=9222", "--no-first-run",
+                          "--no-default-browser-check", "--no-sandbox",
+                          "--disable-blink-features=AutomationControlled",
+                          "--window-size=1280,800", "https://qoj.ac/login"],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         start_new_session=True, env=env)
+        time.sleep(8)
+    from playwright.sync_api import sync_playwright
+    user = os.environ.get("QOJ_USER", "")
+    pwd = os.environ.get("QOJ_PASS", "")
+    cred = os.path.expanduser("~/.qoj/creds.json")
+    if (not user or not pwd) and os.path.exists(cred):
+        try:
+            with open(cred) as f:
+                c = json.load(f)
+            user = user or c.get("user", "")
+            pwd = pwd or c.get("password", "")
+        except Exception:
+            pass
+    user = user or "accuber"
+    with sync_playwright() as p:
+        b = p.chromium.connect_over_cdp("http://127.0.0.1:9222")
+        ctx = b.contexts[0]
+        page = ctx.pages[0]
+        if not a.url or "qoj.ac" not in page.url:
+            page.goto("https://qoj.ac/login", wait_until="domcontentloaded", timeout=90000)
+        page.wait_for_selector('input[name="username"]', state="visible", timeout=300000)
+        page.click('input[name="username"]')
+        page.type('input[name="username"]', user, delay=40)
+        page.click('input[type="password"]')
+        page.type('input[type="password"]', pwd, delay=40)
+        page.keyboard.press("Enter")
+        time.sleep(4)
+        ck = ctx.cookies()
+        os.makedirs(os.path.dirname(Q.COOKIE_FILE), exist_ok=True)
+        with open(Q.COOKIE_FILE, "w") as f:
+            json.dump(ck, f, ensure_ascii=False, indent=1)
+        names = sorted({c["name"] for c in ck})
+        print("cookies:", names)
+        if "__Host-UOJREMEMBER" in names:
+            print("long-lived remember cookie stored -> %s" % Q.COOKIE_FILE)
+        else:
+            print("WARNING: no __Host-UOJREMEMBER; session may expire")
+
+
+def cmd_rank(a):
+    meta, root = find_meta()
+    cid = Q.contest_id(a.contest) if a.contest else (meta or {}).get("cid")
+    if not cid:
+        sys.exit("no contest found")
+    alias = a.alias or (meta or {}).get("alias") or "QOJ%d" % cid
+    s = Q.session()
+    html = Q.standings_table(s, alias)
+    if a.html:
+        with open(a.html, "w") as f:
+            f.write(html)
+        print("saved %s" % a.html)
+    header, rows = Q.standings_rows(html)
+    if not rows:
+        sys.exit("no standings rows parsed; header=%s" % header)
+
+    letters, prob_idx = [], []
+    for i, h in enumerate(header):
+        tok = h.split()[0] if h.split() else ""
+        if len(tok) == 1 and tok.isupper():
+            letters.append(tok)
+            prob_idx.append(i)
+    solved_i = next((i for i, h in enumerate(header) if h.startswith("Solved")), len(header) - 2)
+    pen_i = next((i for i, h in enumerate(header) if h.startswith("Penalty")), len(header) - 1)
+
+    def fmt(cells):
+        rank = cells[0] if cells else ""
+        name = cells[1] if len(cells) > 1 else ""
+        solved = cells[solved_i] if solved_i < len(cells) else ""
+        pen = cells[pen_i] if pen_i < len(cells) else ""
+        line = "%-5s %-26s %-6s %-8s" % (rank, name[:26], solved, pen)
+        if a.full:
+            line += " | " + " ".join("%s=%s" % (l, cells[i] if i < len(cells) else "")
+                                     for l, i in zip(letters, prob_idx))
+        return line
+
+    print("%-5s %-26s %-6s %-8s" % ("rank", "team", "solved", "penalty")
+          + (" | per-problem" if a.full else ""))
+    print("-" * (46 + (20 if a.full else 0)))
+    shown = 0
+    if a.team:
+        for r in rows:
+            if a.team.lower() in " ".join(r[:2]).lower():
+                print(fmt(r))
+                shown += 1
+                if shown >= a.limit:
+                    break
+        if shown == 0:
+            print("team %r not in this contest's standings — showing top %d:" % (a.team, a.limit))
+    if shown == 0:
+        for r in rows[: a.limit]:
+            print(fmt(r))
+
+
+def cmd_domjudge(a):
+    here = os.path.dirname(os.path.realpath(__file__))
+    return subprocess.call([sys.executable, os.path.join(here, "djimport.py")])
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="qojsync")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("init", help="sync a contest into a local workspace")
+    p.add_argument("url", help="https://qoj.ac/contest/4694 or 4694")
+    p.add_argument("--dir", help="workspace directory")
+    p.add_argument("--no-pdf", action="store_true")
+    p.add_argument("--attachments", action="store_true")
+    p.set_defaults(func=cmd_init)
+
+    p = sub.add_parser("update", help="refresh the current workspace")
+    p.add_argument("--no-pdf", action="store_true")
+    p.add_argument("--attachments", action="store_true")
+    p.set_defaults(func=cmd_update)
+
+    p = sub.add_parser("login", help="store fresh QOJ cookies")
+    p.add_argument("--url", action="store_true")
+    p.set_defaults(func=cmd_login)
+
+    p = sub.add_parser("rank", help="print the QOJ scoreboard")
+    p.add_argument("--team")
+    p.add_argument("--alias")
+    p.add_argument("--contest")
+    p.add_argument("--html")
+    p.add_argument("--limit", type=int, default=20)
+    p.add_argument("--full", action="store_true", help="show per-problem cells")
+    p.set_defaults(func=cmd_rank)
+
+    p = sub.add_parser("domjudge", help="import this contest (problems + PDF statements) into DOMjudge")
+    p.set_defaults(func=cmd_domjudge)
+
+    a = ap.parse_args()
+    a.func(a)
+
+
+if __name__ == "__main__":
+    main()

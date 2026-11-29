@@ -1,0 +1,16 @@
+[Unit]
+Description=Capture QOJ credentials from a real browser login
+After=network.target
+
+[Service]
+Type=simple
+User=accuber
+Environment=DISPLAY=:0
+Environment=XAUTHORITY=/run/user/1000/gdm/Xauthority
+Environment=HOME=/home/accuber
+ExecStart=/home/accuber/.qojenv/.venv/bin/python /opt/qojcapture/qojcapture.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,321 @@
+#!/home/accuber/.qojenv/.venv/bin/python
+"""Import/sync QOJ contest into DOMjudge (contest + problems with PDF statements)."""
+import datetime
+import io
+import json
+import os
+import re
+import sys
+import zipfile
+import traceback
+import time
+
+import requests
+
+BASE = "http://localhost/api/v4"
+AUTH = ("admin", "KcUZrQeWM5V4Izkd")
+try:
+    _cfg0 = json.load(open("/etc/qojmirror/config.json"))
+    WS = os.environ.get("QOJ_WS") or "/home/accuber/icpc/c%s" % _cfg0.get("qoj_cid")
+except Exception:
+    WS = "/home/accuber/icpc/wuhan"
+STMT_DIR = "/home/accuber/.qojenv/statements"
+
+S = requests.Session()
+S.auth = AUTH
+S.headers["Accept"] = "application/json"
+
+COLORS = ["#e6194b", "#3cb44b", "#ffe119", "#4363d8", "#f58231", "#911eb4",
+          "#46f0f0", "#f032e6", "#bcf60c", "#fabebe", "#008080", "#e6beff",
+          "#9a6324"]
+
+
+def call(method, path, **kw):
+    if "json" in kw:
+        payload = kw.pop("json")
+        kw["data"] = {"json": json.dumps(payload)}
+    r = S.request(method, BASE + path, **kw)
+    if r.status_code >= 300:
+        return {"__error__": "%s %s -> %s %s" % (method, path, r.status_code, r.text[:300])}
+    txt = r.text.strip()
+    if not txt:
+        return {}
+    try:
+        return r.json()
+    except Exception:
+        return {"__text__": txt}
+
+
+CHROME = "/home/accuber/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome"
+
+
+def html_to_pdf(cid, pid, letter, browser=None):
+    """Render just the statement article to PDF (MathJax via CDN)."""
+    import json
+    import tempfile
+    import urllib.parse
+
+    os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", "/home/accuber/.cache/ms-playwright")
+    from playwright.sync_api import sync_playwright
+
+    url = ("https://qoj.ac/contest/%d/problem/%d/statement/zh_cn" % (int(cid), int(pid)))
+    html = None
+    try:
+        import json as _json
+        from curl_cffi import requests as _creq
+        ss = _creq.Session(impersonate="chrome")
+        ss.headers.update({"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) "
+                                         "AppleWebKit/537.36 (KHTML, like Gecko) "
+                                         "Chrome/131.0.0.0 Safari/537.36"})
+        try:
+            ck = _json.load(open("/home/accuber/.qoj/cookies.json"))
+            if isinstance(ck, dict):
+                ck = [ck]
+            for c in ck:
+                ss.cookies.set(c.get("name"), c.get("value"))
+        except Exception:
+            pass
+        for lang in ("zh_cn", "default"):
+            _qc = cid
+            try:
+                import json as _json
+                with open("/etc/qojmirror/config.json") as _f:
+                    _qc = int(_json.load(_f).get("qoj_cid") or cid)
+            except Exception:
+                pass
+            r = ss.get("https://qoj.ac/contest/%d/problem/%d/statement/%s"
+                       % (int(_qc), int(pid), lang), timeout=40)
+            print("%s: %s -> %s len=%d article=%s" % (
+                letter, lang, r.status_code, len(r.text),
+                "uoj-article" in r.text), flush=True)
+            if r.status_code == 200 and "uoj-article" in r.text:
+                html = r.text
+                break
+    except Exception as exc:  # noqa: BLE001
+        print("%s: fetch failed: %s" % (letter, str(exc)[:150]), flush=True)
+
+    if not html:
+        print("%s: no statement html" % letter, flush=True)
+        traceback.print_exc()
+        return None
+
+    # keep only the article body
+    try:
+        from bs4 import BeautifulSoup
+        soup = BeautifulSoup(html, "lxml")
+        art = soup.select_one(".uoj-article")
+        if art is None:
+            print("%s: no .uoj-article in html" % letter, flush=True)
+            return None
+        inner = art.decode_contents()
+        title_el = soup.select_one("title")
+        title = title_el.get_text() if title_el else letter
+    except Exception as exc:  # noqa: BLE001
+        print("%s: parse failed: %s" % (letter, str(exc)[:150]), flush=True)
+        return None
+
+    page_html = """<!doctype html><html><head><meta charset="utf-8">
+<base href="https://qoj.ac/">
+<title>%(title)s</title>
+<style>
+body{font-family:"Noto Serif CJK SC","DejaVu Serif",serif;font-size:15px;line-height:1.7;
+     margin:0;padding:0;color:#000}
+h1,h2,h3{font-family:"Noto Sans CJK SC",sans-serif}
+pre{background:#f6f8fa;border:1px solid #d0d7de;border-radius:4px;padding:8px 10px;
+    white-space:pre-wrap;word-break:break-word;font-size:13px}
+code{font-family:"DejaVu Sans Mono",monospace}
+table{border-collapse:collapse;margin:8px 0}
+table td,table th{border:1px solid #999;padding:3px 8px}
+img{max-width:100%%}
+</style>
+<script>
+window.MathJax = {tex:{inlineMath:[['$','$'],['\\\\(','\\\\)']],displayMath:[['$$','$$'],['\\\\[','\\\\]']]},
+                  svg:{fontCache:'local'}, startup:{typeset:true}};
+</script>
+<script src="http://127.0.0.1:8090/mj.js"></script>
+</head><body>%(body)s</body></html>""" % {"title": title, "body": inner}
+
+    tmp = tempfile.mkdtemp(prefix="stmt")
+    src = os.path.join(tmp, "p.html")
+    with open(src, "w", encoding="utf-8") as f:
+        f.write(page_html)
+    out = os.path.join(tmp, "%s.pdf" % letter)
+
+    try:
+        br = browser
+        _pw = None
+        if br is None:
+            _pw = sync_playwright().start()
+            br = _pw.chromium.launch(headless=True, args=["--no-sandbox"])
+        if True:
+            page = br.new_page()
+            page.goto("file://" + src, wait_until="load", timeout=60000)
+            try:
+                page.wait_for_function(
+                    "window.MathJax && MathJax.typesetPromise ? true : false",
+                    timeout=30000)
+                page.evaluate("async () => { await MathJax.typesetPromise(); }")
+            except Exception as _e:
+                print("%s: mathjax not ready: %s" % (letter, str(_e)[:80]))
+            try:
+                page.wait_for_function(
+                    "() => !document.body.innerText.includes('$')", timeout=30000)
+            except Exception:
+                pass
+            if page.evaluate("document.body.innerText.includes('$')"):
+                raise RuntimeError("statement still has bare $ (mathjax failed)")
+            page.pdf(path=out, format="A4", print_background=True,
+                     margin={"top": "14mm", "bottom": "14mm",
+                             "left": "12mm", "right": "12mm"})
+            page.close()
+            if _pw is not None:
+                br.close()
+                _pw.stop()
+        if os.path.getsize(out) > 1000:
+            print("%s: PDF_FROM_PAGE (%d bytes, article+mathjax)"
+                  % (letter, os.path.getsize(out)), flush=True)
+            return out
+    except Exception as exc:  # noqa: BLE001
+        print("%s: playwright pdf failed: %s" % (letter, str(exc)[:200]), flush=True)
+    return None
+
+
+def statement_limits(pid):
+    p = os.path.join(STMT_DIR, "%d.html" % pid)
+    if not os.path.exists(p):
+        return None, None
+    h = open(p, encoding="utf-8", errors="ignore").read()
+    tl = re.search(r"Time Limit:\s*([\d.]+)\s*s", h)
+    ml = re.search(r"Memory Limit:\s*(\d+)\s*MB", h)
+    return (int(round(float(tl.group(1)))) if tl else None,
+            int(ml.group(1)) if ml else None)
+
+
+def make_zip(letter, pid, title, timelimit, memlimit, pdf_path):
+    buf = io.BytesIO()
+    _t = " ".join(str(title).split()).replace("=", "-")
+    ini = "\n".join([
+        "name=%s" % _t,
+        "timelimit=%d" % timelimit,
+        "externalid=qoj-%d" % pid,
+        "short-name=%s" % letter,
+        "color=%s" % COLORS[(ord(letter) - 65) % len(COLORS)],
+        "points=1",
+        "allow_submit=true",
+        "allow_judge=true",
+        "",
+    ])
+    yaml = "\n".join([
+        'name: "%s"' % title.replace('"', "'"),
+        "limits:",
+        "  memory: %d" % memlimit,
+        "validation: default",
+        "",
+    ])
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("domjudge-problem.ini", ini)
+        z.writestr("problem.yaml", yaml)
+        if pdf_path:
+            with open(pdf_path, "rb") as f:
+                z.writestr("problem_statement/problem.pdf", f.read())
+    buf.seek(0)
+    return buf
+
+
+def main():
+    cfg = json.load(open(os.path.join(WS, "contest.json")))
+    cid_qoj = cfg["cid"]
+    shortname = "qoj%d" % cid_qoj
+    problems = cfg["problems"]
+
+    cid = None
+    for c in call("GET", "/contests") or []:
+        if isinstance(c, dict) and c.get("shortname") == shortname:
+            cid = c["id"]
+    if cid is None:
+        start = (datetime.datetime.now().astimezone()
+                 - datetime.timedelta(minutes=5)).isoformat(timespec="seconds")
+        body = {
+            "formal_name": cfg.get("name") or shortname,
+            "name": cfg.get("name") or shortname,
+            "shortname": shortname,
+            "id": shortname,
+            "start_time": start,
+            "duration": "5:00:00.000",
+            "penalty_time": 20,
+            "scoreboard_freeze_duration": "1:00:00.000",
+        }
+        res = call("POST", "/contests",
+                   files={"json": ("contest.json", json.dumps(body).encode(), "application/json")})
+        if isinstance(res, dict) and "__error__" in res:
+            print("CREATE CONTEST FAILED:", res["__error__"])
+            return 1
+        for c in call("GET", "/contests") or []:
+            if isinstance(c, dict) and c.get("shortname") == shortname:
+                cid = c["id"]
+        print("contest created: cid=%s" % cid)
+    else:
+        print("contest exists: cid=%s" % cid)
+
+    have = {}
+    for cp in call("GET", "/contests/%s/problems" % cid) or []:
+        if isinstance(cp, dict):
+            have[cp.get("short_name") or cp.get("label")] = cp.get("id")
+
+    ok = 0
+    print("FN", html_to_pdf.__module__, html_to_pdf.__code__.co_firstlineno, flush=True)
+    fn_module = html_to_pdf.__module__
+    from playwright.sync_api import sync_playwright
+    _pw_main = sync_playwright().start()
+    _br_main = _pw_main.chromium.launch(headless=True, args=["--no-sandbox"])
+    for p in problems:
+        time.sleep(3)  # QOJ rate limit
+        letter, title = p["letter"], p["title"]
+        pid = p.get("pid")
+        if not pid:
+            try:
+                import subprocess as _sp
+                _q = ("SELECT pr.externalid FROM contestproblem cp JOIN problem pr "
+                      "ON pr.probid = cp.probid WHERE cp.cid = %d AND cp.shortname = '%s'"
+                      % (int(cid), letter))
+                _out = _sp.run(["mysql", "-N", "-B", "domjudge", "-e", _q],
+                               capture_output=True, text=True).stdout.strip()
+                if _out:
+                    pid = int(re.sub(r"\D", "", _out.splitlines()[0]))
+            except Exception as _e:
+                print("DBG pid lookup failed %s: %s" % (letter, _e))
+        if not pid:
+            print("%s: cannot resolve qoj pid, skipped" % letter)
+            continue
+        pdf = os.path.join(WS, "statements", "%s.pdf" % letter)
+        print("DBG WS=%s %s pid=%s exists=%s" % (WS, letter, pid, os.path.exists(pdf)))
+        if not os.path.exists(pdf):
+            pdf = html_to_pdf(cid, pid, letter, browser=_br_main)
+            if not pdf:
+                print("%s: NO_PDF (page fallback failed) -> importing without statement" % letter)
+        tl, ml = statement_limits(pid)
+        tl = tl or 1
+        ml = ml or 1024
+        buf = make_zip(letter, pid, title, tl, ml, pdf)
+        data = {}
+        if letter in have:
+            data["problem"] = str(have[letter])
+        res = call("POST", "/contests/%s/problems" % cid, data=data,
+                   files={"zip": ("%s.zip" % letter, buf.getvalue(), "application/zip")})
+        if isinstance(res, dict) and "__error__" in res:
+            print("%s FAILED: %s" % (letter, res["__error__"][:200]))
+            continue
+        ok += 1
+        print("%s ok (tl=%ss ml=%sMB) probid=%s" % (letter, tl, ml, res.get("problem_id")))
+
+    print("\n=== %d/%d problems in contest %s ===" % (ok, len(problems), cid))
+    for cp in call("GET", "/contests/%s/problems" % cid) or []:
+        if isinstance(cp, dict):
+            print("  %s  %-55s tl=%s" % (cp.get("short_name") or cp.get("label"),
+                                         (cp.get("name") or "")[:55], cp.get("time_limit")))
+    print("\nteam UI: http://localhost/team   jury UI: http://localhost/jury")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

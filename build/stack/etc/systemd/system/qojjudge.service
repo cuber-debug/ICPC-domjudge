@@ -1,0 +1,16 @@
+[Unit]
+Description=DOMjudge <-> qoj.ac judging bridge
+After=mariadb.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=accuber
+Environment=DJ_CID=2
+Environment=QOJ_CID=4694
+ExecStart=/home/accuber/.qojenv/.venv/bin/python /opt/qojjudge/qojjudge.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
