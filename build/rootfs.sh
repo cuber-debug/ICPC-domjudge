@@ -47,6 +47,22 @@ sed -i 's/^#\?autologin-user=.*/autologin-user=accuber/' /etc/lightdm/lightdm.co
 systemctl enable lightdm nginx mariadb
 SETUP
 
+# --- DOMjudge 8.2.3 from source (same version the dev VM runs) ---
+cat > "$ROOT/tmp/domjudge.sh" <<'DJ'
+set -eux
+cd /tmp
+curl -fsSLO https://github.com/DOMjudge/domjudge/archive/refs/tags/v8.2.3.tar.gz
+tar xzf v8.2.3.tar.gz
+cd domjudge-8.2.3
+./configure --prefix=/opt/domjudge --with-domserver-php=8.2 --disable-doc-build
+make domserver -j"$(nproc)"
+make install-domserver
+cd /opt/domjudge/domserver
+bin/dj_setup_database genpass
+bin/dj_setup_database -s install
+DJ
+chroot "$ROOT" /bin/bash /tmp/domjudge.sh
+
 chroot "$ROOT" /bin/bash /tmp/setup.sh
 # copy the contest stack assembled in this repository (see build/stack/)
 if [ -d build/stack ]; then
