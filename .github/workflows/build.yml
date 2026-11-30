@@ -36,3 +36,15 @@ jobs:
       - run: pyinstaller launcher/icpc.spec --distpath dist
       - uses: actions/upload-artifact@v4
         with: { name: launcher, path: dist/ }
+
+  installer:
+    runs-on: windows-2022
+    needs: [image, launcher]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pyinstaller
+      - run: pyinstaller --onefile --noconsole --name ICPC-Local-Setup installer/installer.py
+      - uses: actions/upload-artifact@v4
+        with: { name: installer, path: dist/ICPC-Local-Setup.exe }
