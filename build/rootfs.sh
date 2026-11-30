@@ -66,9 +66,15 @@ cd domjudge-8.2.3
 ./configure --prefix=/opt/domjudge --with-domserver-php=8.2 --disable-doc-build --with-domjudge-user=root
 make domserver -j"$(nproc)"
 make install-domserver
+apt-get install -y -qq acl
+printf '#!/bin/sh\nexit 101\n' > /usr/sbin/policy-rc.d && chmod +x /usr/sbin/policy-rc.d
+mkdir -p /run/mysqld && chown mysql:mysql /run/mysqld
+mysqld_safe --skip-networking >/var/log/mysqld-start.log 2>&1 &
+for i in $(seq 90); do [ -S /run/mysqld/mysqld.sock ] && break; sleep 1; done
 cd /opt/domjudge/domserver
 bin/dj_setup_database genpass
 bin/dj_setup_database -s install
+mysqladmin shutdown || true
 DJ
 chroot "$ROOT" /bin/bash /tmp/domjudge.sh
 
