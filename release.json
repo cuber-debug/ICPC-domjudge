@@ -1,0 +1,23 @@
+{
+  "parts": [
+    "icpc.qcow2.000",
+    "icpc.qcow2.001"
+  ],
+  "assets": {
+    "icpc.qcow2.000": {
+      "url": "https://github.com/cuber-debug/ICPC-domjudge/releases/download/v0.0.14/icpc.qcow2.000"
+    },
+    "icpc.qcow2.001": {
+      "url": "https://github.com/cuber-debug/ICPC-domjudge/releases/download/v0.0.14/icpc.qcow2.001"
+    },
+    "vmlinuz": {
+      "url": "https://github.com/cuber-debug/ICPC-domjudge/releases/download/v0.0.14/vmlinuz"
+    },
+    "initrd.img": {
+      "url": "https://github.com/cuber-debug/ICPC-domjudge/releases/download/v0.0.14/initrd.img"
+    }
+  },
+  "qemu": {
+    "url": "https://qemu.weilnetz.de/w64/qemu-setup.exe"
+  }
+}
