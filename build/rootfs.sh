@@ -60,8 +60,8 @@ apt-get install -y -qq curl ca-certificates build-essential \
   php8.2-xml php8.2-zip php8.2-mbstring php8.2-bcmath \
   nginx mariadb-server >/dev/null
 cd /tmp
-curl -fsSLO https://github.com/DOMjudge/domjudge/archive/refs/tags/8.2.3.tar.gz
-tar xzf 8.2.3.tar.gz
+curl -fsSLO https://www.domjudge.org/releases/domjudge-8.2.3.tar.gz
+tar xzf domjudge-8.2.3.tar.gz
 cd domjudge-8.2.3
 ./configure --prefix=/opt/domjudge --with-domserver-php=8.2 --disable-doc-build
 make domserver -j"$(nproc)"
