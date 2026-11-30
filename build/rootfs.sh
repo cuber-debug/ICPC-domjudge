@@ -59,7 +59,7 @@ apt-get install -y -qq curl ca-certificates build-essential \
   php8.2-cli php8.2-fpm php8.2-mysql php8.2-intl php8.2-gd php8.2-curl \
   php8.2-xml php8.2-zip php8.2-mbstring php8.2-bcmath \
   nginx mariadb-server python3 python3-venv python3-pip \
-  python3-yaml python3-requests >/dev/null
+  python3-yaml python3-requests zip unzip >/dev/null
 cd /tmp
 curl -fsSLO https://www.domjudge.org/releases/domjudge-8.2.3.tar.gz
 tar xzf domjudge-8.2.3.tar.gz
@@ -74,7 +74,7 @@ mysqld_safe --skip-networking >/var/log/mysqld-start.log 2>&1 &
 for i in $(seq 90); do [ -S /run/mysqld/mysqld.sock ] && break; sleep 1; done
 cd /opt/domjudge/domserver
 bin/dj_setup_database genpass
-bin/dj_setup_database -s install
+yes n | bin/dj_setup_database -s install || true   # schema only, no example contest
 mysqladmin shutdown || true
 DJ
 chroot "$ROOT" /bin/bash /tmp/domjudge.sh
