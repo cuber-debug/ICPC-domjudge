@@ -63,7 +63,7 @@ cd /tmp
 curl -fsSLO https://www.domjudge.org/releases/domjudge-8.2.3.tar.gz
 tar xzf domjudge-8.2.3.tar.gz
 cd domjudge-8.2.3
-./configure --prefix=/opt/domjudge --with-domserver-php=8.2 --disable-doc-build
+./configure --prefix=/opt/domjudge --with-domserver-php=8.2 --disable-doc-build --with-domjudge-user=root
 make domserver -j"$(nproc)"
 make install-domserver
 cd /opt/domjudge/domserver
