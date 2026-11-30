@@ -82,8 +82,13 @@ def install_qemu(url: str) -> Path:
         return QEMU_DIR
     setup = Path(tempfile.gettempdir()) / "qemu-setup.exe"
     download(url, setup, None)
-    log("installing qemu (silent)")
-    subprocess.run([str(setup), "/S", f"/D={QEMU_DIR}"], check=False)
+    log("installing qemu (silent, may need admin)")
+    rc = subprocess.run([str(setup), "/S", f"/D={QEMU_DIR}"], check=False).returncode
+    if rc != 0 or not (QEMU_DIR / "qemu-system-x86_64.exe").exists():
+        # the vendor setup demands elevation; ask windows for it explicitly
+        subprocess.run(["powershell", "-NoProfile", "-Command",
+                        f"Start-Process -Verb RunAs -Wait -FilePath '{setup}' "
+                        f"-ArgumentList '/S','/D={QEMU_DIR}'"], check=False)
     if not (QEMU_DIR / "qemu-system-x86_64.exe").exists():
         raise RuntimeError("qemu install failed - run the setup manually once")
     return QEMU_DIR
