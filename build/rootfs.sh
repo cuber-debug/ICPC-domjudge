@@ -52,6 +52,13 @@ SETUP
 # --- DOMjudge 8.2.3 from source (same version the dev VM runs) ---
 cat > "$ROOT/tmp/domjudge.sh" <<'DJ'
 set -eux
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -qq
+apt-get install -y -qq curl ca-certificates build-essential \
+  libboost-dev libssl-dev libcurl4-openssl-dev \
+  php8.2-cli php8.2-fpm php8.2-mysql php8.2-intl php8.2-gd php8.2-curl \
+  php8.2-xml php8.2-zip php8.2-mbstring php8.2-bcmath \
+  nginx mariadb-server >/dev/null
 cd /tmp
 curl -fsSLO https://github.com/DOMjudge/domjudge/archive/refs/tags/v8.2.3.tar.gz
 tar xzf v8.2.3.tar.gz
