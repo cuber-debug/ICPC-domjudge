@@ -10,7 +10,10 @@ from pathlib import Path
 from tkinter import messagebox
 
 APP = "ICPC Local"
-VOLUMES = ["icpc.qcow2.001", "icpc.qcow2.002", "icpc.qcow2.003"]
+def volumes(root: Path) -> list[Path]:
+    """any icpc.qcow2.NNN split, sorted; also accept a single merged file"""
+    img = root / "images"
+    return sorted(img.glob("icpc.qcow2.[0-9][0-9][0-9]"))
 DISPLAY = "gtk,gl=on"
 MEM_MB = 6144
 SMP = 4
@@ -23,11 +26,22 @@ def home() -> Path:
 
 def qemu_args(root: Path) -> list[str]:
     disk = root / "disk" / "icpc.qcow2"
+    img = root / "images"
     accel = "whpx" if whpx_available() else "tcg"
+    kernel = img / "vmlinuz"
+    initrd = img / "initrd.img"
+    boot: list[str] = []
+    if kernel.exists() and initrd.exists():
+        # no grub inside the image: hand the kernel over directly
+        boot = [
+            "-kernel", str(kernel), "-initrd", str(initrd),
+            "-append", "root=/dev/vda rw console=tty0",
+        ]
     return [
         str(root / "qemu" / "qemu-system-x86_64.exe"),
         "-machine", "q35", "-accel", accel,
         "-cpu", "max", "-smp", str(SMP), "-m", str(MEM_MB),
+        *boot,
         "-drive", f"file={disk},if=virtio,format=qcow2,cache=writeback",
         "-device", "virtio-vga-gl",
         "-display", DISPLAY,
@@ -56,8 +70,8 @@ def unpack(root: Path) -> Path:
     if disk.exists():
         return disk
     (root / "disk").mkdir(parents=True, exist_ok=True)
-    parts = [root / "images" / v for v in VOLUMES]
-    if not all(p.exists() for p in parts):
+    parts = volumes(root)
+    if not parts:
         raise FileNotFoundError("镜像分卷缺失，请重新下载")
     with open(disk, "wb") as out:
         for p in parts:

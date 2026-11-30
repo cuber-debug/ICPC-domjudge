@@ -33,6 +33,8 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y --no-install-recommends \
   xfce4 xfce4-terminal lightdm-gtk-greeter lightdm \
+  xserver-xorg xserver-xorg-core xserver-xorg-video-vesa xserver-xorg-video-qxl \
+  xserver-xorg-video-fbdev xinit xterm dbus-x11 \
   chromium spice-vdagent qemu-guest-agent \
   curl ca-certificates gnupg sudo git python3 python3-venv python3-pip \
   nginx mariadb-server php8.2-fpm php8.2-cli php8.2-mbstring php8.2-intl \
