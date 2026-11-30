@@ -58,7 +58,8 @@ apt-get install -y -qq curl ca-certificates build-essential \
   libboost-dev libssl-dev libcurl4-openssl-dev libcgroup-dev pkg-config \
   php8.2-cli php8.2-fpm php8.2-mysql php8.2-intl php8.2-gd php8.2-curl \
   php8.2-xml php8.2-zip php8.2-mbstring php8.2-bcmath \
-  nginx mariadb-server python3 python3-venv python3-pip >/dev/null
+  nginx mariadb-server python3 python3-venv python3-pip \
+  python3-yaml python3-requests >/dev/null
 cd /tmp
 curl -fsSLO https://www.domjudge.org/releases/domjudge-8.2.3.tar.gz
 tar xzf domjudge-8.2.3.tar.gz
