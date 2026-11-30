@@ -59,7 +59,7 @@ apt-get install -y -qq curl ca-certificates build-essential \
   php8.2-cli php8.2-fpm php8.2-mysql php8.2-intl php8.2-gd php8.2-curl \
   php8.2-xml php8.2-zip php8.2-mbstring php8.2-bcmath \
   nginx mariadb-server python3 python3-venv python3-pip \
-  python3-yaml python3-requests zip unzip >/dev/null
+  python3-yaml python3-requests zip unzip linux-image-amd64 >/dev/null
 cd /tmp
 curl -fsSLO https://www.domjudge.org/releases/domjudge-8.2.3.tar.gz
 tar xzf domjudge-8.2.3.tar.gz
@@ -87,5 +87,13 @@ if [ -d build/stack ]; then
 fi
 umount "$ROOT/proc" 2>/dev/null || true
 
-qemu-img create -f qcow2 "$IMG" "$SIZE"
-echo "next: attach $IMG to a helper VM, copy the rootfs in, first-boot script wires services"
+# bake the rootfs into a real ext4 image, then convert to a (compressed) qcow2
+rm -f build/rootfs.img "$IMG"
+truncate -s "$SIZE" build/rootfs.img
+mkfs.ext4 -q -F -L ICPC -d build/rootfs build/rootfs.img
+qemu-img convert -f raw -O qcow2 -c build/rootfs.img "$IMG"
+rm -f build/rootfs.img build/vmlinuz build/initrd.img
+K=$(ls -1 build/rootfs/boot/vmlinuz-* | sort -V | tail -1)
+I=$(ls -1 build/rootfs/boot/initrd.img-* | sort -V | tail -1)
+cp "$K" build/vmlinuz && cp "$I" build/initrd.img
+echo "image baked: $(du -h "$IMG" | cut -f1) qcow2 + kernel $(basename "$K")"

@@ -5,5 +5,6 @@ IMG=${1:-build/icpc.qcow2}
 OUT=${2:-build/out}
 mkdir -p "$OUT"
 split -b 1900M -d -a 3 "$IMG" "$OUT/icpc.qcow2."
-sha256sum "$OUT"/icpc.qcow2.* > "$OUT/SHA256SUMS"
+cp -f build/vmlinuz build/initrd.img "$OUT"/ 2>/dev/null || true
+sha256sum "$OUT"/* > "$OUT/SHA256SUMS"
 ls -lh "$OUT"
