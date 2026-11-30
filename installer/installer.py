@@ -1,0 +1,188 @@
+"""ICPC Local installer - one exe, downloads everything else.
+
+Flow
+  release.json  ->  parts + kernel + qemu-setup.exe  (resumable, sha256 checked)
+  qemu-setup.exe /S                                 (silent install)
+  parts -> images/icpc.qcow2                        (concatenate)
+  create desktop shortcut, offer to launch
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import tkinter as tk
+from pathlib import Path
+from tkinter import ttk
+from urllib.request import Request, urlopen
+
+APP = "ICPC Local"
+ROOT = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData/Local")) / "ICPC-Local"
+IMAGES = ROOT / "images"
+DISK = ROOT / "disk"
+QEMU_DIR = ROOT / "qemu"
+MANIFEST_URL = os.environ.get(
+    "ICPC_MANIFEST",
+    "https://github.com/cuber-debug/ICPC-domjudge/releases/latest/download/release.json",
+)
+CHUNK = 1 << 20
+
+
+def log(msg: str) -> None:
+    print(msg, flush=True)
+
+
+def sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for block in iter(lambda: f.read(CHUNK), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def download(url: str, dest: Path, want: str | None, progress=None) -> Path:
+    """Resume a partial download, then verify."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if dest.exists() and want and sha256(dest) == want:
+        log(f"cached  {dest.name}")
+        return dest
+
+    part = dest.with_suffix(dest.suffix + ".part")
+    have = part.stat().st_size if part.exists() else 0
+    req = Request(url, headers={"User-Agent": "icpc-local-installer"})
+    if have:
+        req.add_header("Range", f"bytes={have}-")
+    with urlopen(req, timeout=60) as r, part.open("ab" if have else "wb") as f:
+        total = int(r.headers.get("Content-Length") or 0) + have
+        done = have
+        while True:
+            block = r.read(CHUNK)
+            if not block:
+                break
+            f.write(block)
+            done += len(block)
+            if progress and total:
+                progress(done, total)
+    if want and sha256(part) != want:
+        part.unlink(missing_ok=True)
+        raise RuntimeError(f"{dest.name}: sha256 mismatch")
+    part.replace(dest)
+    return dest
+
+
+def install_qemu(url: str) -> Path:
+    if (QEMU_DIR / "qemu-system-x86_64.exe").exists():
+        log("qemu already installed")
+        return QEMU_DIR
+    setup = Path(tempfile.gettempdir()) / "qemu-setup.exe"
+    download(url, setup, None)
+    log("installing qemu (silent)")
+    subprocess.run([str(setup), "/S", f"/D={QEMU_DIR}"], check=False)
+    if not (QEMU_DIR / "qemu-system-x86_64.exe").exists():
+        raise RuntimeError("qemu install failed - run the setup manually once")
+    return QEMU_DIR
+
+
+def assemble(parts: list[Path], out: Path) -> None:
+    if out.exists() and out.stat().st_size == sum(p.stat().st_size for p in parts):
+        log("image already assembled")
+        return
+    log(f"assembling {out.name}")
+    tmp = out.with_suffix(".tmp")
+    with tmp.open("wb") as dst:
+        for p in parts:
+            with p.open("rb") as src:
+                shutil.copyfileobj(src, dst, CHUNK)
+    tmp.replace(out)
+
+
+def shortcut() -> None:
+    bat = IMAGES / "run-me.bat"
+    bat.write_text(
+        "@echo off\r\n"
+        f'set Q="{QEMU_DIR}\\qemu-system-x86_64.exe"\r\n'
+        f'set D="{IMAGES}"\r\n'
+        '%Q% -machine q35 -accel whpx:tcg -cpu max -smp 4 -m 4096 '
+        '-kernel "%D%\\vmlinuz" -initrd "%D%\\initrd.img" '
+        '-append "root=/dev/vda rw console=tty0" '
+        "-drive file=%D%\\icpc.qcow2,if=virtio,format=qcow2,cache=writeback "
+        "-device virtio-vga-gl -display gtk "
+        "-netdev user,id=n0 -device virtio-net-pci,netdev=n0 "
+        "-device virtio-serial-pci -chardev qemu-vdagent,id=vd0,name=vdagent,clipboard=on "
+        "-device virtserialport,chardev=vd0,name=com.redhat.spice.0\r\n",
+        encoding="utf-8",
+    )
+    link = Path(os.environ.get("USERPROFILE", Path.home())) / "Desktop" / f"{APP}.lnk"
+    ps = (
+        "$s=(New-Object -COM WScript.Shell).CreateShortcut('%s');"
+        "$s.TargetPath='%s';$s.WorkingDirectory='%s';$s.Save()"
+    ) % (link, bat, IMAGES)
+    subprocess.run(["powershell", "-NoProfile", "-Command", ps], check=False)
+    log(f"shortcut: {link}")
+
+
+def run(manifest: dict, bar: ttk.Progressbar, label: tk.Label) -> None:
+    try:
+        IMAGES.mkdir(parents=True, exist_ok=True)
+        DISK.mkdir(parents=True, exist_ok=True)
+        assets = manifest["assets"]
+
+        def prog(done: int, total: int) -> None:
+            bar["maximum"] = total
+            bar["value"] = done
+            label["text"] = f"{done * 100 // max(total, 1)}%"
+
+        for name, meta in assets.items():
+            label["text"] = f"downloading {name}"
+            download(meta["url"], IMAGES / name, meta.get("sha256"), prog)
+
+        install_qemu(manifest["qemu"]["url"])
+
+        parts = [IMAGES / n for n in manifest["parts"]]
+        assemble(parts, DISK / "icpc.qcow2")
+        for p in parts:
+            p.unlink(missing_ok=True)
+
+        shortcut()
+        bar["value"] = bar["maximum"]
+        label["text"] = "done - launching"
+        subprocess.Popen([str(IMAGES / "run-me.bat")], shell=True)
+        root.after(1200, root.destroy)
+    except Exception as exc:  # noqa: BLE001
+        label["text"] = f"failed: {exc}"
+        log(f"ERROR {exc}")
+
+
+def main() -> int:
+    global root
+    root = tk.Tk()
+    root.title(APP)
+    root.geometry("460x150")
+    tk.Label(root, text="ICPC Local installer", font=("Segoe UI", 13, "bold")).pack(pady=(14, 4))
+    label = tk.Label(root, text="checking for updates...")
+    label.pack()
+    bar = ttk.Progressbar(root, length=400, mode="determinate")
+    bar.pack(pady=10)
+    root.update()
+
+    try:
+        with urlopen(Request(MANIFEST_URL, headers={"User-Agent": "icpc-local"}), timeout=30) as r:
+            manifest = json.load(r)
+    except Exception as exc:  # noqa: BLE001
+        label["text"] = f"cannot reach manifest: {exc}"
+        root.mainloop()
+        return 1
+
+    threading.Thread(target=run, args=(manifest, bar, label), daemon=True).start()
+    root.mainloop()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
