@@ -43,3 +43,13 @@ cd launcher && pip install -r requirements.txt pyinstaller && pyinstaller icpc.s
 
 - 本项目代码：MIT（见 LICENSE）
 - 打包进镜像的 DOMjudge：GPL-2.0，镜像内保留其许可证与来源说明
+
+## 下载与首次启动（v0.0.14）
+
+1. 从 [Releases](https://github.com/cuber-debug/ICPC-domjudge/releases/tag/v0.0.14) 下载全部资产：
+   `icpc.qcow2.000`、`icpc.qcow2.001`、`vmlinuz`、`initrd.img`、`launcher.exe`、`SHA256SUMS`
+2. 校验：`sha256sum -c SHA256SUMS`
+3. 合并分卷：`cat icpc.qcow2.00* > icpc.qcow2`
+4. 把 `icpc.qcow2`、`vmlinuz`、`initrd.img` 与 `launcher.exe` 放在同一目录，双击 `launcher.exe`
+
+要求：Windows 10/11 x64，开启「Windows 虚拟机监控程序平台」(WHPX) 才有硬件加速；未开启时 QEMU 退回软件模拟，慢但仍可运行。

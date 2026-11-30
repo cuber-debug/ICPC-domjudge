@@ -43,7 +43,16 @@ def dl(url, path):
     return os.path.getsize(path)
 
 
+def existing():
+    url = "https://api.github.com/repos/%s/releases/%s/assets?per_page=100" % (REPO, REL)
+    return {a["name"]: a for a in api(url)}
+
+
 def upload(path, name, ctype="application/octet-stream"):
+    have = existing()
+    if name in have:
+        print("skip %s (already uploaded, %d bytes)" % (name, have[name]["size"]), flush=True)
+        return
     url = "https://uploads.github.com/repos/%s/releases/%s/assets?name=%s" % (REPO, REL, name)
     size = os.path.getsize(path)
     with open(path, "rb") as f:
