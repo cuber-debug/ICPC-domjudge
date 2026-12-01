@@ -22,6 +22,9 @@ def main() -> None:
     config = json.loads(text("config.sample.json"))
     require(config["source_kind"] == "disabled", "sample source must be disabled")
     require(config["auto_register"] is False, "sample auto-registration must be off")
+    replay = text("qojmirror/qojreplay.py")
+    require("replay idle: no XCPC.io event configured" in replay,
+            "fresh installs must keep the replay timer idle until an XCPC.io event is configured")
 
     firstboot = text("firstboot.sh")
     require("VENV=/home/$USER_NAME/.qojenv/.venv" in firstboot, "venv path must match services")
@@ -56,8 +59,10 @@ def main() -> None:
             "release image must match the source Ubuntu 24.04 GNOME desktop")
     require("linux-image-generic" in rootfs and "linux-image-amd64" not in rootfs,
             "Ubuntu image must install its generic kernel")
-    require("openssh-server" in rootfs and "systemctl enable gdm3 nginx mariadb ssh" in rootfs,
-            "host SSH forwarding requires an enabled guest SSH service")
+    require("openssh-server" in rootfs and "systemctl enable NetworkManager gdm3 nginx mariadb ssh" in rootfs,
+            "host SSH forwarding requires enabled guest SSH and network services")
+    require("01-qemu-dhcp.yaml" in rootfs and 'name: "en*"' in rootfs and "dhcp4: true" in rootfs,
+            "QEMU virtio networking must request DHCP for localhost port forwarding")
     require("usermod -aG sudo accuber" in rootfs and "accuber:icpc-local" in rootfs,
             "guest SSH validation requires a documented login-capable accuber account")
     require("rm -f /usr/sbin/policy-rc.d" in rootfs,
@@ -100,8 +105,8 @@ def main() -> None:
             "installer must not require unavailable GTK OpenGL support")
     require("hostfwd=tcp::18080-:80,hostfwd=tcp::18022-:22" in installer,
             "installer must expose local HTTP and SSH validation ports")
-    require("-cpu Haswell -smp 6 -m 8192" in installer,
-            "installer must use the WHPX-compatible CPU model and reference 6 vCPU / 8 GB allocation")
+    require("-cpu qemu64 -smp 6 -m 8192" in installer,
+            "installer must use the sustained WHPX-compatible CPU model and reference 6 vCPU / 8 GB allocation")
     require("def require_whpx()" in installer and "WHPX hardware acceleration is unavailable" in installer,
             "installer must reject software-emulated QEMU before downloading the image")
     require(not (ROOT.parent / "release.json").exists(), "stale unhashed root release.json must not ship")

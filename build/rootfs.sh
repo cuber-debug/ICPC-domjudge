@@ -40,7 +40,7 @@ apt-get install -y --no-install-recommends \
   ubuntu-desktop-minimal gdm3 gnome-shell gnome-session \
   xserver-xorg xserver-xorg-core xserver-xorg-video-vesa xserver-xorg-video-qxl \
   xserver-xorg-video-fbdev dbus-x11 \
-  spice-vdagent qemu-guest-agent openssh-server \
+  spice-vdagent qemu-guest-agent openssh-server netplan.io network-manager \
   curl ca-certificates gnupg sudo git python3 python3-venv python3-pip \
   nginx mariadb-server php8.2-fpm php8.2-cli php8.2-mbstring php8.2-intl \
   php8.2-curl php8.2-xml php8.2-zip php8.2-gd php8.2-mysql composer unzip \
@@ -57,8 +57,22 @@ apt-get update && apt-get install -y code
 id accuber >/dev/null 2>&1 || useradd -m -s /bin/bash accuber
 usermod -aG sudo accuber
 printf '%s\n' 'accuber:icpc-local' | chpasswd
+# QEMU user networking presents a virtio NIC as enp0s2.  A debootstrap
+# desktop has no pre-existing connection profile, so explicitly request DHCP.
+mkdir -p /etc/netplan
+cat > /etc/netplan/01-qemu-dhcp.yaml <<'NETPLAN'
+network:
+  version: 2
+  renderer: NetworkManager
+  ethernets:
+    qemu-virtio:
+      match:
+        name: "en*"
+      dhcp4: true
+      dhcp6: false
+NETPLAN
 sed -ri 's/^[[:space:]]*#[[:space:]]*AutomaticLoginEnable[[:space:]]*=.*/AutomaticLoginEnable=true/; s/^[[:space:]]*#[[:space:]]*AutomaticLogin[[:space:]]*=.*/AutomaticLogin=accuber/' /etc/gdm3/custom.conf
-systemctl enable gdm3 nginx mariadb ssh
+systemctl enable NetworkManager gdm3 nginx mariadb ssh
 SETUP
 
 # --- DOMjudge 8.2.3 from source (same version the dev VM runs) ---

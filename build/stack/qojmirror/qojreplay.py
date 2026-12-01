@@ -12,6 +12,11 @@ CONFIG = '/etc/qojmirror/config.json'
 
 def main():
     cfg = json.load(open(CONFIG, encoding='utf-8'))
+    # A freshly installed package has no selected event.  Its enabled timer must
+    # remain quiet until Settings saves an XCPC.io source, not mark each minute failed.
+    if cfg.get('source_kind') == 'disabled':
+        print('replay idle: no XCPC.io event configured')
+        return
     if cfg.get('source_kind') != 'xcpcio':
         raise SystemExit('qojreplay refuses non-xcpcio source_kind')
     for key in ('cid', 'xcp_cid', 'official_url', 'start'):
