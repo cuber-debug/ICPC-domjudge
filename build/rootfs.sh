@@ -96,7 +96,9 @@ if [ -d build/stack ]; then
   cp -a build/stack "$ROOT/tmp/stack"
   chroot "$ROOT" /bin/bash /tmp/stack/firstboot.sh
 fi
-umount "$ROOT/proc" 2>/dev/null || true
+if mountpoint -q "$ROOT/proc"; then
+  umount -l "$ROOT/proc"
+fi
 
 # bake the rootfs into a real ext4 image, then convert to a (compressed) qcow2
 rm -f build/rootfs.img "$IMG"
