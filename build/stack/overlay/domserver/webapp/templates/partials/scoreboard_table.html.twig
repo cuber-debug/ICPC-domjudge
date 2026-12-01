@@ -100,14 +100,6 @@
     {% set previousSortOrder = -1 %}
     {% set previousTeam = null %}
     {% set backgroundColors = {"#FFFFFF": 1} %}
-    {% set medalCount = 0 %}
-    {# ICPC Asia regional awards: official teams receive gold/silver/bronze
-       for the first 10% / next 20% / next 30%. RANK keeps tied teams
-       together, thereby retaining any boundary tie expansion. #}
-    {% set qojOfficialCount = scores | filter(sc => sc.team.category is not null and sc.team.category.name == 'official') | length %}
-    {% set qojGoldLimit = (qojOfficialCount * 0.10) | round(0, 'ceil') %}
-    {% set qojSilverLimit = qojGoldLimit + ((qojOfficialCount * 0.20) | round(0, 'ceil')) %}
-    {% set qojBronzeLimit = qojSilverLimit + ((qojOfficialCount * 0.30) | round(0, 'ceil')) %}
     {% for score in scores %}
         {% set classes = [] %}
         {% if score.team.category.sortorder != previousSortOrder %}
@@ -120,16 +112,11 @@
             {% set previousTeam = null %}
         {% endif %}
 
-        {# Only the official-only board receives regional award colours.
-           If starred teams are shown, XCPC.io deliberately renders no medals. #}
+        {# XCPC.io controls award colouring in its source data. The Sichuan
+           provincial board has an empty `medal` map, so its official board
+           deliberately has no gold/silver/bronze rank background. Do not
+           invent percentage medal bands in the DOMjudge replay. #}
         {% set medalColor = '' %}
-        {% set qojShowingStarred = scoreFilter is defined and (scoreFilter.categories is empty or 4 in scoreFilter.categories) %}
-        {% if not qojShowingStarred and score.team.category is not null and score.team.category.name == 'official' %}
-            {% if score.rank <= qojGoldLimit %}{% set medalColor = 'gold-medal' %}
-            {% elseif score.rank <= qojSilverLimit %}{% set medalColor = 'silver-medal' %}
-            {% elseif score.rank <= qojBronzeLimit %}{% set medalColor = 'bronze-medal' %}
-            {% endif %}
-        {% endif %}
 
         {# check whether this is us, otherwise use category colour #}
         {% if myTeamId is defined and myTeamId == score.team.teamid %}

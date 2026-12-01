@@ -61,6 +61,9 @@ def main() -> None:
     overlays = sorted((STACK / "overlay" / "domserver" / "webapp").rglob("*"))
     files = [p for p in overlays if p.is_file()]
     require(len(files) == 8, f"expected 8 DOMjudge overlay files, found {len(files)}")
+    scoreboard = text("overlay/domserver/webapp/templates/partials/scoreboard_table.html.twig")
+    require("XCPC.io controls award colouring" in scoreboard and "qojGoldLimit" not in scoreboard,
+            "XCPC.io scoreboard colours must not invent percentage medal bands")
 
     installer = (ROOT.parent / "installer" / "installer.py").read_text(encoding="utf-8")
     require("assemble(parts, IMAGES / \"icpc.qcow2\")" in installer, "installer disk must be next to boot assets")
