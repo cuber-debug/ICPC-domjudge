@@ -50,7 +50,7 @@ def download(url: str, dest: Path, want: str | None, progress=None, _attempt: in
     """Resume a partial download, verify it, and recover transient network errors."""
     # Large release parts may cross multiple short-lived CDN connections.
     # Keep the verified partial and allow a realistic number of resumes.
-    max_attempts = 20
+    max_attempts = 100
     dest.parent.mkdir(parents=True, exist_ok=True)
     if dest.exists() and want and sha256(dest) == want:
         log(f"cached  {dest.name}")
