@@ -401,6 +401,125 @@ def register_banner(cfg):
     # banner removed on purpose: virtual registration is handled outside
     return ""
 
+def contest_title(qoj_cid):
+    """Best-effort real QOJ contest name (falls back to 'QOJ <id>')."""
+    try:
+        sys.path.insert(0, "/opt/qojportal")
+        import qojapi as _q
+        _q.COOKIE_FILE = "/home/accuber/.qoj/cookies.json"
+        sess = _q.session()
+        html = _q.fetch_contest(sess, int(qoj_cid))
+        name = _q.contest_name(html) or ""
+        return name.strip() or ("QOJ %d" % int(qoj_cid))
+    except Exception as exc:  # noqa: BLE001
+        sys.stderr.write("contest_title failed: %s\n" % exc)
+        return "QOJ %d" % int(qoj_cid)
+
+
+def ensure_placeholder(qoj_cid, name):
+    """Create (or reuse) the DOMjudge contest row for a freshly chosen QOJ id."""
+    ext = "qoj:%d" % int(qoj_cid)
+    conn = pymysql.connect(**DB)
+    try:
+        with conn.cursor() as c:
+            c.execute("SELECT cid FROM contest WHERE externalid=%s LIMIT 1", (ext,))
+            row = c.fetchone()
+            if row:
+                c.execute("UPDATE contest SET name=%s, shortname=%s, enabled=1, "
+                          "activatetime=UNIX_TIMESTAMP()-3600, "
+                          "deactivatetime=UNIX_TIMESTAMP()+7*86400 WHERE cid=%s",
+                          (name, "qoj%d" % int(qoj_cid), row[0]))
+                conn.commit()
+                return int(row[0])
+            c.execute("INSERT INTO contest (externalid, name, shortname, activatetime, "
+                      "starttime, freezetime, endtime, deactivatetime, enabled, "
+                      "starttime_enabled, process_balloons, public, activatetime_string, "
+                      "starttime_string, freezetime_string, endtime_string, "
+                      "deactivatetime_string, unfreezetime_string) VALUES "
+                      "(%s,%s,%s,UNIX_TIMESTAMP()-3600,UNIX_TIMESTAMP()+60,"
+                      "UNIX_TIMESTAMP()+3600,UNIX_TIMESTAMP()+7200,"
+                      "UNIX_TIMESTAMP()+7*86400,1,0,0,0,'','','','','','')",
+                      (ext, name, "qoj%d" % int(qoj_cid)))
+            cid = c.lastrowid
+        conn.commit()
+        return int(cid)
+    finally:
+        conn.close()
+
+
+def xcp_card(cfg):
+    cid = cfg.get("xcp_cid") or ""
+    if not cid:
+        return ("<div class='card'><h3>xcpcio 预读</h3>"
+                "<p class='hint'>还没有预读任何榜单。</p>"
+                "<p><a class='btn green' href='/xcp'>去抓取</a></p></div>")
+    try:
+        c = pymysql.connect(**DJ)
+        with c.cursor() as cur:
+            cur.execute("SELECT name,duration_min,penalty,runs,teams,fetched_at "
+                        "FROM xcp_meta WHERE cid=%s", (cid,))
+            row = cur.fetchone()
+        c.close()
+    except Exception as exc:  # noqa: BLE001
+        return "<div class='card'><h3>xcpcio 预读</h3><p class='err'>%s</p></div>" % exc
+    if not row:
+        return ("<div class='card'><h3>xcpcio 预读</h3>"
+                "<p class='err'>%s 还没有数据。</p><p><a class='btn' href='/xcp'>去抓取</a></p></div>" % cid)
+    name, dur, pen, runs, teams, when = row
+    return ("""<div class='card'><h3>xcpcio 预读</h3>
+<p>%s</p>
+<p class='hint'>%s 分钟 · 罚时 %s 秒/次 · %s 条提交 · %s 支队 · 抓取于 %s</p>
+<p><a class='btn' href='/xcp?cid=%s'>查看 / 重新抓取</a></p></div>""" % (
+        name, dur, pen, runs, teams, when, cid))
+
+@app.route("/xcp")
+def xcp():
+    cid = (request.args.get("cid") or "").strip()
+    url = (request.args.get("url") or "").strip()
+    ratio = (request.args.get("ratio") or "10000").strip()
+    msg = ""
+    if request.args.get("go") and url:
+        try:
+            if not cid:
+                cid = url.rstrip("/").split("/")[-1]
+            out = subprocess.run([PY, "/opt/qojmirror/xcpcio.py", "fetch", url, "--cid", cid],
+                                 capture_output=True, text=True, timeout=300)
+            msg = "<p class='ok'>%s</p>" % (out.stdout or out.stderr).replace("\n", "<br>")
+            cfg = load_cfg()
+            cfg["xcp_cid"] = cid
+            cfg["xcp_url"] = url
+            save_cfg(cfg)
+        except Exception as exc:  # noqa: BLE001
+            msg = "<p class='err'>抓取失败：%s</p>" % exc
+    cfg = load_cfg()
+    cid = cid or cfg.get("xcp_cid") or ""
+    url = url or cfg.get("xcp_url") or ""
+    rows = ""
+    if cid:
+        try:
+            rows = subprocess.run([PY, "/opt/qojmirror/xcpcio.py", "board", "--cid", cid,
+                                   "--ratio", ratio],
+                                  capture_output=True, text=True, timeout=120).stdout
+        except Exception as exc:  # noqa: BLE001
+            rows = "board failed: %s" % exc
+    body = """
+<h2>xcpcio 预读</h2>
+%s
+<div class='card'>
+<form method='get' action='/xcp'>
+  <p>榜单地址<br><input name='url' value='%s' style='width:100%%'></p>
+  <p>short id（留空则取地址最后一段）<br><input name='cid' value='%s'></p>
+  <p>progress-ratio（0–10000）<br><input name='ratio' value='%s'></p>
+  <p><button class='btn green' name='go' value='1'>抓取并预览</button>
+     <button class='btn' name='go' value=''>只看当前</button></p>
+</form>
+</div>
+<div class='card'><h3>当前榜（T = ratio/10000 × duration）</h3>
+<pre style='max-height:420px;overflow:auto'>%s</pre></div>
+""" % (msg, url, cid, ratio, rows)
+    return page("xcpcio 预读", body)
+
+
 @app.route("/settings", methods=["GET", "POST"])
 def settings():
     cfg = load_cfg()
@@ -452,6 +571,12 @@ def settings():
                     msg = "<p class='ok'>已保存。</p>"
                 save_cfg(cfg)
                 if need_init:
+                    try:
+                        _ph = ensure_placeholder(new_cid, contest_title(new_cid))
+                        cfg["cid"] = _ph
+                        save_cfg(cfg)
+                    except Exception as _exc:  # noqa: BLE001
+                        sys.stderr.write("placeholder failed: %s\n" % _exc)
                     n = clear_display(cfg["cid"])
                     with open(SWITCH_LOG, "w", encoding="utf-8") as f:
                         f.write("initializing QOJ contest %d (cleared %d mirrored submissions)\n" % (new_cid, n))
@@ -478,7 +603,7 @@ def settings():
     _v_reg = _f.get("register_url") or cfg["register_url"]
     _v_off = _f.get("official_url") if _f else cfg.get("official_url", "")
     _v_dur = _f.get("duration_min") or cfg.get("duration_min", 300)
-    body = register_banner(cfg) + """<h2>比赛设置</h2>
+    body = xcp_card(cfg) + register_banner(cfg) + """<h2>比赛设置</h2>
 <div class="card">%s
 <p class="hint">当前 DOMjudge 比赛时间：%s</p>
 <form method="post">
@@ -490,7 +615,7 @@ def settings():
 <input type="number" name="interval" value="%s" min="30" max="120">
 <label>虚拟报名地址</label>
 <input type="url" name="register_url" value="%s">
-<label>正式榜单链接（可留空，例如 https://board.xcpcio.com/icpc/51st/shenyang?group=official）</label>
+<label>打星名单（可留空，例如 https://board.xcpcio.com/icpc/49th/chengdu?group=unofficial）</label>
 <input type="url" name="official_url" value="%s" placeholder="留空则不显示 official 榜单">
 <input type="hidden" name="duration_min" value="%s">
 <button type="submit" name="action" value="save">保存并应用</button>

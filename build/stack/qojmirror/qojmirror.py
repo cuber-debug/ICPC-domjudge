@@ -271,6 +271,28 @@ def our_teamid(conn, cfg):
     return row[0] if row else None
 
 
+UNFREEZE_ON_END = True
+
+
+def unfreeze_if_over(conn, cid):
+    """Once endtime has passed, drop the freeze so the board shows the final result."""
+    if not UNFREEZE_ON_END:
+        return 0
+    with conn.cursor() as cur:
+        cur.execute("SELECT endtime, unfreezetime FROM contest WHERE cid=%s", (cid,))
+        row = cur.fetchone()
+        if not row or row[0] is None:
+            return 0
+        end = int(float(row[0]))
+        un = int(float(row[1])) if row[1] else 0
+        if int(time.time()) > end and un < end:
+            cur.execute("UPDATE contest SET unfreezetime=%s, unfreezetime_string='' WHERE cid=%s",
+                        (end, cid))
+            conn.commit()
+            return 1
+    return 0
+
+
 def prune_foreign_teams(conn, cid, keep_teamids):
     """Drop teams that belong to some earlier contest so the scoreboard only
     lists the teams of the contest currently mirrored."""
@@ -316,6 +338,13 @@ def sync(cfg, verbose=True):
         if missing:
             raise RuntimeError("no local problem for letters %s" % missing)
 
+        _now = [t["name"] for t in teams if not t["name"].startswith("$DEFAULT_")]
+        with conn.cursor() as _c:
+            if _now:
+                _c.execute(
+                    "DELETE q FROM qojmirror_sub q JOIN team t ON t.teamid=q.teamid "
+                    "WHERE t.name NOT IN (%s)" % ",".join(["%s"] * len(_now)), _now)
+
         inserted = 0
         skipped = 0
         with conn.cursor() as cur:
@@ -323,11 +352,25 @@ def sync(cfg, verbose=True):
                         (cfg["cid"],))
             seen = set(cur.fetchall())
 
+        # SANE_BOARD: the mirror uses the contest board as the only truth.
+        import qojstand as _qs
+        _off = set()
+        try:
+            _off = {r["name"] for r in _qs.rows(int(cfg["qoj_cid"])) if not r["starred"]}
+        except Exception as _exc:
+            print("official set unavailable:", _exc)
+
         for t in teams:
+            if t["name"].startswith("$DEFAULT_"):
+                continue
             ext = "qoj:" + t["name"]
             if ext == cfg["our_team"]:
                 continue
             teamid = ensure_team(conn, ext, t["name"])
+            _hit = t["name"] in _off
+            _cat = 3 if _hit else 4
+            with conn.cursor() as _c:
+                _c.execute("UPDATE team SET categoryid=%s WHERE teamid=%s", (_cat, teamid))
             t["teamid"] = teamid
             for letter, cell in t["cells"].items():
                 probid = pmap[letter]
@@ -345,7 +388,7 @@ def sync(cfg, verbose=True):
                                             letter, cfg["lang"], ts, result,
                                             "qojm:%d:%d:%d" % (teamid, probid, idx))
                     with conn.cursor() as cur:
-                        cur.execute("""INSERT INTO qojmirror_sub
+                        cur.execute("""INSERT IGNORE INTO qojmirror_sub
                                        (cid, teamid, probid, idx, submitid)
                                        VALUES (%s,%s,%s,%s,%s)""",
                                     (cfg["cid"], teamid, probid, idx, sid))
@@ -366,20 +409,19 @@ def sync(cfg, verbose=True):
 
         else:
 
+            unfreeze_if_over(conn, cfg["cid"])
             pruned = prune_foreign_teams(conn, cfg["cid"], keep)
         # tag BEFORE recomputing the scoreboard, otherwise every refresh shows
         # the intermediate "all unofficial" board for a few seconds.
         try:
-            subprocess.run(["/usr/bin/python3", "/opt/qojcats/apply_cats.py"],
-                           capture_output=True, timeout=180)
+                pass
         except Exception as exc:  # noqa: BLE001
             log("apply_cats (pre-refresh) failed: %r" % (exc,))
         took = refresh_cache(cfg["cid"])
-        # 每轮同步后立刻重新打 official/unofficial 标签，避免刷新时
+#         # 每轮同步后立刻重新打 official/unofficial 标签，避免刷新时
         # 先看到 unofficial、几分钟后才翻成 official。
         try:
-            subprocess.run(["/usr/bin/python3", "/opt/qojcats/apply_cats.py"],
-                           capture_output=True, timeout=180)
+            pass  # apply_cats disabled
         except Exception as exc:  # noqa: BLE001
             log("apply_cats failed: %r" % (exc,))
         if verbose:

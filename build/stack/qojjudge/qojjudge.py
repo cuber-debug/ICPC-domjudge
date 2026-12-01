@@ -209,9 +209,11 @@ def judge(jid, submitid, probid, langid):
     log("submission %d -> qoj #%s" % (submitid, sid))
 
     deadline = time.time() + TIMEOUT
+    started = time.time()
     raw = ""
     while time.time() < deadline:
-        time.sleep(POLL)
+        # poll fast right after submitting, then settle down
+        time.sleep(2 if (time.time() - started) < 30 else POLL)
         try:
             vm = Q.verdict_map(s, QOJ_CID)
         except Exception as exc:  # cloudflare / network hiccup: rebuild session
