@@ -76,6 +76,15 @@ def contest_path(url):
     return body.split("/", 1)[1]
 
 
+STAR_RULE = True  # see docs/TASKS: group decides star, not team.json
+
+
+def _group_of(url):
+    import re as _re
+    m = _re.search(r"[?&]group=([A-Za-z)+-]+)", url or "")
+    return (m.group(1).lower() if m else "")
+
+
 def fetch(url, cid):
     path = contest_path(url)
     cfg = get(DATA % (path, "config"))
@@ -101,7 +110,7 @@ def fetch(url, cid):
             for t in teams:
                 cur.execute(
                     "INSERT INTO xcp_team (cid,team_id,name,org,groups) VALUES (%s,%s,%s,%s,%s)",
-                    (cid, t.get("team_id", ""), t.get("name", ""), t.get("organization", ""),
+                    (cid, (t.get("team_id") or t.get("id") or ""), t.get("name", ""), (t.get("organization") or ""),
                      ",".join(t.get("group") or [])))
             for r in runs:
                 cur.execute(
@@ -193,6 +202,103 @@ def board(cid, ratio, view):
     return rank
 
 
+VERDICT = {"ACCEPTED": "correct", "WRONG_ANSWER": "wrong-answer",
+           "TIME_LIMIT_EXCEEDED": "timelimit", "RUNTIME_ERROR": "run-error",
+           "COMPILATION_ERROR": "compiler-error", "MEMORY_LIMIT_EXCEEDED": "memory-limit",
+           "OUTPUT_LIMIT_EXCEEDED": "output-limit", "PRESENTATION_ERROR": "presentation-error"}
+
+
+def push(cid, dj_cid):
+    """Turn xcp_run rows into DOMjudge submissions for the given contest."""
+    c = conn()
+    try:
+        with c.cursor() as cur:
+            cur.execute("SELECT start_ts, duration_min, penalty, problems FROM xcp_meta WHERE cid=%s", (cid,))
+            meta = cur.fetchone()
+            if not meta:
+                print("no meta for", cid)
+                return 0
+            start_ts, duration, _pen, _pq = int(meta[0]), int(meta[1]), meta[2], meta[3]
+            cur.execute("SELECT team_id, name FROM xcp_team WHERE cid=%s", (cid,))
+            xteams = {str(k): v for k, v in cur.fetchall()}
+            cur.execute("SELECT cp.probid, cp.shortname FROM contestproblem cp WHERE cp.cid=%s", (dj_cid,))
+            probs = {sn: pid for pid, sn in cur.fetchall()}
+            cur.execute("SELECT teamid, name FROM team")
+            # CREATE_MISSING: xcp teams that domjudge has never seen are created here
+            cur.execute("SELECT starred FROM xcp_meta WHERE cid=%s", (cid,))
+            _mt = cur.fetchone()
+            _star = int(_mt[0]) if _mt and _mt[0] in (0, 1) else -1
+            cur.execute("SELECT team_id, name, org, groups FROM xcp_team WHERE cid=%s", (cid,))
+            for _tid, _nm, _org, _grp in cur.fetchall():
+                # TEAM_NAME: "学校 - 队伍名" when the source carries an organization
+                _disp = ("%s - %s" % (_org, _nm)) if (_org or "").strip() else _nm
+                # STAR_RULE: group=unofficial -> starred(4); group=official -> official(3)
+                if _star == 1:
+                    _cat = 4
+                elif _star == 0:
+                    _cat = 3
+                else:
+                    _cat = 3 if "official" in (_grp or "") else 4
+                cur.execute("INSERT INTO team (name, display_name, externalid, categoryid, enabled, penalty) "
+                            "SELECT %s,%s,%s,%s,1,0 FROM DUAL WHERE NOT EXISTS "
+                            "(SELECT 1 FROM team WHERE name=%s)",
+                            (_disp, _disp, "xcp:" + _tid, _cat, _disp))
+            c.commit()
+            cur.execute("SELECT teamid, name FROM team")
+            _rows = cur.fetchall()
+            dj_teams = {n: t for t, n in _rows}
+            def _find(nm):
+                if nm in dj_teams:
+                    return dj_teams[nm]
+                for t, n in _rows:
+                    if n.endswith(nm) or n.endswith(" - " + nm):
+                        return t
+                return None
+            cur.execute("SELECT langid, name FROM language")
+            langs = {n.upper(): lid for lid, n in cur.fetchall()}
+            cur.execute("SELECT externalid FROM submission WHERE cid=%s AND externalid IS NOT NULL", (dj_cid,))
+            have = {r[0] for r in cur.fetchall()}
+
+            cur.execute("SELECT DISTINCT problem FROM xcp_run WHERE cid=%s ORDER BY CAST(problem AS UNSIGNED)", (cid,))
+            _pid = [r[0] for r in cur.fetchall()]
+            pmap = {p: chr(65 + i) for i, p in enumerate(_pid)}
+            cur.execute("SELECT team_id, problem, status, lang, ms FROM xcp_run WHERE cid=%s ORDER BY ms", (cid,))
+            if start_ts and start_ts > 10**11:
+                start_ts = start_ts // 1000
+            runs = cur.fetchall()
+
+            made = 0
+            for team_id, problem, status, lang, ms in runs:
+                name = xteams.get(str(team_id))
+                t = _find(name) if name else None
+                probid = probs.get(pmap.get(str(problem), str(problem)))
+                if t is None or probid is None:
+                    continue
+                langid = langs.get((lang or "C++").upper()[:16]) or next(iter(langs.values()))
+                verdict = VERDICT.get(status, "wrong-answer")
+                submit = start_ts + int(ms) // 1000
+                ext = "xcp:%s:%s:%s" % (cid, team_id, ms)
+                if ext in have:
+                    continue
+                cur.execute(
+                    "INSERT INTO submission (cid, teamid, probid, langid, submittime, valid, externalid) "
+                    "VALUES (%s,%s,%s,%s,FROM_UNIXTIME(%s),1,%s)",
+                    (dj_cid, t, probid, langid, submit, ext))
+                sid = cur.lastrowid
+                have.add(ext)
+                cur.execute("INSERT INTO submission_file (submitid, filename, ranknumber, sourcecode) VALUES (%s,%s,0,UNHEX(''))",
+                            (sid, "main." + (lang or "cpp").lower()))
+                cur.execute("INSERT INTO judging (cid, submitid, starttime, endtime, result, valid, judge_completely, uuid) "
+                            "VALUES (%s,%s,FROM_UNIXTIME(%s),FROM_UNIXTIME(%s),%s,1,1,UUID())",
+                            (dj_cid, sid, submit, submit, verdict))
+                made += 1
+            c.commit()
+    finally:
+        c.close()
+    print("pushed %d runs into contest %s from xcp %s" % (made, dj_cid, cid))
+    return made
+
+
 def prune(keep):
     c = conn()
     try:
@@ -212,11 +318,12 @@ def prune(keep):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["fetch", "show", "board", "prune"])
+    ap.add_argument("cmd", choices=["fetch", "show", "board", "push", "prune"])
     ap.add_argument("url", nargs="?")
     ap.add_argument("--cid")
     ap.add_argument("--ratio", type=int)
     ap.add_argument("--keep", type=int, default=2)
+    ap.add_argument("--dj-cid", type=int, default=0)
     ap.add_argument("--view", default="all", choices=["all", "official", "unofficial"])
     a = ap.parse_args()
     ensure_tables()
@@ -224,6 +331,8 @@ def main():
         fetch(a.url, a.cid)
     elif a.cmd == "show":
         show(a.cid, a.ratio)
+    elif a.cmd == "push":
+        push(a.cid, a.dj_cid)
     elif a.cmd == "board":
         board(a.cid, a.ratio if a.ratio is not None else 10000, a.view)
     else:
@@ -232,3 +341,20 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
+
+def detect_source(url):
+    """Return (kind, payload). kind: 'xcpcio' | 'qoj' | 'unknown'.
+
+    board.xcpcio.com/icpc/49th/chengdu[?group=...] -> ('xcpcio', 'icpc/49th/chengdu')
+    qoj.ac/results/QOJ1821                      -> ('qoj', 'QOJ1821')
+    """
+    import re as _re
+    u = (url or "").strip()
+    m = _re.search(r"board\.xcpcio\.com/((?:icpc|ccpc|provincial)/[^?#]+)", u)
+    if m:
+        return ("xcpcio", m.group(1).strip("/"))
+    m = _re.search(r"qoj\.ac/(?:results|contest)/([A-Za-z0-9_]+)", u)
+    if m:
+        return ("qoj", m.group(1))
+    return ("unknown", "")
+�+t
