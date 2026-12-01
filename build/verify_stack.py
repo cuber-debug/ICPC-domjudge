@@ -57,6 +57,8 @@ def main() -> None:
     require("DISK = ROOT" not in installer, "installer retains an unbootable disk location")
     require('not meta.get("url") or not meta.get("sha256")' in installer,
             "installer must reject unhashed release assets")
+    require('assembling verified {out.name}' in installer and 'image already assembled' not in installer,
+            "installer must rebuild the disk from verified release parts")
     require(not (ROOT.parent / "release.json").exists(), "stale unhashed root release.json must not ship")
     print("stack verification passed: safe config, credentials, timers, overlay, installer integrity")
 

@@ -110,10 +110,11 @@ def install_qemu(url: str) -> Path:
 
 
 def assemble(parts: list[Path], out: Path) -> None:
-    if out.exists() and out.stat().st_size == sum(p.stat().st_size for p in parts):
-        log("image already assembled")
-        return
-    log(f"assembling {out.name}")
+    """Atomically rebuild the disk from the verified release parts.
+
+    Size alone cannot identify a release, so an existing disk is never trusted.
+    """
+    log(f"assembling verified {out.name}")
     tmp = out.with_suffix(".tmp")
     with tmp.open("wb") as dst:
         for p in parts:
