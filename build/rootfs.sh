@@ -52,7 +52,7 @@ echo "deb [arch=amd64 signed-by=/usr/share/keyrings/ms.gpg] https://packages.mic
   > /etc/apt/sources.list.d/vscode.list
 apt-get update && apt-get install -y code
 # Match the source VM's GNOME desktop and automatic accuber login.
-sed -i 's/^#\?AutomaticLoginEnable=.*/AutomaticLoginEnable=True/; s/^#\?AutomaticLogin=.*/AutomaticLogin=accuber/' /etc/gdm3/custom.conf
+sed -ri 's/^[[:space:]]*#[[:space:]]*AutomaticLoginEnable[[:space:]]*=.*/AutomaticLoginEnable=true/; s/^[[:space:]]*#[[:space:]]*AutomaticLogin[[:space:]]*=.*/AutomaticLogin=accuber/' /etc/gdm3/custom.conf
 systemctl enable gdm3 nginx mariadb
 SETUP
 
