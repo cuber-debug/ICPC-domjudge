@@ -91,6 +91,8 @@ def main() -> None:
             "installer must not require unavailable GTK OpenGL support")
     require("hostfwd=tcp::18080-:80,hostfwd=tcp::18022-:22" in installer,
             "installer must expose local HTTP and SSH validation ports")
+    require("-smp 6 -m 8192" in installer,
+            "installer must match the reference VM's 6 vCPU and 8 GB memory allocation")
     require(not (ROOT.parent / "release.json").exists(), "stale unhashed root release.json must not ship")
     print("stack verification passed: safe config, credentials, timers, overlay, installer integrity")
 
