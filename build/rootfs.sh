@@ -40,7 +40,7 @@ apt-get install -y --no-install-recommends \
   ubuntu-desktop-minimal gdm3 gnome-shell gnome-session \
   xserver-xorg xserver-xorg-core xserver-xorg-video-vesa xserver-xorg-video-qxl \
   xserver-xorg-video-fbdev dbus-x11 \
-  spice-vdagent qemu-guest-agent \
+  spice-vdagent qemu-guest-agent openssh-server \
   curl ca-certificates gnupg sudo git python3 python3-venv python3-pip \
   nginx mariadb-server php8.2-fpm php8.2-cli php8.2-mbstring php8.2-intl \
   php8.2-curl php8.2-xml php8.2-zip php8.2-gd php8.2-mysql composer unzip \
@@ -53,7 +53,7 @@ echo "deb [arch=amd64 signed-by=/usr/share/keyrings/ms.gpg] https://packages.mic
 apt-get update && apt-get install -y code
 # Match the source VM's GNOME desktop and automatic accuber login.
 sed -ri 's/^[[:space:]]*#[[:space:]]*AutomaticLoginEnable[[:space:]]*=.*/AutomaticLoginEnable=true/; s/^[[:space:]]*#[[:space:]]*AutomaticLogin[[:space:]]*=.*/AutomaticLogin=accuber/' /etc/gdm3/custom.conf
-systemctl enable gdm3 nginx mariadb
+systemctl enable gdm3 nginx mariadb ssh
 SETUP
 
 # --- DOMjudge 8.2.3 from source (same version the dev VM runs) ---
@@ -86,6 +86,7 @@ cd /opt/domjudge/domserver
 bin/dj_setup_database genpass
 yes n | bin/dj_setup_database -s install   # schema only, no example contest
 mysqladmin shutdown || true
+rm -f /usr/sbin/policy-rc.d
 DJ
 chroot "$ROOT" /bin/bash /tmp/domjudge.sh
 

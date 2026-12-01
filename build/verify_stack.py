@@ -51,6 +51,10 @@ def main() -> None:
             "release image must match the source Ubuntu 24.04 GNOME desktop")
     require("linux-image-generic" in rootfs and "linux-image-amd64" not in rootfs,
             "Ubuntu image must install its generic kernel")
+    require("openssh-server" in rootfs and "systemctl enable gdm3 nginx mariadb ssh" in rootfs,
+            "host SSH forwarding requires an enabled guest SSH service")
+    require("rm -f /usr/sbin/policy-rc.d" in rootfs,
+            "build-only service policy must not remain inside the released image")
 
     overlays = sorted((STACK / "overlay" / "domserver" / "webapp").rglob("*"))
     files = [p for p in overlays if p.is_file()]
