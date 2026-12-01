@@ -177,12 +177,13 @@ def apply_times(cid, when, duration_min):
 
 
 def clear_display(cid):
-    """Remove mirrored (synthetic) submissions and the scoreboard cache for a contest."""
+    """Remove XCPC.io/QOJ mirrored submissions and the scoreboard cache for a contest."""
     conn = db()
     n = 0
     try:
         with conn.cursor() as cur:
-            cur.execute("SELECT submitid FROM submission WHERE cid=%s AND externalid LIKE 'qojm:%%'", (cid,))
+            cur.execute("SELECT submitid FROM submission WHERE cid=%s AND "
+                        "(externalid LIKE 'qojm:%%' OR externalid LIKE 'xcp:%%')", (cid,))
             ids = [r[0] for r in cur.fetchall()]
             n = len(ids)
             if ids:
@@ -543,14 +544,15 @@ def settings():
                 st_ts = int(time.mktime(time.strptime(start_text.replace("T", " "), "%Y-%m-%d %H:%M")))
                 if st_ts < time.time() + 5 * 60:
                     raise ValueError("下一场开始时间必须晚于当前时间 5 分钟以上。")
-                changed = new_cid != cfg.get("qoj_cid")
                 cfg["qoj_cid"] = new_cid
                 cfg["alias"] = "QOJ%d" % new_cid
                 cfg["register_url"] = cfg["register_url"].replace("{qoj_cid}", str(new_cid))
                 cfg["official_url"] = _ou
                 cfg["source_kind"] = _kind
                 cfg["source_path"] = _path
-                need_init = changed or cfg.get("initialized_for") != new_cid
+                # Saving after the previous contest ended always begins a fresh replay,
+                # even when the upstream QOJ/XCPC source is the same event.
+                need_init = True
                 st, fr, en = apply_times(cfg["cid"], start_text, cfg["duration_min"])
                 cfg["start"] = start_text.replace("T", " ")
                 cfg["registered"] = False
