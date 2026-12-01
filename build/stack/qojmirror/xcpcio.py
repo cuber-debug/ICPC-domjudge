@@ -386,12 +386,13 @@ def main():
 def detect_source(url):
     """Return (kind, payload). kind: 'xcpcio' | 'qoj' | 'unknown'.
 
-    board.xcpcio.com/icpc/49th/chengdu[?group=...] -> ('xcpcio', 'icpc/49th/chengdu')
-    qoj.ac/results/QOJ1821                      -> ('qoj', 'QOJ1821')
+    board.xcpcio.com/icpc/49th/chengdu[?group=...]       -> ('xcpcio', 'icpc/49th/chengdu')
+    board.xcpcio.com/provincial-contest/2024/sichuan -> ('xcpcio', 'provincial-contest/2024/sichuan')
+    qoj.ac/results/QOJ1821                            -> ('qoj', 'QOJ1821')
     """
     import re as _re
     u = (url or "").strip()
-    m = _re.search(r"board\.xcpcio\.com/((?:icpc|ccpc|provincial)/[^?#]+)", u)
+    m = _re.search(r"board\.xcpcio\.com/((?:icpc|ccpc|provincial(?:-contest)?)/[^?#]+)", u)
     if m:
         return ("xcpcio", m.group(1).strip("/"))
     m = _re.search(r"qoj\.ac/(?:results|contest)/([A-Za-z0-9_]+)", u)
