@@ -57,17 +57,22 @@ def download(url: str, dest: Path, want: str | None, progress=None) -> Path:
     req = Request(url, headers={"User-Agent": "icpc-local-installer"})
     if have:
         req.add_header("Range", f"bytes={have}-")
-    with urlopen(req, timeout=60) as r, part.open("ab" if have else "wb") as f:
+    with urlopen(req, timeout=60) as r:
+        # Some release/CDN redirects ignore Range and return the whole asset.
+        # Starting over is safer than appending a complete response to a partial file.
+        if have and r.getcode() != 206:
+            have = 0
         total = int(r.headers.get("Content-Length") or 0) + have
         done = have
-        while True:
-            block = r.read(CHUNK)
-            if not block:
-                break
-            f.write(block)
-            done += len(block)
-            if progress and total:
-                progress(done, total)
+        with part.open("ab" if have else "wb") as f:
+            while True:
+                block = r.read(CHUNK)
+                if not block:
+                    break
+                f.write(block)
+                done += len(block)
+                if progress and total:
+                    progress(done, total)
     if want and sha256(part) != want:
         part.unlink(missing_ok=True)
         raise RuntimeError(f"{dest.name}: sha256 mismatch")
