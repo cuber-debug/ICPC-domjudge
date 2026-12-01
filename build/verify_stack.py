@@ -35,6 +35,7 @@ def main() -> None:
     require("swMQPlRu8gA0afLD" not in xcpcio, "VM database secret leaked into payload")
     require("SELECT starred FROM xcp_meta" not in xcpcio, "replay must not query an undeclared xcp_meta column")
     require("provincial(?:-contest)?" in xcpcio, "XCPC provincial-contest board URLs must be recognized")
+    require("if isinstance(cn, str):" in xcpcio, "XCPC provincial string contest names must be supported")
 
     replay_unit = text("etc/systemd/system/qojreplay.service")
     require("EnvironmentFile=/etc/qojbridge.env" in replay_unit, "replay service misses bridge environment")

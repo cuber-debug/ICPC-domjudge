@@ -97,10 +97,14 @@ def fetch(url, cid, starred=None):
     teams = get(DATA % (path, "team"))
     runs = get(DATA % (path, "run"))
 
-    name = ""
+    # Older ICPC/CCPC boards use a localized-name object; provincial boards
+    # publish the contest name directly as a string.
     cn = cfg.get("contest_name") or {}
-    texts = cn.get("texts") or {}
-    name = texts.get(cn.get("fallback_lang") or "en") or next(iter(texts.values()), "")
+    if isinstance(cn, str):
+        name = cn
+    else:
+        texts = cn.get("texts") or {}
+        name = texts.get(cn.get("fallback_lang") or "en") or next(iter(texts.values()), "")
 
     start = int(cfg.get("start_time") or 0)
     end = int(cfg.get("end_time") or 0)
