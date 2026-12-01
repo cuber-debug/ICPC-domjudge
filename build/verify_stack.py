@@ -58,6 +58,8 @@ def main() -> None:
             "Ubuntu image must install its generic kernel")
     require("openssh-server" in rootfs and "systemctl enable gdm3 nginx mariadb ssh" in rootfs,
             "host SSH forwarding requires an enabled guest SSH service")
+    require("usermod -aG sudo accuber" in rootfs and "accuber:icpc-local" in rootfs,
+            "guest SSH validation requires a documented login-capable accuber account")
     require("rm -f /usr/sbin/policy-rc.d" in rootfs,
             "build-only service policy must not remain inside the released image")
     require('rm -rf "$ROOT"' in rootfs and 'umount -l "$ROOT/proc"' in rootfs,

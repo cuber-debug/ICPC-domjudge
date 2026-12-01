@@ -51,7 +51,12 @@ curl -fsSL https://packages.microsoft.com/keys/microsoft.asc \
 echo "deb [arch=amd64 signed-by=/usr/share/keyrings/ms.gpg] https://packages.microsoft.com/repos/code stable main" \
   > /etc/apt/sources.list.d/vscode.list
 apt-get update && apt-get install -y code
-# Match the source VM's GNOME desktop and automatic accuber login.
+# Match the source VM's GNOME desktop and automatic accuber login. The local
+# image is reachable only through its host-loopback QEMU forward; give the
+# account a documented initial password so SSH validation works after install.
+id accuber >/dev/null 2>&1 || useradd -m -s /bin/bash accuber
+usermod -aG sudo accuber
+printf '%s\n' 'accuber:icpc-local' | chpasswd
 sed -ri 's/^[[:space:]]*#[[:space:]]*AutomaticLoginEnable[[:space:]]*=.*/AutomaticLoginEnable=true/; s/^[[:space:]]*#[[:space:]]*AutomaticLogin[[:space:]]*=.*/AutomaticLogin=accuber/' /etc/gdm3/custom.conf
 systemctl enable gdm3 nginx mariadb ssh
 SETUP
