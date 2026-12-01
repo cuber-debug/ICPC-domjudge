@@ -42,6 +42,23 @@
         {% endif %}
     </div>
 
+    <script id="qoj-submission-auto-refresh">
+    (function () {
+        function startSubmissionRefresh() {
+            // Keep verdicts current without requiring a manual page reload. The DOMjudge
+            // AJAX refresh replaces only the team-page content and preserves flash messages.
+            if (typeof enableRefresh === 'function' && !refreshEnabled) {
+                enableRefresh(window.location.pathname + window.location.search, 5, true);
+            }
+        }
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', startSubmissionRefresh, {once: true});
+        } else {
+            startSubmissionRefresh();
+        }
+    })();
+    </script>
+
     <div class="row">
         <div class="col">
             <h1 class="teamoverview">Submissions</h1>

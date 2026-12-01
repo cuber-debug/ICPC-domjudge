@@ -64,6 +64,9 @@ def main() -> None:
     scoreboard = text("overlay/domserver/webapp/templates/partials/scoreboard_table.html.twig")
     require("XCPC.io controls award colouring" in scoreboard and "qojGoldLimit" not in scoreboard,
             "XCPC.io scoreboard colours must not invent percentage medal bands")
+    team_index = text("overlay/domserver/webapp/templates/team/partials/index_content.html.twig")
+    require("qoj-submission-auto-refresh" in team_index and "enableRefresh(window.location.pathname" in team_index,
+            "team submissions must refresh verdicts automatically")
 
     installer = (ROOT.parent / "installer" / "installer.py").read_text(encoding="utf-8")
     require("assemble(parts, IMAGES / \"icpc.qcow2\")" in installer, "installer disk must be next to boot assets")
