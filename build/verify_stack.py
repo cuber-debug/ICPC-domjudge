@@ -47,6 +47,10 @@ def main() -> None:
     rootfs = (ROOT / "rootfs.sh").read_text(encoding="utf-8")
     require("firstboot deferred" not in rootfs, "rootfs must not hide firstboot failure")
     require("dj_setup_database -s install || true" not in rootfs, "rootfs must not hide database setup failure")
+    require("REL=noble" in rootfs and "ubuntu-desktop-minimal gdm3 gnome-shell gnome-session" in rootfs,
+            "release image must match the source Ubuntu 24.04 GNOME desktop")
+    require("linux-image-generic" in rootfs and "linux-image-amd64" not in rootfs,
+            "Ubuntu image must install its generic kernel")
 
     overlays = sorted((STACK / "overlay" / "domserver" / "webapp").rglob("*"))
     files = [p for p in overlays if p.is_file()]
@@ -61,6 +65,12 @@ def main() -> None:
             "installer must rebuild the disk from verified release parts")
     require("max_attempts = 100" in installer,
             "installer must tolerate repeated transient download interruptions")
+    require("-machine q35,accel=whpx:tcg" in installer and "-accel whpx:tcg" not in installer,
+            "installer must emit valid QEMU accelerator fallback syntax")
+    require("-device virtio-vga -display gtk" in installer and "virtio-vga-gl" not in installer,
+            "installer must not require unavailable GTK OpenGL support")
+    require("hostfwd=tcp::18080-:80,hostfwd=tcp::18022-:22" in installer,
+            "installer must expose local HTTP and SSH validation ports")
     require(not (ROOT.parent / "release.json").exists(), "stale unhashed root release.json must not ship")
     print("stack verification passed: safe config, credentials, timers, overlay, installer integrity")
 

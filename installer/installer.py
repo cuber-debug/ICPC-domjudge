@@ -131,12 +131,12 @@ def shortcut() -> None:
         "@echo off\r\n"
         f'set Q="{QEMU_DIR}\\qemu-system-x86_64.exe"\r\n'
         f'set D="{IMAGES}"\r\n'
-        '%Q% -machine q35 -accel whpx:tcg -cpu max -smp 4 -m 4096 '
+        '%Q% -machine q35,accel=whpx:tcg -cpu max -smp 4 -m 4096 '
         '-kernel "%D%\\vmlinuz" -initrd "%D%\\initrd.img" '
         '-append "root=/dev/vda rw console=tty0" '
         "-drive file=%D%\\icpc.qcow2,if=virtio,format=qcow2,cache=writeback "
-        "-device virtio-vga-gl -display gtk "
-        "-netdev user,id=n0 -device virtio-net-pci,netdev=n0 "
+        "-device virtio-vga -display gtk "
+        "-netdev user,id=n0,hostfwd=tcp::18080-:80,hostfwd=tcp::18022-:22 -device virtio-net-pci,netdev=n0 "
         "-device virtio-serial-pci -chardev qemu-vdagent,id=vd0,name=vdagent,clipboard=on "
         "-device virtserialport,chardev=vd0,name=com.redhat.spice.0\r\n",
         encoding="utf-8",
