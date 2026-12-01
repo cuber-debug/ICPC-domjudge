@@ -76,7 +76,7 @@ mysqld_safe --skip-networking >/var/log/mysqld-start.log 2>&1 &
 for i in $(seq 90); do [ -S /run/mysqld/mysqld.sock ] && break; sleep 1; done
 cd /opt/domjudge/domserver
 bin/dj_setup_database genpass
-yes n | bin/dj_setup_database -s install || true   # schema only, no example contest
+yes n | bin/dj_setup_database -s install   # schema only, no example contest
 mysqladmin shutdown || true
 DJ
 chroot "$ROOT" /bin/bash /tmp/domjudge.sh

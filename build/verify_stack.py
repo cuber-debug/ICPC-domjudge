@@ -43,6 +43,7 @@ def main() -> None:
 
     rootfs = (ROOT / "rootfs.sh").read_text(encoding="utf-8")
     require("firstboot deferred" not in rootfs, "rootfs must not hide firstboot failure")
+    require("dj_setup_database -s install || true" not in rootfs, "rootfs must not hide database setup failure")
 
     overlays = sorted((STACK / "overlay" / "domserver" / "webapp").rglob("*"))
     files = [p for p in overlays if p.is_file()]
