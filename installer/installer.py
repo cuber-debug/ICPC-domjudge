@@ -20,6 +20,7 @@ import threading
 import tkinter as tk
 from pathlib import Path
 from tkinter import ttk
+from urllib.error import URLError
 from urllib.request import Request, urlopen
 
 APP = "ICPC Local"
@@ -45,8 +46,9 @@ def sha256(path: Path) -> str:
     return h.hexdigest()
 
 
-def download(url: str, dest: Path, want: str | None, progress=None, _retried: bool = False) -> Path:
-    """Resume a partial download, then verify."""
+def download(url: str, dest: Path, want: str | None, progress=None, _attempt: int = 0) -> Path:
+    """Resume a partial download, verify it, and recover transient network errors."""
+    max_attempts = 3
     dest.parent.mkdir(parents=True, exist_ok=True)
     if dest.exists() and want and sha256(dest) == want:
         log(f"cached  {dest.name}")
@@ -57,27 +59,33 @@ def download(url: str, dest: Path, want: str | None, progress=None, _retried: bo
     req = Request(url, headers={"User-Agent": "icpc-local-installer"})
     if have:
         req.add_header("Range", f"bytes={have}-")
-    with urlopen(req, timeout=60) as r:
-        # Some release/CDN redirects ignore Range and return the whole asset.
-        # Starting over is safer than appending a complete response to a partial file.
-        if have and r.getcode() != 206:
-            have = 0
-        total = int(r.headers.get("Content-Length") or 0) + have
-        done = have
-        with part.open("ab" if have else "wb") as f:
-            while True:
-                block = r.read(CHUNK)
-                if not block:
-                    break
-                f.write(block)
-                done += len(block)
-                if progress and total:
-                    progress(done, total)
+    try:
+        with urlopen(req, timeout=60) as r:
+            # Some release/CDN redirects ignore Range and return the whole asset.
+            # Starting over is safer than appending a complete response to a partial file.
+            if have and r.getcode() != 206:
+                have = 0
+            total = int(r.headers.get("Content-Length") or 0) + have
+            done = have
+            with part.open("ab" if have else "wb") as f:
+                while True:
+                    block = r.read(CHUNK)
+                    if not block:
+                        break
+                    f.write(block)
+                    done += len(block)
+                    if progress and total:
+                        progress(done, total)
+    except (OSError, URLError) as exc:
+        if _attempt < max_attempts:
+            log(f"{dest.name}: network interrupted ({exc}); resuming ({_attempt + 1}/{max_attempts})")
+            return download(url, dest, want, progress, _attempt + 1)
+        raise RuntimeError(f"{dest.name}: download failed after {max_attempts} retries") from exc
     if want and sha256(part) != want:
         part.unlink(missing_ok=True)
-        if not _retried:
-            log(f"{dest.name}: stale partial discarded; retrying once")
-            return download(url, dest, want, progress, _retried=True)
+        if _attempt < max_attempts:
+            log(f"{dest.name}: stale partial discarded; retrying ({_attempt + 1}/{max_attempts})")
+            return download(url, dest, want, progress, _attempt + 1)
         raise RuntimeError(f"{dest.name}: sha256 mismatch")
     part.replace(dest)
     return dest
