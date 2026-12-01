@@ -26,6 +26,7 @@ import time
 import urllib.request
 
 import pymysql
+import subprocess
 
 DATA = "https://board-data.xcpcio.com/data/%s/%s.json"
 DB = dict(host="localhost", user="domjudge", password="swMQPlRu8gA0afLD", database="domjudge")
@@ -85,7 +86,8 @@ def _group_of(url):
     return (m.group(1).lower() if m else "")
 
 
-def fetch(url, cid):
+def fetch(url, cid, starred=None):
+    _star = -1 if starred is None else int(starred)
     path = contest_path(url)
     cfg = get(DATA % (path, "config"))
     teams = get(DATA % (path, "team"))
@@ -233,16 +235,22 @@ def push(cid, dj_cid):
                 # TEAM_NAME: "学校 - 队伍名" when the source carries an organization
                 _disp = ("%s - %s" % (_org, _nm)) if (_org or "").strip() else _nm
                 # STAR_RULE: group=unofficial -> starred(4); group=official -> official(3)
-                if _star == 1:
+                if _grp:
+                    _cat = 4 if "unofficial" in _grp else 3
+                elif _star == 1:
                     _cat = 4
                 elif _star == 0:
                     _cat = 3
                 else:
-                    _cat = 3 if "official" in (_grp or "") else 4
-                cur.execute("INSERT INTO team (name, display_name, externalid, categoryid, enabled, penalty) "
-                            "SELECT %s,%s,%s,%s,1,0 FROM DUAL WHERE NOT EXISTS "
-                            "(SELECT 1 FROM team WHERE name=%s)",
-                            (_disp, _disp, "xcp:" + _tid, _cat, _disp))
+                    _cat = 3
+                _ext = "xcp:" + _tid
+                cur.execute("UPDATE team SET name=%s, display_name=%s, categoryid=%s "
+                            "WHERE externalid=%s", (_disp, _disp, _cat, _ext))
+                if cur.rowcount == 0:
+                    cur.execute("INSERT INTO team (name, display_name, externalid, categoryid, enabled, penalty) "
+                                "SELECT %s,%s,%s,%s,1,0 FROM DUAL WHERE NOT EXISTS "
+                                "(SELECT 1 FROM team WHERE externalid=%s)",
+                                (_disp, _disp, _ext, _cat, _ext))
             c.commit()
             cur.execute("SELECT teamid, name FROM team")
             _rows = cur.fetchall()
@@ -296,6 +304,15 @@ def push(cid, dj_cid):
     finally:
         c.close()
     print("pushed %d runs into contest %s from xcp %s" % (made, dj_cid, cid))
+    # 直接重算 scorecache/rankcache（DOMjudge 自带的 refresh-cache 在 300+ 队时会截断）
+    try:
+        tpl = open("/opt/qojmirror/recompute.sql.tpl", encoding="utf-8").read()
+        sql = tpl.format(cid=dj_cid)
+        subprocess.run(["sudo", "-n", "bash", "-c", "mysql domjudge"],
+                       input=sql.encode(), check=False)
+        print("rankcache recomputed")
+    except Exception as exc:  # noqa: BLE001
+        print("recompute skipped:", exc)
     return made
 
 
@@ -318,7 +335,7 @@ def prune(keep):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["fetch", "show", "board", "push", "prune"])
+    ap.add_argument("cmd", choices=["fetch", "show", "board", "push", "prune", "reset"])
     ap.add_argument("url", nargs="?")
     ap.add_argument("--cid")
     ap.add_argument("--ratio", type=int)
@@ -328,19 +345,22 @@ def main():
     a = ap.parse_args()
     ensure_tables()
     if a.cmd == "fetch":
-        fetch(a.url, a.cid)
+        if "group=" in (a.url or ""):
+            fetch(a.url, a.cid)
+        else:
+            fetch_both(a.url, a.cid)
     elif a.cmd == "show":
         show(a.cid, a.ratio)
     elif a.cmd == "push":
         push(a.cid, a.dj_cid)
+    elif a.cmd == "reset":
+        reset_scores(a.dj_cid, (a.url or "").strip())
     elif a.cmd == "board":
         board(a.cid, a.ratio if a.ratio is not None else 10000, a.view)
     else:
         prune(a.keep)
 
 
-if __name__ == "__main__":
-    sys.exit(main())
 
 def detect_source(url):
     """Return (kind, payload). kind: 'xcpcio' | 'qoj' | 'unknown'.
@@ -357,4 +377,51 @@ def detect_source(url):
     if m:
         return ("qoj", m.group(1))
     return ("unknown", "")
-�+t
+
+def fetch_both(url, cid):
+    """Fetch the board twice — group=official and group=unofficial — and merge.
+
+    The per-team `group` field already distinguishes official/unofficial, but
+    the site also serves different team sets per group, so both passes are
+    required (the user-facing URL stays clean: no ?group= inside).
+    """
+    import re as _re
+    base = _re.sub(r"[?&]group=[A-Za-z]+", "", url).rstrip("?&")
+    out = []
+    for grp in ("official", "unofficial"):
+        u = base + ("&" if "?" in base else "?") + "group=" + grp
+        out.append(fetch(u, cid, starred=(1 if grp == "unofficial" else 0)))
+    return out
+
+
+
+def reset_scores(dj_cid, keep_team=""):
+    """清空某个 DOMjudge 比赛的成绩：提交/判题/缓存全清，队伍可选缩减到 keep_team。"""
+    sql = [
+        "SET FOREIGN_KEY_CHECKS=0;",
+        "DELETE jr FROM judging_run jr JOIN judging j ON j.judgingid=jr.judgingid "
+        "JOIN submission s ON s.submitid=j.submitid WHERE s.cid=%d;" % dj_cid,
+        "DELETE j FROM judging j JOIN submission s ON s.submitid=j.submitid WHERE s.cid=%d;" % dj_cid,
+        "DELETE sf FROM submission_file sf JOIN submission s ON s.submitid=sf.submitid WHERE s.cid=%d;" % dj_cid,
+        "DELETE FROM submission WHERE cid=%d;" % dj_cid,
+        "UPDATE scorecache SET submissions_public=0, submissions_restricted=0, "
+        "pending_public=0, pending_restricted=0, is_correct_public=0, is_correct_restricted=0, "
+        "solvetime_public=0, solvetime_restricted=0 WHERE cid=%d;" % dj_cid,
+        "UPDATE rankcache SET points_public=0, points_restricted=0, "
+        "totaltime_public=0, totaltime_restricted=0 WHERE cid=%d;" % dj_cid,
+    ]
+    if keep_team:
+        kt = keep_team.replace("'", "''")
+        sql += [
+            "DELETE FROM scorecache WHERE teamid NOT IN (SELECT teamid FROM team WHERE name='%s');" % kt,
+            "DELETE FROM rankcache WHERE teamid NOT IN (SELECT teamid FROM team WHERE name='%s');" % kt,
+            "DELETE FROM team WHERE name<>'%s';" % kt,
+        ]
+    sql.append("SET FOREIGN_KEY_CHECKS=1;")
+    open("/tmp/reset.sql", "w").write("\n".join(sql))
+    subprocess.run(["sudo", "-n", "bash", "-c", "mysql domjudge < /tmp/reset.sql"], check=False)
+    print("scores reset for contest %d%s" % (dj_cid, (", kept team " + keep_team) if keep_team else ""))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

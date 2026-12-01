@@ -454,7 +454,7 @@ def xcp_card(cfg):
                 "<p class='hint'>还没有预读任何榜单。</p>"
                 "<p><a class='btn green' href='/xcp'>去抓取</a></p></div>")
     try:
-        c = pymysql.connect(**DJ)
+        c = pymysql.connect(host=DJ.get("host","localhost"), user=DJ.get("user","domjudge"), password=DJ.get("password",""), database=DJ.get("database","domjudge"), charset="utf8mb4")
         with c.cursor() as cur:
             cur.execute("SELECT name,duration_min,penalty,runs,teams,fetched_at "
                         "FROM xcp_meta WHERE cid=%s", (cid,))
@@ -520,6 +520,22 @@ def xcp():
     return page("xcpcio 预读", body)
 
 
+def switch_log_card():
+    path = "/var/log/qojswitch.log"
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            tail = fh.read()[-4000:]
+    except FileNotFoundError:
+        tail = ""
+    except Exception as exc:  # noqa: BLE001
+        tail = "读取日志失败: %s" % exc
+    if not tail.strip():
+        body = "<p class='hint'>还没有初始化记录。</p>"
+    else:
+        body = "<pre style='max-height:260px;overflow:auto;font-size:12px'>%s</pre>" % (
+            tail.replace("&", "&amp;").replace("<", "&lt;"))
+    return "<div class='card'><h3>初始化日志</h3>%s</div>" % body
+
 @app.route("/settings", methods=["GET", "POST"])
 def settings():
     cfg = load_cfg()
@@ -550,7 +566,23 @@ def settings():
                 cfg["interval"] = min(120, max(30, int(request.form.get("interval") or cfg["interval"])))
                 cfg["duration_min"] = int(request.form.get("duration_min") or cfg["duration_min"])
                 cfg["register_url"] = (request.form.get("register_url") or cfg["register_url"]).strip()
-                cfg["official_url"] = (request.form.get("official_url") or "").strip()
+                _ou = (request.form.get("official_url") or "").strip()
+                # S2: 榜单源必须是 xcpcio（带 ?group=）或 QOJ 外榜（全打星）
+                try:
+                    sys.path.insert(0, "/opt/qojmirror")
+                    import xcpcio as _x
+                    _kind, _path = _x.detect_source(_ou)
+                except Exception:
+                    _kind, _path = "unknown", ""
+                if _kind == "xcpcio" and "group=" not in _ou:
+                    cfg["source_group"] = "official"
+                else:
+                    cfg["source_group"] = ""
+                if _kind == "unknown":
+                    raise ValueError("榜单链接无法识别：请用 board.xcpcio.com/... 或 qoj.ac/results/QOJxxxx。")
+                cfg["official_url"] = _ou
+                cfg["source_kind"] = _kind
+                cfg["source_path"] = _path
                 start = (request.form.get("start") or "").strip()
                 if start:
                     st_ts = int(time.mktime(time.strptime(start.replace("T", " "), "%Y-%m-%d %H:%M")))
@@ -603,7 +635,17 @@ def settings():
     _v_reg = _f.get("register_url") or cfg["register_url"]
     _v_off = _f.get("official_url") if _f else cfg.get("official_url", "")
     _v_dur = _f.get("duration_min") or cfg.get("duration_min", 300)
-    body = xcp_card(cfg) + register_banner(cfg) + """<h2>比赛设置</h2>
+    _init_tail = switch_log_tail()
+    _init_log_card = ("<div class='card'><h3>初始化日志</h3><pre>%s</pre></div>" % _init_tail
+                      if _init_tail else
+                      "<div class='card'><h3>初始化日志</h3><p class='hint'>还没有初始化记录。</p></div>")
+    _sk = (cfg.get("source_kind") or "").strip()
+    _src_note = ""
+    if _sk == "qoj":
+        _src_note = ("<div class='card' id='qoj-src-note'><h3>榜单源：QOJ 外榜</h3>"
+                     "<p style='color:#b00'>该源不含「正式/打星」的区分，所有队伍一律按<strong>打星</strong>显示。</p>"
+                     "<p class='hint'>如需区分正式与打星，请改用 xcpcio 链接并带 <code>?group=official</code> / <code>?group=unofficial</code>。</p></div>")
+    body = _src_note + xcp_card(cfg) + register_banner(cfg) + """<h2>比赛设置</h2>
 <div class="card">%s
 <p class="hint">当前 DOMjudge 比赛时间：%s</p>
 <form method="post">
@@ -611,12 +653,8 @@ def settings():
 <input type="number" name="qoj_cid" value="%s" required>
 <label>开始时间（本地时间，留空则不修改）</label>
 <input type="datetime-local" name="start" value="%s">
-<label>刷新间隔（秒）</label>
-<input type="number" name="interval" value="%s" min="30" max="120">
-<label>虚拟报名地址</label>
-<input type="url" name="register_url" value="%s">
-<label>打星名单（可留空，例如 https://board.xcpcio.com/icpc/49th/chengdu?group=unofficial）</label>
-<input type="url" name="official_url" value="%s" placeholder="留空则不显示 official 榜单">
+<label>正式比赛排名链接（不可留空，如 https://board.xcpcio.com/icpc/49th/chengdu 或 https://qoj.ac/results/QOJ1821）</label>
+<input type="url" name="official_url" value="%s" required placeholder="https://board.xcpcio.com/... 或 https://qoj.ac/results/...">
 <input type="hidden" name="duration_min" value="%s">
 <button type="submit" name="action" value="save">保存并应用</button>
 <button type="submit" name="action" value="revive"
@@ -626,9 +664,10 @@ def settings():
 <p class="hint">外榜名按比赛编号自动使用 <code>QOJ%s</code>；换比赛时自动导入新题面并清空旧回显。</p>
 </div>%s""" % (msg,
              ("%s → %s（封榜 %s）" % (times[0], times[2], times[1])) if times else "未设置",
-             _v_cid, _v_start, _v_int, _v_reg, _v_off,
+             _v_cid, _v_start, _v_off,
              _v_dur, _v_cid,
-             ("<div class='card'><h3>初始化日志</h3><pre>%s</pre></div>" % log) if log else "")
+             "")
+    body += _init_log_card
     _slog = submit_log_tail()
     if _slog:
         body += "<div class='card'><h3>队伍提交情况</h3><pre>%s</pre></div>" % _slog
