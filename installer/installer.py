@@ -111,6 +111,33 @@ def install_qemu(url: str) -> Path:
     return QEMU_DIR
 
 
+def require_whpx() -> None:
+    """Refuse a slow software-emulated contest desktop.
+
+    A probe that remains running has initialized WHPX successfully; it is then
+    terminated immediately. A fast exit carries QEMU's useful error text.
+    """
+    qemu = QEMU_DIR / "qemu-system-x86_64.exe"
+    probe = [str(qemu), "-accel", "whpx", "-machine", "q35", "-nodefaults",
+             "-display", "none", "-serial", "none", "-monitor", "none", "-S"]
+    process = subprocess.Popen(probe, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    try:
+        process.wait(timeout=3)
+    except subprocess.TimeoutExpired:
+        process.terminate()
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            process.kill()
+        log("WHPX hardware acceleration ready")
+        return
+    detail = (process.stdout.read() if process.stdout else "").strip()
+    raise RuntimeError(
+        "WHPX hardware acceleration is unavailable. Enable Windows Hypervisor Platform "
+        "as administrator, restart Windows, then run this installer again. " + detail
+    )
+
+
 def assemble(parts: list[Path], out: Path) -> None:
     """Atomically rebuild the disk from the verified release parts.
 
@@ -160,13 +187,14 @@ def run(manifest: dict, bar: ttk.Progressbar, label: tk.Label) -> None:
             bar["value"] = done
             label["text"] = f"{done * 100 // max(total, 1)}%"
 
+        install_qemu(manifest["qemu"]["url"])
+        require_whpx()
+
         for name, meta in assets.items():
             if not isinstance(meta, dict) or not meta.get("url") or not meta.get("sha256"):
                 raise RuntimeError(f"manifest asset {name} is missing URL or sha256")
             label["text"] = f"downloading {name}"
             download(meta["url"], IMAGES / name, meta["sha256"], prog)
-
-        install_qemu(manifest["qemu"]["url"])
 
         parts = [IMAGES / n for n in manifest["parts"]]
         assemble(parts, IMAGES / "icpc.qcow2")
