@@ -162,7 +162,7 @@ def shortcut() -> None:
         "@echo off\r\n"
         f'set Q="{QEMU_DIR}\\qemu-system-x86_64.exe"\r\n'
         f'set D="{IMAGES}"\r\n'
-        '%Q% -machine q35,accel=whpx:tcg -cpu qemu64 -smp 6 -m 8192 '
+        '%Q% -machine q35,accel=whpx:tcg -cpu qemu64 -smp 6 -m 8192 -no-reboot '
         '-kernel "%D%\\vmlinuz" -initrd "%D%\\initrd.img" '
         '-append "root=/dev/vda rw console=tty0" '
         "-drive file=%D%\\icpc.qcow2,if=virtio,format=qcow2,cache=writeback "

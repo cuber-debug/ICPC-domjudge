@@ -61,8 +61,9 @@ def main() -> None:
             "Ubuntu image must install its generic kernel")
     require("openssh-server" in rootfs and "systemctl enable NetworkManager gdm3 nginx mariadb ssh" in rootfs,
             "host SSH forwarding requires enabled guest SSH and network services")
-    require("01-qemu-dhcp.yaml" in rootfs and 'name: "en*"' in rootfs and "dhcp4: true" in rootfs,
-            "QEMU virtio networking must request DHCP for localhost port forwarding")
+    require("01-qemu-dhcp.yaml" in rootfs and 'name: "en*"' in rootfs and "dhcp4: true" in rootfs
+            and "chmod 600 /etc/netplan/01-qemu-dhcp.yaml" in rootfs,
+            "QEMU virtio networking must request DHCP safely for localhost port forwarding")
     require("usermod -aG sudo accuber" in rootfs and "accuber:icpc-local" in rootfs,
             "guest SSH validation requires a documented login-capable accuber account")
     require("rm -f /usr/sbin/policy-rc.d" in rootfs,
@@ -105,8 +106,8 @@ def main() -> None:
             "installer must not require unavailable GTK OpenGL support")
     require("hostfwd=tcp::18080-:80,hostfwd=tcp::18022-:22" in installer,
             "installer must expose local HTTP and SSH validation ports")
-    require("-cpu qemu64 -smp 6 -m 8192" in installer,
-            "installer must use the sustained WHPX-compatible CPU model and reference 6 vCPU / 8 GB allocation")
+    require("-cpu qemu64 -smp 6 -m 8192 -no-reboot" in installer,
+            "installer must use the sustained WHPX-compatible CPU model, avoid reset hangs, and allocate 6 vCPU / 8 GB")
     require("def require_whpx()" in installer and "WHPX hardware acceleration is unavailable" in installer,
             "installer must reject software-emulated QEMU before downloading the image")
     require(not (ROOT.parent / "release.json").exists(), "stale unhashed root release.json must not ship")

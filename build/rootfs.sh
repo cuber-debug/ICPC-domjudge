@@ -71,6 +71,7 @@ network:
       dhcp4: true
       dhcp6: false
 NETPLAN
+chmod 600 /etc/netplan/01-qemu-dhcp.yaml
 sed -ri 's/^[[:space:]]*#[[:space:]]*AutomaticLoginEnable[[:space:]]*=.*/AutomaticLoginEnable=true/; s/^[[:space:]]*#[[:space:]]*AutomaticLogin[[:space:]]*=.*/AutomaticLogin=accuber/' /etc/gdm3/custom.conf
 systemctl enable NetworkManager gdm3 nginx mariadb ssh
 SETUP
