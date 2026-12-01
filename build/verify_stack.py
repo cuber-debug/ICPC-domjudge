@@ -92,8 +92,8 @@ def main() -> None:
             "installer must reject unhashed release assets")
     require('assembling verified {out.name}' in installer and 'image already assembled' not in installer,
             "installer must rebuild the disk from verified release parts")
-    require("max_attempts = 100" in installer,
-            "installer must tolerate repeated transient download interruptions")
+    require("max_attempts = 100" in installer and 'incomplete response ({done}/{total} bytes)' in installer,
+            "installer must resume interrupted and short CDN responses")
     require("-machine q35,accel=whpx:tcg" in installer and "-accel whpx:tcg" not in installer,
             "installer must emit valid QEMU accelerator fallback syntax")
     require("-device virtio-vga -display gtk" in installer and "virtio-vga-gl" not in installer,

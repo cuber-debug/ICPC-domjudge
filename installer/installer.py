@@ -78,6 +78,10 @@ def download(url: str, dest: Path, want: str | None, progress=None, _attempt: in
                     done += len(block)
                     if progress and total:
                         progress(done, total)
+            # Some proxies/CDNs close an interrupted response cleanly. Treat a
+            # short Content-Length response as recoverable, not as bad data.
+            if total and done < total:
+                raise OSError(f"incomplete response ({done}/{total} bytes)")
     except (OSError, URLError) as exc:
         if _attempt < max_attempts:
             log(f"{dest.name}: network interrupted ({exc}); resuming ({_attempt + 1}/{max_attempts})")
