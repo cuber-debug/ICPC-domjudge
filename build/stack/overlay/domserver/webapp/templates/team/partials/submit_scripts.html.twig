@@ -120,13 +120,19 @@
             var status = document.getElementById('paste-language-status');
             if (!language || !textarea || language.dataset.qojManualLanguage === '1') return;
             var langid = detectPastedLanguage(textarea.value);
-            var exists = langid && Array.prototype.some.call(language.options, function (option) { return option.value === langid; });
+            var labels = {cpp: /c\+\+|cpp/i, c: /^c$/i, java: /java/i, py3: /python/i, js: /javascript|node/i, kt: /kotlin/i, rs: /rust/i, csharp: /c#|csharp/i, pas: /pascal/i, bash: /bash|shell/i};
+            var selected = -1;
+            for (var i = 0; langid && i < language.options.length; i++) {
+                var option = language.options[i];
+                if (option.value === langid || (labels[langid] && labels[langid].test(option.text))) { selected = i; break; }
+            }
+            var exists = selected >= 0;
             language.dataset.qojSelectingLanguage = '1';
-            language.value = exists ? langid : '';
+            language.selectedIndex = exists ? selected : 0;
             $(language).trigger('change');
             delete language.dataset.qojSelectingLanguage;
             if (status) {
-                status.textContent = exists ? 'Automatically detected: ' + language.options[language.selectedIndex].text : 'Unable to detect language. Please choose one.';
+                status.textContent = exists ? 'Automatically detected: ' + language.options[selected].text : 'Unable to detect language. Please choose one.';
                 status.className = 'form-text ' + (exists ? 'text-success' : 'text-warning');
             }
         }
