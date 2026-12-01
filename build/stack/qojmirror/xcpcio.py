@@ -287,6 +287,10 @@ def push(cid, dj_cid, due_start=None):
             cur.execute("SELECT team_id, problem, status, lang, ms FROM xcp_run WHERE cid=%s ORDER BY ms", (cid,))
             if start_ts and start_ts > 10**11:
                 start_ts = start_ts // 1000
+            # During a local replay, align source elapsed times to the local
+            # contest start. This keeps source submissions inside DOMjudge's
+            # contest window so Problemset statistics include them.
+            submit_base = int(due_start) if due_start is not None else start_ts
             runs = cur.fetchall()
 
             made = 0
@@ -303,20 +307,24 @@ def push(cid, dj_cid, due_start=None):
                     continue
                 langid = langs.get((lang or "C++").upper()[:16]) or next(iter(langs.values()))
                 verdict = VERDICT.get(status, "wrong-answer")
-                submit = start_ts + int(ms) // 1000
+                submit = submit_base + int(ms) // 1000
                 ext = "xcp:%s:%s:%s" % (cid, team_id, ms)
                 if ext in have:
                     continue
+                # DOMjudge stores submission times as Unix seconds in a DECIMAL
+                # column. FROM_UNIXTIME() would coerce that value to a calendar
+                # number (YYYYMMDDhhmmss), which excludes source runs from the
+                # problemset time buckets.
                 cur.execute(
                     "INSERT INTO submission (cid, teamid, probid, langid, submittime, valid, externalid) "
-                    "VALUES (%s,%s,%s,%s,FROM_UNIXTIME(%s),1,%s)",
+                    "VALUES (%s,%s,%s,%s,%s,1,%s)",
                     (dj_cid, t, probid, langid, submit, ext))
                 sid = cur.lastrowid
                 have.add(ext)
                 cur.execute("INSERT INTO submission_file (submitid, filename, ranknumber, sourcecode) VALUES (%s,%s,0,UNHEX(''))",
                             (sid, "main." + (lang or "cpp").lower()))
                 cur.execute("INSERT INTO judging (cid, submitid, starttime, endtime, result, valid, judge_completely, uuid) "
-                            "VALUES (%s,%s,FROM_UNIXTIME(%s),FROM_UNIXTIME(%s),%s,1,1,UUID())",
+                            "VALUES (%s,%s,%s,%s,%s,1,1,UUID())",
                             (dj_cid, sid, submit, submit, verdict))
                 made += 1
             c.commit()

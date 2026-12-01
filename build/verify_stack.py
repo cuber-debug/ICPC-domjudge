@@ -36,6 +36,9 @@ def main() -> None:
     require("SELECT starred FROM xcp_meta" not in xcpcio, "replay must not query an undeclared xcp_meta column")
     require("provincial(?:-contest)?" in xcpcio, "XCPC provincial-contest board URLs must be recognized")
     require("if isinstance(cn, str):" in xcpcio, "XCPC provincial string contest names must be supported")
+    require("FROM_UNIXTIME(%s)" not in xcpcio and "problemset time buckets" in xcpcio
+            and "submit_base = int(due_start)" in xcpcio,
+            "XCPC replay timestamps must remain Unix seconds in the local contest window")
 
     replay_unit = text("etc/systemd/system/qojreplay.service")
     require("EnvironmentFile=/etc/qojbridge.env" in replay_unit, "replay service misses bridge environment")
