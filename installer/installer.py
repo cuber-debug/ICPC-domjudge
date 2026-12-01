@@ -48,7 +48,9 @@ def sha256(path: Path) -> str:
 
 def download(url: str, dest: Path, want: str | None, progress=None, _attempt: int = 0) -> Path:
     """Resume a partial download, verify it, and recover transient network errors."""
-    max_attempts = 3
+    # Large release parts may cross multiple short-lived CDN connections.
+    # Keep the verified partial and allow a realistic number of resumes.
+    max_attempts = 20
     dest.parent.mkdir(parents=True, exist_ok=True)
     if dest.exists() and want and sha256(dest) == want:
         log(f"cached  {dest.name}")

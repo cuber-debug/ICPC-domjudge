@@ -59,6 +59,8 @@ def main() -> None:
             "installer must reject unhashed release assets")
     require('assembling verified {out.name}' in installer and 'image already assembled' not in installer,
             "installer must rebuild the disk from verified release parts")
+    require("max_attempts = 20" in installer,
+            "installer must tolerate repeated transient download interruptions")
     require(not (ROOT.parent / "release.json").exists(), "stale unhashed root release.json must not ship")
     print("stack verification passed: safe config, credentials, timers, overlay, installer integrity")
 
