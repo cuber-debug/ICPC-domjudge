@@ -127,13 +127,13 @@
         {% endif %}
         <tr class="{{ classes | join(' ') }}" id="team:{{ score.team.teamid }}">
             <td class="scorepl {{medalColor}}">
-                {# Display a stable sequential RANK in current rendered order.
-                   Score ties remain tied for medal thresholds above, but do not duplicate
-                   the visible row number. #}
+                {# The Team page renders only the current team's score; use the
+                   rank calculated by the scoreboard, not loop.index (which would
+                   always be 1 in that single-row view). #}
                 {% if not displayRank %}
                     ?
                 {% else %}
-                    {{ loop.index }}
+                    {{ score.rank }}
                 {% endif %}
                 {% set previousTeam = score.team %}
             </td>

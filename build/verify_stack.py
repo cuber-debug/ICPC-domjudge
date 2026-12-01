@@ -64,6 +64,8 @@ def main() -> None:
     scoreboard = text("overlay/domserver/webapp/templates/partials/scoreboard_table.html.twig")
     require("XCPC.io controls award colouring" in scoreboard and "qojGoldLimit" not in scoreboard,
             "XCPC.io scoreboard colours must not invent percentage medal bands")
+    require("{{ score.rank }}" in scoreboard and "{{ loop.index }}" not in scoreboard,
+            "team scoreboard must use each score's actual rank, not its one-row loop index")
     team_index = text("overlay/domserver/webapp/templates/team/partials/index_content.html.twig")
     require("qoj-submission-auto-refresh" in team_index and "enableRefresh(window.location.pathname" in team_index,
             "team submissions must refresh verdicts automatically")
