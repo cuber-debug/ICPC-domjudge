@@ -72,6 +72,8 @@ jobs:
         with:
           name: installer
           path: release
+      - name: Inspect release assets
+        run: ls -lah release
       - name: Generate installer manifest
         run: python3 build/make_release_manifest.py release "${GITHUB_REF_NAME}"
       - name: Publish release assets
