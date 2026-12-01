@@ -114,6 +114,9 @@ rm -f build/rootfs.img build/vmlinuz build/initrd.img
 K=$(ls -1 build/rootfs/boot/vmlinuz-* | sort -V | tail -1)
 I=$(ls -1 build/rootfs/boot/initrd.img-* | sort -V | tail -1)
 cp "$K" build/vmlinuz && cp "$I" build/initrd.img
+# The rootfs build runs with sudo; the following split/upload Actions run as
+# the normal runner user and must be able to read every release asset.
+chmod a+r "$IMG" build/vmlinuz build/initrd.img
 # The split step duplicates the qcow2 into release parts. Free the expanded
 # rootfs now so GitHub's hosted runner has space for those verified parts.
 rm -rf "$ROOT"

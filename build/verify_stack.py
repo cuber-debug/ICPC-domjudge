@@ -64,6 +64,8 @@ def main() -> None:
             "build-only service policy must not remain inside the released image")
     require('rm -rf "$ROOT"' in rootfs and 'umount -l "$ROOT/proc"' in rootfs,
             "rootfs directory must be unmounted and removed before release-part splitting")
+    require('chmod a+r "$IMG" build/vmlinuz build/initrd.img' in rootfs,
+            "non-root split step must be able to read every release asset")
 
     overlays = sorted((STACK / "overlay" / "domserver" / "webapp").rglob("*"))
     files = [p for p in overlays if p.is_file()]
