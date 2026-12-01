@@ -231,9 +231,6 @@ def push(cid, dj_cid, due_start=None):
             probs = {sn: pid for pid, sn in cur.fetchall()}
             cur.execute("SELECT teamid, name FROM team")
             # CREATE_MISSING: xcp teams that domjudge has never seen are created here
-            cur.execute("SELECT starred FROM xcp_meta WHERE cid=%s", (cid,))
-            _mt = cur.fetchone()
-            _star = int(_mt[0]) if _mt and _mt[0] in (0, 1) else -1
             cur.execute("SELECT team_id, name, org, groups FROM xcp_team WHERE cid=%s", (cid,))
             for _tid, _nm, _org, _grp in cur.fetchall():
                 # TEAM_NAME: "学校 - 队伍名" when the source carries an organization

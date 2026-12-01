@@ -25,7 +25,6 @@ from urllib.request import Request, urlopen
 APP = "ICPC Local"
 ROOT = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData/Local")) / "ICPC-Local"
 IMAGES = ROOT / "images"
-DISK = ROOT / "disk"
 QEMU_DIR = ROOT / "qemu"
 MANIFEST_URL = os.environ.get(
     "ICPC_MANIFEST",
@@ -135,7 +134,6 @@ def shortcut() -> None:
 def run(manifest: dict, bar: ttk.Progressbar, label: tk.Label) -> None:
     try:
         IMAGES.mkdir(parents=True, exist_ok=True)
-        DISK.mkdir(parents=True, exist_ok=True)
         assets = manifest["assets"]
 
         def prog(done: int, total: int) -> None:
@@ -144,13 +142,15 @@ def run(manifest: dict, bar: ttk.Progressbar, label: tk.Label) -> None:
             label["text"] = f"{done * 100 // max(total, 1)}%"
 
         for name, meta in assets.items():
+            if not isinstance(meta, dict) or not meta.get("url") or not meta.get("sha256"):
+                raise RuntimeError(f"manifest asset {name} is missing URL or sha256")
             label["text"] = f"downloading {name}"
-            download(meta["url"], IMAGES / name, meta.get("sha256"), prog)
+            download(meta["url"], IMAGES / name, meta["sha256"], prog)
 
         install_qemu(manifest["qemu"]["url"])
 
         parts = [IMAGES / n for n in manifest["parts"]]
-        assemble(parts, DISK / "icpc.qcow2")
+        assemble(parts, IMAGES / "icpc.qcow2")
         for p in parts:
             p.unlink(missing_ok=True)
 

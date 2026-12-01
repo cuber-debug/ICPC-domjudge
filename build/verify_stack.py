@@ -27,10 +27,13 @@ def main() -> None:
     require("VENV=/home/$USER_NAME/.qojenv/.venv" in firstboot, "venv path must match services")
     require("qojreplay.timer qojregister.timer" in firstboot, "replay/register timers missing")
     require("qojmirror" not in firstboot.split("for u in", 1)[1], "legacy mirror must not be enabled")
+    require('chown "$USER_NAME:$USER_NAME" /etc/qojmirror /etc/qojmirror/config.json' in firstboot,
+            "config writers need ownership of config and its directory")
 
     xcpcio = text("qojmirror/xcpcio.py")
     require("DB_PASSWORD = os.environ.get(\"DJ_DB_PASS\")" in xcpcio, "replay password must come from environment")
     require("swMQPlRu8gA0afLD" not in xcpcio, "VM database secret leaked into payload")
+    require("SELECT starred FROM xcp_meta" not in xcpcio, "replay must not query an undeclared xcp_meta column")
 
     replay_unit = text("etc/systemd/system/qojreplay.service")
     require("EnvironmentFile=/etc/qojbridge.env" in replay_unit, "replay service misses bridge environment")
@@ -48,7 +51,14 @@ def main() -> None:
     overlays = sorted((STACK / "overlay" / "domserver" / "webapp").rglob("*"))
     files = [p for p in overlays if p.is_file()]
     require(len(files) == 8, f"expected 8 DOMjudge overlay files, found {len(files)}")
-    print("stack verification passed: safe config, credentials, timers, overlay inventory")
+
+    installer = (ROOT.parent / "installer" / "installer.py").read_text(encoding="utf-8")
+    require("assemble(parts, IMAGES / \"icpc.qcow2\")" in installer, "installer disk must be next to boot assets")
+    require("DISK = ROOT" not in installer, "installer retains an unbootable disk location")
+    require('not meta.get("url") or not meta.get("sha256")' in installer,
+            "installer must reject unhashed release assets")
+    require(not (ROOT.parent / "release.json").exists(), "stale unhashed root release.json must not ship")
+    print("stack verification passed: safe config, credentials, timers, overlay, installer integrity")
 
 
 if __name__ == "__main__":
