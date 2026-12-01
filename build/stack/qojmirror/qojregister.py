@@ -53,7 +53,9 @@ def main():
         raise RuntimeError('registration POST did not create registrant (HTTP %s)' % response.status_code)
     cfg['registered'], cfg['registered_at'] = True, time.strftime('%F %T')
     save_cfg(cfg)
-    subprocess.run(['/usr/bin/python3', '/opt/qojmirror/mkws.py'], check=False, timeout=300)
+    workspace = subprocess.run(['/usr/bin/python3', '/opt/qojmirror/mkws.py'], timeout=300)
+    if workspace.returncode != 0:
+        raise RuntimeError('registered, but workspace creation failed (exit %d)' % workspace.returncode)
     print('register: verified QOJ%d registrant' % cid)
 if __name__ == '__main__':
     main()

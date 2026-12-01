@@ -85,7 +85,7 @@ chroot "$ROOT" /bin/bash /tmp/setup.sh
 # copy the contest stack assembled in this repository (see build/stack/)
 if [ -d build/stack ]; then
   cp -a build/stack "$ROOT/tmp/stack"
-  chroot "$ROOT" /bin/bash /tmp/stack/firstboot.sh || echo "firstboot deferred"
+  chroot "$ROOT" /bin/bash /tmp/stack/firstboot.sh
 fi
 umount "$ROOT/proc" 2>/dev/null || true
 

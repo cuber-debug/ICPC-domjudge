@@ -4,5 +4,6 @@ Description=Ensure configured QOJ virtual participation is registered
 [Service]
 Type=oneshot
 User=accuber
+EnvironmentFile=/etc/qojbridge.env
 WorkingDirectory=/opt/qojmirror
 ExecStart=/home/accuber/.qojenv/.venv/bin/python /opt/qojmirror/qojregister.py

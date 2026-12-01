@@ -14,7 +14,7 @@ for d in qojconsole qojmirror qojjudge qojportal qojcapture; do
 done
 
 # python环境（服务用）
-VENV=/home/$USER_NAME/.qojenv
+VENV=/home/$USER_NAME/.qojenv/.venv
 if [ ! -x "$VENV/bin/python" ]; then
   python3 -m venv "$VENV"
   "$VENV/bin/pip" install -q --index-url https://pypi.tuna.tsinghua.edu.cn/simple \

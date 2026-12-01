@@ -21,6 +21,7 @@ Usage::
 """
 import argparse
 import json
+import os
 import sys
 import time
 import urllib.request
@@ -29,7 +30,10 @@ import pymysql
 import subprocess
 
 DATA = "https://board-data.xcpcio.com/data/%s/%s.json"
-DB = dict(host="localhost", user="domjudge", password="swMQPlRu8gA0afLD", database="domjudge")
+DB_PASSWORD = os.environ.get("DJ_DB_PASS")
+if not DB_PASSWORD:
+    raise RuntimeError("DJ_DB_PASS is required; install /etc/qojbridge.env via firstboot")
+DB = dict(host="localhost", user="domjudge", password=DB_PASSWORD, database="domjudge")
 
 DDL = [
     """CREATE TABLE IF NOT EXISTS xcp_meta (

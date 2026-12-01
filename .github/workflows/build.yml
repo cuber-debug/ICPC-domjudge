@@ -10,6 +10,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - name: Verify release stack
+        run: python3 build/verify_stack.py
       - name: Build rootfs
         run: |
           set +e

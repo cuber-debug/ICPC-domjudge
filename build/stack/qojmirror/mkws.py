@@ -34,7 +34,7 @@ def load_cfg():
 
 
 def q(sql):
-    rc, out, err = sh('mysql -N -B domjudge -e %s' % shlex_quote(sql))
+    rc, out, err = sh('mysql --defaults-file=/opt/qojjudge/.my.cnf -N -B domjudge -e %s' % shlex_quote(sql))
     if rc != 0:
         raise SystemExit("mysql failed: " + err)
     rows = []
@@ -129,12 +129,6 @@ def ensure_tasks(ws, letter_list):
                 "command": "/usr/local/bin/submit --problem ${fileBasenameNoExtension} --language=cpp ${file}",
                 "dependsOn": "build",
                 "presentation": {"reveal": "always", "panel": "shared", "clear": True},
-                "problemMatcher": [],
-            },
-            {
-                "label": "submit-all-wave",
-                "type": "shell",
-                "command": "for f in src/*.cpp; do /usr/local/bin/submit --problem $(basename $f .cpp) --language=cpp $f; done",
                 "problemMatcher": [],
             },
         ],

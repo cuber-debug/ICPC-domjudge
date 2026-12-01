@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""Fail-fast checks for the fresh-install contest stack payload."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+STACK = ROOT / "stack"
+
+
+def text(relative: str) -> str:
+    return (STACK / relative).read_text(encoding="utf-8")
+
+
+def require(condition: bool, message: str) -> None:
+    if not condition:
+        raise SystemExit(f"stack verification failed: {message}")
+
+
+def main() -> None:
+    config = json.loads(text("config.sample.json"))
+    require(config["source_kind"] == "disabled", "sample source must be disabled")
+    require(config["auto_register"] is False, "sample auto-registration must be off")
+
+    firstboot = text("firstboot.sh")
+    require("VENV=/home/$USER_NAME/.qojenv/.venv" in firstboot, "venv path must match services")
+    require("qojreplay.timer qojregister.timer" in firstboot, "replay/register timers missing")
+    require("qojmirror" not in firstboot.split("for u in", 1)[1], "legacy mirror must not be enabled")
+
+    xcpcio = text("qojmirror/xcpcio.py")
+    require("DB_PASSWORD = os.environ.get(\"DJ_DB_PASS\")" in xcpcio, "replay password must come from environment")
+    require("swMQPlRu8gA0afLD" not in xcpcio, "VM database secret leaked into payload")
+
+    replay_unit = text("etc/systemd/system/qojreplay.service")
+    require("EnvironmentFile=/etc/qojbridge.env" in replay_unit, "replay service misses bridge environment")
+    register_unit = text("etc/systemd/system/qojregister.service")
+    require("EnvironmentFile=/etc/qojbridge.env" in register_unit, "register service misses bridge environment")
+
+    mkws = text("qojmirror/mkws.py")
+    require("--defaults-file=/opt/qojjudge/.my.cnf" in mkws, "workspace builder misses DB credentials")
+    require("submit-all-wave" not in mkws, "unsafe bulk submit task remains")
+
+    rootfs = (ROOT / "rootfs.sh").read_text(encoding="utf-8")
+    require("firstboot deferred" not in rootfs, "rootfs must not hide firstboot failure")
+
+    overlays = sorted((STACK / "overlay" / "domserver" / "webapp").rglob("*"))
+    files = [p for p in overlays if p.is_file()]
+    require(len(files) == 8, f"expected 8 DOMjudge overlay files, found {len(files)}")
+    print("stack verification passed: safe config, credentials, timers, overlay inventory")
+
+
+if __name__ == "__main__":
+    main()
