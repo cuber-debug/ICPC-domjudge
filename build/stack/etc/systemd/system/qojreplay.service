@@ -1,0 +1,10 @@
+[Unit]
+Description=Release due XCPC.io replay submissions into DOMjudge
+After=mariadb.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=accuber
+WorkingDirectory=/opt/qojmirror
+ExecStart=/home/accuber/.qojenv/.venv/bin/python /opt/qojmirror/qojreplay.py

@@ -166,6 +166,7 @@ def finish(jid, probid, result, sid, raw):
         "UPDATE judging SET endtime=UNIX_TIMESTAMP(), result='%s', judge_completely=1, "
         "output_compile='%s' WHERE judgingid=%d;" % (result, esc(note), jid)
     )
+    _recompute(DJ_CID)
 
 
 def fail(jid, msg):
@@ -252,6 +253,21 @@ def migrate():
         "SELECT ROW_COUNT();" % DJ_CID
     ).strip()
     log("testcase migration: %s row(s) touched" % n.split("\n")[-1])
+
+
+
+def _recompute(cid):
+    """本队判完之后立刻重算缓存，团队页马上能看到分数。"""
+    try:
+        tpl = open("/opt/qojmirror/recompute.sql.tpl", encoding="utf-8").read()
+        result = subprocess.run(["sudo", "-n", "/usr/bin/mysql", "domjudge"],
+                                input=tpl.format(cid=int(cid)).encode(),
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False)
+        if result.returncode:
+            log("recompute FAILED (%d): %s" %
+                (result.returncode, result.stdout.decode(errors="replace").strip()))
+    except Exception as exc:  # noqa: BLE001
+        log("recompute exception: %s" % exc)
 
 
 def main():

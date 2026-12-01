@@ -5,8 +5,8 @@ After=network.target mariadb.service
 [Service]
 Type=simple
 User=root
-Environment=DJ_DB_PASS=swMQPlRu8gA0afLD
-Environment=DJ_TEAM_ID=3
+EnvironmentFile=/etc/qojbridge.env
+Environment=DJ_TEAM_ID=0
 ExecStart=/home/accuber/.qojenv/.venv/bin/python /opt/qojconsole/qojconsole.py
 Restart=always
 RestartSec=3

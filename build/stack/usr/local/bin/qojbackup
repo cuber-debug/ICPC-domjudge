@@ -10,8 +10,6 @@ cp -a /var/lib/qojconsole/official.json "$TMP/" 2>/dev/null
 cp -a /opt/qojconsole "$TMP/" 2>/dev/null
 cp -a /opt/qojmirror "$TMP/" 2>/dev/null
 cp -a /opt/qojjudge "$TMP/" 2>/dev/null
-cp -a /opt/qojcats "$TMP/" 2>/dev/null
-cp -a /opt/qojcapture "$TMP/" 2>/dev/null
 mysqldump --defaults-file=/opt/qojjudge/.my.cnf domjudge > "$TMP/domjudge.sql" 2>/dev/null
 tar czf "$OUT" -C "$TMP" . 2>/dev/null
 rm -rf "$TMP"

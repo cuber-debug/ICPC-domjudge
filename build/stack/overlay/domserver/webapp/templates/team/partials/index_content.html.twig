@@ -1,0 +1,77 @@
+{% if contest is empty %}
+    <h1 id="teamwelcome" class="text-center">Welcome team <span id="teamwelcometeam">{{ team.effectiveName }}</span>!</h1>
+    <h2 id="contestnotstarted" class="text-center">There's no active contest for you (yet).</h2>
+{% elseif not contest.freezeData.started %}
+    <h1 id="teamwelcome" class="text-center">Welcome team <span id="teamwelcometeam">{{ team.effectiveName }}</span>!</h1>
+    <h2 id="contestnotstarted" class="text-center">
+        {% set _start = contest.starttime ? (contest.starttime|round(0, 'floor')) : 0 %}
+        {% set _now = date().timestamp %}
+        {% if _start and _start > _now %}
+          即将开始：<b>{{ contest.name }}</b> — 剩 <span id="qojcd">--:--</span>
+          <script>
+          (function () {
+            var end = {{ _start }}, el = document.getElementById("qojcd");
+            function tick() {
+              // Match menu_countdown.html.twig / updateClock(): server-corrected
+              // clock plus rounded seconds, so both displays stay identical.
+              var offset = (typeof clientOffset === "number") ? clientOffset : 0;
+              var now = Math.round((new Date().getTime() - offset) / 1000);
+              var s = Math.max(0, end - now);
+              var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), q = s % 60;
+              el.textContent = (h ? h + ":" : "") + (m < 10 ? "0" : "") + m + ":" + (q < 10 ? "0" : "") + q;
+              if (s === 0) { location.reload(); }
+            }
+            tick(); setInterval(tick, 1000);
+          })();
+          </script>
+        {% else %}
+          Contest {{ contest | printContestStart }}
+        {% endif %}
+    </h2>
+{% else %}
+
+    <div id="teamscoresummary">
+        {% set displayRank = not contest.freezeData.showFrozen %}
+        {% include 'partials/scoreboard_table.html.twig' with {displayRank: displayRank, jury: false, public: false} %}
+    </div>
+
+    <div class="mt-4" data-flash-messages>
+        {% include 'partials/messages.html.twig' %}
+        {% if not contest.allowSubmit %}
+            {% include 'partials/alert.html.twig' with {'type': 'danger', 'message': 'Submissions (temporarily) disabled.'} %}
+        {% endif %}
+    </div>
+
+    <div class="row">
+        <div class="col">
+            <h1 class="teamoverview">Submissions</h1>
+
+            {% include 'team/partials/submission_list.html.twig' %}
+        </div>
+        <div class="col">
+            <h1 class="teamoverview">Clarifications</h1>
+            {% if clarifications is empty %}
+                <p class="nodata">No clarifications.</p>
+            {% else %}
+                {% include 'team/partials/clarification_list.html.twig' with {clarifications: clarifications} %}
+            {% endif %}
+
+            <h1 class="teamoverview">Clarification Requests</h1>
+            {% if clarificationRequests is empty %}
+                <p class="nodata">No clarification request.</p>
+            {% else %}
+                {% include 'team/partials/clarification_list.html.twig' with {clarifications: clarificationRequests} %}
+            {% endif %}
+
+            <div class="m-1">
+                <a href="{{ path('team_clarification_add') }}" class="btn btn-secondary btn-sm" data-ajax-modal>
+                    request clarification
+                </a>
+            </div>
+        </div>
+    </div>
+{% endif %}
+
+{% if ajax is defined and ajax %}
+    {% include 'partials/scoreboard_progress_bar.html.twig' with {margin: -9, contest: current_team_contest} %}
+{% endif %}

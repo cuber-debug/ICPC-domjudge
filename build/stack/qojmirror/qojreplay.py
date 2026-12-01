@@ -1,0 +1,26 @@
+#!/usr/bin/env python3
+"""Release XCPC.io runs only when their configured local replay time is due."""
+import datetime as dt
+import json
+import sys
+import time
+
+sys.path.insert(0, '/opt/qojmirror')
+import xcpcio
+
+CONFIG = '/etc/qojmirror/config.json'
+
+def main():
+    cfg = json.load(open(CONFIG, encoding='utf-8'))
+    if cfg.get('source_kind') != 'xcpcio':
+        raise SystemExit('qojreplay refuses non-xcpcio source_kind')
+    for key in ('cid', 'xcp_cid', 'official_url', 'start'):
+        if not cfg.get(key):
+            raise SystemExit('missing config key: ' + key)
+    start = dt.datetime.fromisoformat(cfg['start']).timestamp()
+    xcpcio.fetch_both(cfg['official_url'], cfg['xcp_cid'])
+    made = xcpcio.push(cfg['xcp_cid'], int(cfg['cid']), due_start=start)
+    print('replay complete: inserted=%d now=%s' % (made, time.strftime('%F %T')))
+
+if __name__ == '__main__':
+    main()

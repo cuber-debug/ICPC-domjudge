@@ -1,7 +1,0 @@
-[Unit]
-Description=Refresh team categories every 3 minutes
-[Timer]
-OnBootSec=2min
-OnUnitActiveSec=3min
-[Install]
-WantedBy=timers.target

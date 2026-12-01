@@ -6,8 +6,8 @@ Wants=network-online.target
 [Service]
 Type=simple
 User=accuber
-Environment=DJ_CID=2
-Environment=QOJ_CID=4694
+Environment=DJ_CID=0
+Environment=QOJ_CID=0
 ExecStart=/home/accuber/.qojenv/.venv/bin/python /opt/qojjudge/qojjudge.py
 Restart=always
 RestartSec=5

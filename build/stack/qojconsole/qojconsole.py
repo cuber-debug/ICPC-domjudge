@@ -23,10 +23,9 @@ DB = dict(host="127.0.0.1", user="domjudge",
           database="domjudge", autocommit=True, charset="utf8mb4")
 DJ = dict(base="http://localhost/api/v4", auth=("admin", "KcUZrQeWM5V4Izkd"))
 DEFAULT_CFG = {
-    "cid": 2, "qoj_cid": 4694, "alias": "QOJ4694", "our_team": "qoj:accubers",
-    "interval": 120, "lang": "cpp", "auto_register": False, "registered": False,
-    "register_url": "https://qoj.ac/contest/{qoj_cid}/virtual/register",
-    "duration_min": 300,
+    "cid": 0, "qoj_cid": 0, "alias": "QOJ0", "our_team": "",
+    "interval": 60, "lang": "cpp", "auto_register": False, "registered": False,
+    "register_url": "", "duration_min": 300, "source_kind": "disabled",
 }
 app = Flask(__name__)
 
@@ -197,7 +196,7 @@ def clear_display(cid):
             cur.execute("DELETE FROM rankcache WHERE cid=%s", (cid,))
             try:
                 cur.execute("DELETE FROM qojmirror_sub WHERE cid=%s", (cid,))
-                cur.execute("DELETE FROM qojmirror_state WHERE cid=%s", (cid,))
+                cur.execute("DELETE FROM qojmirror_state")
             except Exception:
                 pass
     finally:
@@ -447,79 +446,6 @@ def ensure_placeholder(qoj_cid, name):
         conn.close()
 
 
-def xcp_card(cfg):
-    cid = cfg.get("xcp_cid") or ""
-    if not cid:
-        return ("<div class='card'><h3>xcpcio 预读</h3>"
-                "<p class='hint'>还没有预读任何榜单。</p>"
-                "<p><a class='btn green' href='/xcp'>去抓取</a></p></div>")
-    try:
-        c = pymysql.connect(host=DJ.get("host","localhost"), user=DJ.get("user","domjudge"), password=DJ.get("password",""), database=DJ.get("database","domjudge"), charset="utf8mb4")
-        with c.cursor() as cur:
-            cur.execute("SELECT name,duration_min,penalty,runs,teams,fetched_at "
-                        "FROM xcp_meta WHERE cid=%s", (cid,))
-            row = cur.fetchone()
-        c.close()
-    except Exception as exc:  # noqa: BLE001
-        return "<div class='card'><h3>xcpcio 预读</h3><p class='err'>%s</p></div>" % exc
-    if not row:
-        return ("<div class='card'><h3>xcpcio 预读</h3>"
-                "<p class='err'>%s 还没有数据。</p><p><a class='btn' href='/xcp'>去抓取</a></p></div>" % cid)
-    name, dur, pen, runs, teams, when = row
-    return ("""<div class='card'><h3>xcpcio 预读</h3>
-<p>%s</p>
-<p class='hint'>%s 分钟 · 罚时 %s 秒/次 · %s 条提交 · %s 支队 · 抓取于 %s</p>
-<p><a class='btn' href='/xcp?cid=%s'>查看 / 重新抓取</a></p></div>""" % (
-        name, dur, pen, runs, teams, when, cid))
-
-@app.route("/xcp")
-def xcp():
-    cid = (request.args.get("cid") or "").strip()
-    url = (request.args.get("url") or "").strip()
-    ratio = (request.args.get("ratio") or "10000").strip()
-    msg = ""
-    if request.args.get("go") and url:
-        try:
-            if not cid:
-                cid = url.rstrip("/").split("/")[-1]
-            out = subprocess.run([PY, "/opt/qojmirror/xcpcio.py", "fetch", url, "--cid", cid],
-                                 capture_output=True, text=True, timeout=300)
-            msg = "<p class='ok'>%s</p>" % (out.stdout or out.stderr).replace("\n", "<br>")
-            cfg = load_cfg()
-            cfg["xcp_cid"] = cid
-            cfg["xcp_url"] = url
-            save_cfg(cfg)
-        except Exception as exc:  # noqa: BLE001
-            msg = "<p class='err'>抓取失败：%s</p>" % exc
-    cfg = load_cfg()
-    cid = cid or cfg.get("xcp_cid") or ""
-    url = url or cfg.get("xcp_url") or ""
-    rows = ""
-    if cid:
-        try:
-            rows = subprocess.run([PY, "/opt/qojmirror/xcpcio.py", "board", "--cid", cid,
-                                   "--ratio", ratio],
-                                  capture_output=True, text=True, timeout=120).stdout
-        except Exception as exc:  # noqa: BLE001
-            rows = "board failed: %s" % exc
-    body = """
-<h2>xcpcio 预读</h2>
-%s
-<div class='card'>
-<form method='get' action='/xcp'>
-  <p>榜单地址<br><input name='url' value='%s' style='width:100%%'></p>
-  <p>short id（留空则取地址最后一段）<br><input name='cid' value='%s'></p>
-  <p>progress-ratio（0–10000）<br><input name='ratio' value='%s'></p>
-  <p><button class='btn green' name='go' value='1'>抓取并预览</button>
-     <button class='btn' name='go' value=''>只看当前</button></p>
-</form>
-</div>
-<div class='card'><h3>当前榜（T = ratio/10000 × duration）</h3>
-<pre style='max-height:420px;overflow:auto'>%s</pre></div>
-""" % (msg, url, cid, ratio, rows)
-    return page("xcpcio 预读", body)
-
-
 def switch_log_card():
     path = "/var/log/qojswitch.log"
     try:
@@ -539,35 +465,66 @@ def switch_log_card():
 @app.route("/settings", methods=["GET", "POST"])
 def settings():
     cfg = load_cfg()
-    msg = ""
+
+    def contest_state(cid):
+        conn = db()
+        try:
+            with conn.cursor() as cur:
+                cur.execute("SELECT starttime, endtime, freezetime FROM contest WHERE cid=%s", (cid,))
+                row = cur.fetchone()
+        finally:
+            conn.close()
+        now = time.time()
+        if not row:
+            return "ended", None
+        if now < float(row[0]):
+            return "upcoming", row
+        if now < float(row[1]):
+            return "running", row
+        return "ended", row
+
     if request.method == "POST":
         action = request.form.get("action", "save")
         try:
-            if action == "revive":
+            phase, _row = contest_state(cfg["cid"])
+            if action == "end":
+                if phase == "ended":
+                    raise ValueError("当前比赛已经结束，可以保存并应用下一场配置。")
                 conn = db()
                 try:
                     with conn.cursor() as cur:
-                        cur.execute("SELECT starttime, endtime FROM contest WHERE cid=%s",
-                                    (cfg["cid"],))
+                        cur.execute("UPDATE contest SET endtime=UNIX_TIMESTAMP(), freezetime=UNIX_TIMESTAMP(), "
+                                    "unfreezetime=UNIX_TIMESTAMP(), endtime_string='', freezetime_string='', "
+                                    "unfreezetime_string='' WHERE cid=%s", (cfg["cid"],))
+                finally:
+                    conn.close()
+                notice = "当前比赛已结束。现在可以填写下一场的开始时间，并点击保存并应用。"
+            elif action == "revive":
+                if phase != "ended":
+                    raise ValueError("比赛尚未结束，不能开启补题模式。")
+                conn = db()
+                try:
+                    with conn.cursor() as cur:
+                        cur.execute("SELECT starttime, endtime FROM contest WHERE cid=%s", (cfg["cid"],))
                         row = cur.fetchone()
                         cur.execute("UPDATE contest SET deactivatetime=UNIX_TIMESTAMP()+7*86400, "
                                     "deactivatetime_string='' WHERE cid=%s", (cfg["cid"],))
                 finally:
                     conn.close()
-                msg = ("<p class='ok'>补题模式已开启：比赛时间保持 %s ~ %s 不变（最终榜单不变），"
-                       "现在起可以继续提交；补题只出现在 Submissions，不计入榜单。</p>"
-                       % (time.strftime("%F %H:%M", time.localtime(int(row[0]))),
-                          time.strftime("%F %H:%M", time.localtime(int(row[1])))))
+                notice = ("补题模式已开启：比赛时间保持 %s ~ %s 不变；之后提交只出现在 Submissions，不计入榜单。"
+                          % (time.strftime("%F %H:%M", time.localtime(int(row[0]))),
+                             time.strftime("%F %H:%M", time.localtime(int(row[1])))))
             elif action == "clear":
                 n = clear_display(cfg["cid"])
-                msg = "<p class='ok'>已清空 %d 条镜像提交，榜单与方块已重置。</p>" % n
+                notice = "已清空 %d 条镜像提交，榜单与方块已重置。" % n
             else:
+                if phase != "ended":
+                    raise ValueError("当前比赛尚未结束。请先点击“结束该比赛”，再保存并应用下一场配置。")
                 new_cid = int(request.form.get("qoj_cid") or cfg["qoj_cid"])
                 cfg["interval"] = min(120, max(30, int(request.form.get("interval") or cfg["interval"])))
                 cfg["duration_min"] = int(request.form.get("duration_min") or cfg["duration_min"])
                 cfg["register_url"] = (request.form.get("register_url") or cfg["register_url"]).strip()
                 _ou = (request.form.get("official_url") or "").strip()
-                # S2: 榜单源必须是 xcpcio（带 ?group=）或 QOJ 外榜（全打星）
                 try:
                     sys.path.insert(0, "/opt/qojmirror")
                     import xcpcio as _x
@@ -580,28 +537,27 @@ def settings():
                     cfg["source_group"] = ""
                 if _kind == "unknown":
                     raise ValueError("榜单链接无法识别：请用 board.xcpcio.com/... 或 qoj.ac/results/QOJxxxx。")
-                cfg["official_url"] = _ou
-                cfg["source_kind"] = _kind
-                cfg["source_path"] = _path
-                start = (request.form.get("start") or "").strip()
-                if start:
-                    st_ts = int(time.mktime(time.strptime(start.replace("T", " "), "%Y-%m-%d %H:%M")))
-                    if st_ts < time.time() + 5 * 60:
-                        raise ValueError("开始时间必须晚于当前时间 5 分钟以上。")
+                start_text = (request.form.get("start") or "").strip()
+                if not start_text:
+                    raise ValueError("请填写下一场比赛的开始时间。")
+                st_ts = int(time.mktime(time.strptime(start_text.replace("T", " "), "%Y-%m-%d %H:%M")))
+                if st_ts < time.time() + 5 * 60:
+                    raise ValueError("下一场开始时间必须晚于当前时间 5 分钟以上。")
                 changed = new_cid != cfg.get("qoj_cid")
                 cfg["qoj_cid"] = new_cid
                 cfg["alias"] = "QOJ%d" % new_cid
                 cfg["register_url"] = cfg["register_url"].replace("{qoj_cid}", str(new_cid))
+                cfg["official_url"] = _ou
+                cfg["source_kind"] = _kind
+                cfg["source_path"] = _path
                 need_init = changed or cfg.get("initialized_for") != new_cid
-                if start:
-                    st, fr, en = apply_times(cfg["cid"], start, cfg["duration_min"])
-                    cfg["start"] = start.replace("T", " ")
-                    cfg["registered"] = False
-                    msg = "<p class='ok'>已保存：开始 %s / 封榜 %s / 结束 %s</p>" % (st, fr, en)
-                else:
-                    cfg.pop("start", None)
-                    msg = "<p class='ok'>已保存。</p>"
+                st, fr, en = apply_times(cfg["cid"], start_text, cfg["duration_min"])
+                cfg["start"] = start_text.replace("T", " ")
+                cfg["registered"] = False
                 save_cfg(cfg)
+                if not need_init:
+                    with open(SWITCH_LOG, "a", encoding="utf-8") as f:
+                        f.write("settings updated for QOJ%d; no reinitialization because the upstream contest is unchanged\n" % new_cid)
                 if need_init:
                     try:
                         _ph = ensure_placeholder(new_cid, contest_title(new_cid))
@@ -610,6 +566,10 @@ def settings():
                     except Exception as _exc:  # noqa: BLE001
                         sys.stderr.write("placeholder failed: %s\n" % _exc)
                     n = clear_display(cfg["cid"])
+                    try:
+                        subprocess.call([PY, "/opt/qojmirror/xcpcio.py", "reset", "--dj-cid", str(cfg["cid"])])
+                    except Exception as _exc:  # noqa: BLE001
+                        sys.stderr.write("reset scores failed: %s\n" % _exc)
                     with open(SWITCH_LOG, "w", encoding="utf-8") as f:
                         f.write("initializing QOJ contest %d (cleared %d mirrored submissions)\n" % (new_cid, n))
                     subprocess.Popen([PY, "/opt/qojconsole/qojswitch.py", str(new_cid)],
@@ -617,56 +577,64 @@ def settings():
                                      start_new_session=True)
                     cfg["initialized_for"] = new_cid
                     save_cfg(cfg)
-                    msg += ("<p class='ok'>已清空上一场比赛的回显（%d 条），并开始导入 QOJ %d 的题面与 PDF，"
-                            "约 1–3 分钟，可刷新查看日志。</p>") % (n, new_cid)
-        except Exception as e:  # noqa: BLE001
-            msg = "<p class='err'>保存失败：%s</p>" % e
+                    notice = ("已保存：开始 %s / 封榜 %s / 结束 %s。已清空上一场回显（%d 条），正在导入 QOJ%d 的题面与 PDF。"
+                              % (st, fr, en, n, new_cid))
+                else:
+                    notice = "已保存：开始 %s / 封榜 %s / 结束 %s。" % (st, fr, en)
+        except Exception as exc:  # noqa: BLE001
+            notice = "操作失败：%s" % exc
+        return redirect(url_for("settings", notice=notice))
+
+    notice = request.args.get("notice", "")
+    phase, state_row = contest_state(cfg["cid"])
     times = contest_times(cfg["cid"])
-    start_val = (cfg.get("start") or "").replace(" ", "T")
-    log = switch_log_tail()
-    if log and any(w in log for w in ("cookie", "403", "Traceback", "登录", "challenge")):
-        log = ("<p class='err'>题目/题面抓取失败（见下方日志）。"
-               "请到 qoj.ac 页面先点 Logout 退出登录，再重新登录一次，"
-               "然后回这里点「保存并应用」重试。</p>") + log
+    if phase == "upcoming":
+        state_text = "比赛即将进行"
+        state_hint = "当前比赛尚未开始。若要改为下一场，请先点击“结束该比赛”。"
+    elif phase == "running":
+        state_text = "比赛正在进行"
+        state_hint = "比赛正在进行。为避免覆盖正在回放的成绩，须先明确结束本场。"
+    else:
+        state_text = "比赛已结束"
+        state_hint = "可以开启补题，或填写下一场配置并保存应用。"
+    start_val = "" if phase == "ended" else (cfg.get("start") or "").replace(" ", "T")
     _f = request.form if request.method == "POST" else {}
     _v_cid = _f.get("qoj_cid") or cfg["qoj_cid"]
-    _v_start = _f.get("start") if _f else (cfg.get("start") or "").replace(" ", "T")
-    _v_int = _f.get("interval") or cfg["interval"]
-    _v_reg = _f.get("register_url") or cfg["register_url"]
+    _v_start = _f.get("start") if _f else start_val
     _v_off = _f.get("official_url") if _f else cfg.get("official_url", "")
     _v_dur = _f.get("duration_min") or cfg.get("duration_min", 300)
     _init_tail = switch_log_tail()
     _init_log_card = ("<div class='card'><h3>初始化日志</h3><pre>%s</pre></div>" % _init_tail
                       if _init_tail else
                       "<div class='card'><h3>初始化日志</h3><p class='hint'>还没有初始化记录。</p></div>")
-    _sk = (cfg.get("source_kind") or "").strip()
-    _src_note = ""
-    if _sk == "qoj":
-        _src_note = ("<div class='card' id='qoj-src-note'><h3>榜单源：QOJ 外榜</h3>"
-                     "<p style='color:#b00'>该源不含「正式/打星」的区分，所有队伍一律按<strong>打星</strong>显示。</p>"
-                     "<p class='hint'>如需区分正式与打星，请改用 xcpcio 链接并带 <code>?group=official</code> / <code>?group=unofficial</code>。</p></div>")
-    body = _src_note + xcp_card(cfg) + register_banner(cfg) + """<h2>比赛设置</h2>
-<div class="card">%s
+    save_button = ("<button type='submit' name='action' value='save'>保存并应用</button>"
+                   if phase == "ended" else
+                   "<button type='button' class='gray' aria-disabled='true' "
+                   "onclick=\"alert('当前比赛尚未结束，请先点击“结束该比赛”，再保存下一场配置。')\">保存并应用（已锁定）</button>")
+    end_button = ("<button type='submit' name='action' value='end' formnovalidate class='red' "
+                  "onclick=\"return confirm('结束当前比赛？榜单将停止计时，之后才可保存下一场配置。')\">结束该比赛</button>"
+                  if phase != "ended" else "")
+    revive_button = ("<button type='submit' name='action' value='revive' class='gray' "
+                     "onclick=\"return confirm('开启补题？比赛时间与最终榜单保持不变。')\">比赛已结束？我要补题！</button>"
+                     if phase == "ended" else "")
+    body = register_banner(cfg) + """<h2>比赛设置</h2>
+<div class="card">
+<p><b>%s</b></p><p class="hint">%s</p>
 <p class="hint">当前 DOMjudge 比赛时间：%s</p>
 <form method="post">
 <label>QOJ 比赛编号（网址 <code>/contest/4694</code> 里的数字）</label>
 <input type="number" name="qoj_cid" value="%s" required>
-<label>开始时间（本地时间，留空则不修改）</label>
-<input type="datetime-local" name="start" value="%s">
-<label>正式比赛排名链接（不可留空，如 https://board.xcpcio.com/icpc/49th/chengdu 或 https://qoj.ac/results/QOJ1821）</label>
+<label>下一场开始时间（本地时间）</label>
+<input type="datetime-local" name="start" value="%s" required>
+<label>正式比赛排名链接</label>
 <input type="url" name="official_url" value="%s" required placeholder="https://board.xcpcio.com/... 或 https://qoj.ac/results/...">
 <input type="hidden" name="duration_min" value="%s">
-<button type="submit" name="action" value="save">保存并应用</button>
-<button type="submit" name="action" value="revive"
-        onclick="return confirm('开启补题？比赛时间与最终榜单保持不变，之后提交只出现在 Submissions，不计分。')"
-        class="red">比赛已结束？我要补题！</button>
+%s%s%s
 </form>
-<p class="hint">外榜名按比赛编号自动使用 <code>QOJ%s</code>；换比赛时自动导入新题面并清空旧回显。</p>
-</div>%s""" % (msg,
-             ("%s → %s（封榜 %s）" % (times[0], times[2], times[1])) if times else "未设置",
-             _v_cid, _v_start, _v_off,
-             _v_dur, _v_cid,
-             "")
+<p class="hint">换比赛时会导入新题面并清空旧回显。</p>
+</div>""" % (state_text, state_hint,
+               ("%s → %s（封榜 %s）" % (times[0], times[2], times[1])) if times else "未设置",
+               _v_cid, _v_start, _v_off, _v_dur, save_button, end_button, revive_button)
     body += _init_log_card
     _slog = submit_log_tail()
     if _slog:
@@ -679,39 +647,11 @@ def settings():
     _who = ("当前绑定账号：<b>%s</b>" % _ckw) if _bound else "先绑定账号：在打开的窗口里登录 QOJ，登录完成后关掉窗口。"
     _btn = ("<a class='btn' style='background:#f5e6a8;color:#1a1a1a' href='/register'>切换账号</a>"
             if _bound else "<a class='btn green' href='/register'>绑定账号</a>")
-    _card = ("<div class='card'><h3>绑定账号</h3><p>%s &nbsp; %s</p><p>%s</p></div>"
-             % (_mark, _who, _btn))
-    if not _bound:
-        body = body.replace('value="save">', 'value="save" disabled title="请先绑定账号">', 1)
-    try:
-        _c = db()
-        with _c.cursor() as _cur:
-            _cur.execute("SELECT endtime FROM contest WHERE cid=%s", (cfg["cid"],))
-            _row = _cur.fetchone()
-        _c.close()
-        _ended = bool(_row) and time.time() >= float(_row[0])
-    except Exception:
-        _ended = True
-    if not _ended:
-        body = body.replace('name="action" value="revive"',
-                            'name="action" value="revive" disabled '
-                            'style="cursor:not-allowed;opacity:.55"', 1)
-    if request.method == "POST" and request.form.get("action", "save") == "save" and "已保存" in msg:
-        try:
-            open("/var/log/qojswitch.log", "w").close()
-        except Exception:
-            pass
-        _i = body.find("<h3>初始化日志</h3>")
-        if _i > 0:
-            _j = body.find("</pre>", _i)
-            _k = body.find("</div>", _j) if _j > 0 else -1
-            _b = body.rfind("<div class='card'>", 0, _i)
-            if _k > 0 and _b > 0:
-                body = body[:_b] + body[_k + len("</div>"):]
-    body = _card + body
+    body = ("<div class='card'><h3>绑定账号</h3><p>%s &nbsp; %s</p><p>%s</p></div>" % (_mark, _who, _btn)) + body
+    if notice:
+        safe_notice = json.dumps(notice, ensure_ascii=False).replace("</", "<\\/")
+        body += "<script>window.addEventListener('DOMContentLoaded',function(){alert(%s);history.replaceState(null,'',location.pathname);});</script>" % safe_notice
     return page("比赛设置", body)
-
-
 
 
 @app.route("/api/official.js")

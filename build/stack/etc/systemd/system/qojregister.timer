@@ -1,0 +1,11 @@
+[Unit]
+Description=Check QOJ virtual registration every minute
+
+[Timer]
+OnCalendar=*-*-* *:*:00
+AccuracySec=2s
+Persistent=true
+Unit=qojregister.service
+
+[Install]
+WantedBy=timers.target

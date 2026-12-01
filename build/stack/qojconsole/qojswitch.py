@@ -42,7 +42,7 @@ DELETE FROM submission WHERE cid={cid};
 DELETE FROM scorecache WHERE cid={cid};
 DELETE FROM rankcache WHERE cid={cid};
 DELETE FROM qojmirror_sub WHERE cid={cid};
-DELETE FROM qojmirror_state WHERE cid={cid};
+DELETE FROM qojmirror_state;
 DELETE FROM contestproblem WHERE cid={cid};
 DELETE FROM problem WHERE probid NOT IN (SELECT probid FROM contestproblem);
 SET FOREIGN_KEY_CHECKS=1;
@@ -80,7 +80,7 @@ def main():
                        capture_output=True, text=True, timeout=300)
         print("workspace rebuilt", flush=True)
         subprocess.run(["systemctl", "restart", "qojjudge.service"])
-        subprocess.run(["systemctl", "restart", "qojmirror.service"])
+        print("qojmirror intentionally remains disabled", flush=True)
         print("services restarted", flush=True)
     return rc
 
@@ -97,6 +97,13 @@ def fix_times():
         with conn.cursor() as cur:
             cur.execute("SELECT MAX(cid) FROM contest")
             cid = int(cur.fetchone()[0])
+            # drop the placeholder created when the operator saved the id, so the
+            # imported contest is the only row for this QOJ id
+            try:
+                cur.execute("DELETE FROM contest WHERE externalid=%s AND cid<>%s",
+                            ("qoj:%d" % int(cfg.get("qoj_cid") or 0), cid))
+            except Exception as exc:  # noqa: BLE001
+                print("placeholder cleanup skipped:", exc, flush=True)
             cur.execute("UPDATE contest SET enabled=0 WHERE cid<>%s", (cid,))
             cur.execute("UPDATE contest SET public=0 WHERE cid=%s", (cid,))
             start = (cfg.get("start") or "").strip()

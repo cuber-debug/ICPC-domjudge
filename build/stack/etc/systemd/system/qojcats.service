@@ -1,5 +1,0 @@
-[Unit]
-Description=Tag DOMjudge teams with xcpcio official/unofficial groups
-[Service]
-Type=oneshot
-ExecStart=/home/accuber/.qojenv/.venv/bin/python /opt/qojcats/apply_cats.py

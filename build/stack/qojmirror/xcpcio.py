@@ -210,7 +210,7 @@ VERDICT = {"ACCEPTED": "correct", "WRONG_ANSWER": "wrong-answer",
            "OUTPUT_LIMIT_EXCEEDED": "output-limit", "PRESENTATION_ERROR": "presentation-error"}
 
 
-def push(cid, dj_cid):
+def push(cid, dj_cid, due_start=None):
     """Turn xcp_run rows into DOMjudge submissions for the given contest."""
     c = conn()
     try:
@@ -234,15 +234,17 @@ def push(cid, dj_cid):
             for _tid, _nm, _org, _grp in cur.fetchall():
                 # TEAM_NAME: "学校 - 队伍名" when the source carries an organization
                 _disp = ("%s - %s" % (_org, _nm)) if (_org or "").strip() else _nm
-                # STAR_RULE: group=unofficial -> starred(4); group=official -> official(3)
-                if _grp:
-                    _cat = 4 if "unofficial" in _grp else 3
-                elif _star == 1:
+                # XCPC.io source of truth: group=unofficial is starred;
+                # group=official is official. Never infer this from the URL,
+                # cached meta, or an old category on the DOMjudge side.
+                _groups = {g.strip().lower() for g in (_grp or "").split(",") if g.strip()}
+                if "unofficial" in _groups:
                     _cat = 4
-                elif _star == 0:
+                elif "official" in _groups:
                     _cat = 3
                 else:
-                    _cat = 3
+                    print("team has no recognized XCPC.io group; category unchanged:", _tid, _nm, _grp)
+                    continue
                 _ext = "xcp:" + _tid
                 cur.execute("UPDATE team SET name=%s, display_name=%s, categoryid=%s "
                             "WHERE externalid=%s", (_disp, _disp, _cat, _ext))
@@ -251,6 +253,13 @@ def push(cid, dj_cid):
                                 "SELECT %s,%s,%s,%s,1,0 FROM DUAL WHERE NOT EXISTS "
                                 "(SELECT 1 FROM team WHERE externalid=%s)",
                                 (_disp, _disp, _ext, _cat, _ext))
+                # The scoreboard is contest-scoped.  Add each source team to
+                # this contest without touching any locally created team.
+                cur.execute("SELECT teamid FROM team WHERE externalid=%s", (_ext,))
+                _teamrow = cur.fetchone()
+                if _teamrow:
+                    cur.execute("INSERT IGNORE INTO contestteam (cid,teamid) VALUES (%s,%s)",
+                                (dj_cid, _teamrow[0]))
             c.commit()
             cur.execute("SELECT teamid, name FROM team")
             _rows = cur.fetchall()
@@ -276,7 +285,12 @@ def push(cid, dj_cid):
             runs = cur.fetchall()
 
             made = 0
+            not_due = 0
             for team_id, problem, status, lang, ms in runs:
+                # A local replay must never reveal source submissions early.
+                if due_start is not None and time.time() < due_start + int(ms) // 1000:
+                    not_due += 1
+                    continue
                 name = xteams.get(str(team_id))
                 t = _find(name) if name else None
                 probid = probs.get(pmap.get(str(problem), str(problem)))
@@ -303,16 +317,22 @@ def push(cid, dj_cid):
             c.commit()
     finally:
         c.close()
-    print("pushed %d runs into contest %s from xcp %s" % (made, dj_cid, cid))
+    print("pushed %d runs into contest %s from xcp %s; %d still scheduled" %
+          (made, dj_cid, cid, not_due))
     # 直接重算 scorecache/rankcache（DOMjudge 自带的 refresh-cache 在 300+ 队时会截断）
     try:
         tpl = open("/opt/qojmirror/recompute.sql.tpl", encoding="utf-8").read()
         sql = tpl.format(cid=dj_cid)
-        subprocess.run(["sudo", "-n", "bash", "-c", "mysql domjudge"],
-                       input=sql.encode(), check=False)
-        print("rankcache recomputed")
+        result = subprocess.run(["sudo", "-n", "/usr/bin/mysql", "domjudge"],
+                                input=sql.encode(), stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, check=False)
+        if result.returncode:
+            print("rankcache recompute FAILED (%d): %s" %
+                  (result.returncode, result.stdout.decode(errors="replace").strip()))
+        else:
+            print("rankcache recomputed")
     except Exception as exc:  # noqa: BLE001
-        print("recompute skipped:", exc)
+        print("rankcache recompute exception:", exc)
     return made
 
 
@@ -418,8 +438,9 @@ def reset_scores(dj_cid, keep_team=""):
             "DELETE FROM team WHERE name<>'%s';" % kt,
         ]
     sql.append("SET FOREIGN_KEY_CHECKS=1;")
-    open("/tmp/reset.sql", "w").write("\n".join(sql))
-    subprocess.run(["sudo", "-n", "bash", "-c", "mysql domjudge < /tmp/reset.sql"], check=False)
+    result = subprocess.run(["sudo", "-n", "/usr/bin/mysql", "domjudge"], input="\n".join(sql), text=True, capture_output=True)
+    if result.returncode != 0:
+        raise RuntimeError("score reset failed: " + (result.stderr or result.stdout).strip())
     print("scores reset for contest %d%s" % (dj_cid, (", kept team " + keep_team) if keep_team else ""))
 
 

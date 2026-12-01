@@ -1,0 +1,176 @@
+{% extends "base.html.twig" %}
+
+{% block title %}{{ title|default('DOMjudge') }}{% endblock %}
+
+{% block menu %}
+    {% include 'team/menu.html.twig' %}
+{% endblock %}
+
+{% block footer %}
+    {% include 'team/partials/submit_scripts.html.twig' %}
+
+    <script>
+        $(function () {
+            $('body').on('submit', 'form[name=team_clarification]', function () {
+                return confirm("Send clarification request to Jury?");
+            });
+        });
+    </script>
+
+    <style>
+      #qojbar{position:fixed;top:0;left:0;height:3px;width:100%;z-index:20000;pointer-events:none;
+              background:linear-gradient(90deg,#2563eb,#60a5fa,#2563eb);background-size:200% 100%;
+              animation:qojbar 1.1s linear infinite;transition:opacity .25s}
+      @keyframes qojbar{from{background-position:0 0}to{background-position:200% 0}}
+      #qojbar.qojdone{opacity:0}
+    </style>
+    <div id="qojbar"></div>
+    <script>
+      (function () {
+        function bar() {
+          var b = document.getElementById('qojbar');
+          if (!b) { b = document.createElement('div'); b.id = 'qojbar'; document.body.appendChild(b); }
+          return b;
+        }
+        function done() {
+          var b = document.getElementById('qojbar');
+          if (!b) { return; }
+          b.classList.add('qojdone');
+          setTimeout(function () { if (b && b.parentNode) { b.parentNode.removeChild(b); } }, 300);
+        }
+        if (document.readyState === 'complete') { done(); } else { window.addEventListener('load', done); }
+        function markTitle() {
+          if (window.qojloadtitle) { return; }
+          window.qojloadtitle = true;
+          document.title = '\u23f3 \u52a0\u8f7d\u4e2d\u2026 ' + document.title;
+        }
+        window.addEventListener('beforeunload', function () { bar().classList.remove('qojdone'); markTitle(); });
+        document.addEventListener('click', function (ev) {
+          var a = ev.target && ev.target.closest
+            ? ev.target.closest('a[href]:not([data-ajax-modal]):not([target]):not(.dropdown-toggle)') : null;
+          if (!a) { return; }
+          var href = a.getAttribute('href') || '';
+          if (!href || href.charAt(0) === '#' || href.indexOf('javascript:') === 0) { return; }
+          bar().classList.remove('qojdone');
+          markTitle();
+        }, true);
+      })();
+    </script>
+
+    <script>
+      (function () {
+        if (window.__qojSourceSwitcher) { return; }
+        window.__qojSourceSwitcher = true;
+        var built = null;   // the menu element we already rewrote
+
+        function filterMenu() {
+          if (location.pathname !== '/team/scoreboard') { return null; }
+          var drops = document.querySelectorAll('.dropdown');
+          for (var i = 0; i < drops.length; i++) {
+            var btn = drops[i].querySelector('button, .dropdown-toggle');
+            if (!btn) { continue; }
+            if (!/filter/i.test(btn.textContent || '')) { continue; }
+            var q = location.search;
+    var m = null;
+    var k = q.indexOf('categories[]=');
+    if (k !== -1) {
+      var tail = q.slice(k + 13);
+      var num = tail.split(/[^0-9]/)[0];
+      if (num) { m = [null, num]; }
+    }
+    var map = { '2': 'all', '3': 'official', '4': 'unofficial' };
+    var name = (m && map[m[1]]) ? ('Filtered (' + map[m[1]] + ')') : 'Filter';
+    if (btn.textContent !== name) { btn.textContent = name; }
+  }
+  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', label); } else { label(); }
+  setTimeout(label, 600);
+  setTimeout(label, 1500);
+})();
+</script>
+
+<style id="qojmedal-style">
+td.qojmedal-gold{background:#f5c518 !important;color:#1a1a1a !important;font-weight:700;text-align:center}
+td.qojmedal-silver{background:#c8ccd2 !important;color:#1a1a1a !important;font-weight:700;text-align:center}
+td.qojmedal-bronze{background:#cd7f32 !important;color:#fff !important;font-weight:700;text-align:center}
+</style>
+
+
+    <script id="qoj-paste-language-binder">
+    (function () {
+      if (window.__qojPasteLanguageBaseBound) { return; }
+      window.__qojPasteLanguageBaseBound = true;
+      function detect(code) {
+        code = (code || '').replace(/^\s+/, '');
+        if (!code) { return null; }
+        if (/^#!.*\bpython(?:3)?\b/m.test(code) || /\b(def|elif|None|True|False)\b/.test(code)) { return 'py3'; }
+        if (/\bpublic\s+(?:static\s+)?class\s+\w+|\bimport\s+java\./.test(code)) { return 'java'; }
+        if (/\bfun\s+main\s*\(|\bimport\s+kotlin\b/.test(code)) { return 'kt'; }
+        if (/\bfn\s+main\s*\(|\bprintln!\s*\(/.test(code)) { return 'rs'; }
+        if (/\busing\s+System\b|\bnamespace\s+[A-Za-z_]/.test(code)) { return 'csharp'; }
+        if (/#\s*include\s*[<\"](?:bits\/stdc\+\+\.h|iostream|vector|string|map|set|algorithm)[>\"]|\b(?:std::|using\s+namespace\s+std\b|template\s*<|vector\s*<)/.test(code)) { return 'cpp'; }
+        if (/#\s*include\s*[<\"](?:stdio\.h|stdlib\.h|string\.h|math\.h)[>\"]|\b(?:printf|scanf|malloc|calloc|sizeof)\s*\(/.test(code)) { return 'c'; }
+        if (/\b(?:console\.log|require\s*\(|module\.exports|=>)\b/.test(code)) { return 'js'; }
+        return null;
+      }
+      function bind(textarea) {
+        if (!textarea || textarea.dataset.qojPasteLanguageBound === '1') { return; }
+        textarea.dataset.qojPasteLanguageBound = '1';
+        var form = textarea.closest('form');
+        var select = form && form.querySelector("select[name='submit_problem[language]']");
+        var labels = {cpp:/^C\+\+/, c:/^C$/, java:/^Java$/, py3:/^Python 3$/, js:/^JavaScript$/, kt:/^Kotlin$/, rs:/^Rust$/, csharp:/^C#/};
+        function status(text, cls) {
+          var node = textarea.parentElement && textarea.parentElement.querySelector('#paste-language-status');
+          if (!node) { return; }
+          node.textContent = text;
+          node.className = 'form-text ' + cls;
+        }
+        function apply() {
+          if (!select || select.dataset.qojManualLanguage === '1') { return; }
+          var lang = detect(textarea.value);
+          var option = lang && Array.prototype.find.call(select.options, function (o) {
+            return o.value === lang || (labels[lang] && labels[lang].test(o.textContent.trim()));
+          });
+          select.dataset.qojSelectingLanguage = '1';
+          select.value = option ? option.value : '';
+          select.dispatchEvent(new Event('change', {bubbles:true}));
+          delete select.dataset.qojSelectingLanguage;
+          status(option ? 'Automatically detected: ' + option.textContent.trim() : 'Unable to detect language. Please choose one.', option ? 'text-success' : 'text-warning');
+        }
+        textarea.addEventListener('input', apply);
+        textarea.addEventListener('paste', function () {
+          if (select) { delete select.dataset.qojManualLanguage; }
+          window.setTimeout(apply, 0);
+        });
+        if (select) {
+          select.addEventListener('change', function () {
+            if (select.dataset.qojSelectingLanguage !== '1') { select.dataset.qojManualLanguage = '1'; }
+          });
+        }
+        if (textarea.value.trim()) { apply(); }
+      }
+      function bindAll(root) {
+        (root || document).querySelectorAll('#paste-code').forEach(bind);
+      }
+      bindAll();
+      new MutationObserver(function (changes) {
+        changes.forEach(function (change) {
+          change.addedNodes.forEach(function (node) {
+            if (node.nodeType !== 1) { return; }
+            if (node.id === 'paste-code') { bind(node); }
+            bindAll(node);
+          });
+        });
+      }).observe(document.body, {childList:true, subtree:true});
+    })();
+    </script>
+
+<script id="qojclearfix">
+// url hygiene only: domjudge keeps ?clear=clear after clearing, which makes the
+// chip disagree with the rendered table. rewrite it in place, no navigation.
+(function () {
+  if (/clear=clear/.test(location.search || "")) {
+    history.replaceState(null, "", location.pathname);
+  }
+})();
+</script>
+{% endblock %}
