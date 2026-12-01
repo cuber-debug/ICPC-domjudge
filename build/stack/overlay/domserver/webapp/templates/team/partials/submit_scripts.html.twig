@@ -109,8 +109,9 @@
             if (/\bpublic\s+(?:static\s+)?class\s+\w+|\bimport\s+java\./.test(code)) return 'java';
             if (/\bfun\s+main\s*\(|\bimport\s+kotlin\b/.test(code)) return 'kt';
             if (/\bfn\s+main\s*\(|\bprintln!\s*\(/.test(code)) return 'rs';
-            if (/\busing\s+System\b|\bnamespace\s+[A-Za-z_]/.test(code)) return 'csharp';
+            // Test C++ before C#: `using namespace std` is valid C++ but would match a broad C# namespace rule.
             if (/#\s*include\s*[<\"](?:bits\/stdc\+\+\.h|iostream|vector|string|map|set|algorithm)[>\"]|\b(?:std::|using\s+namespace\s+std\b|template\s*<|vector\s*<)/.test(code)) return 'cpp';
+            if (/\busing\s+System\b|\bnamespace\s+[A-Za-z_]/.test(code)) return 'csharp';
             if (/#\s*include\s*[<\"](?:stdio\.h|stdlib\.h|string\.h|math\.h)[>\"]|\b(?:printf|scanf|malloc|calloc|sizeof)\s*\(/.test(code)) return 'c';
             if (/\b(?:console\.log|require\s*\(|module\.exports|=>)\b/.test(code)) return 'js';
             return '';
