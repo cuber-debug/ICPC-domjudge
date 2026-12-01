@@ -45,7 +45,7 @@ def sha256(path: Path) -> str:
     return h.hexdigest()
 
 
-def download(url: str, dest: Path, want: str | None, progress=None) -> Path:
+def download(url: str, dest: Path, want: str | None, progress=None, _retried: bool = False) -> Path:
     """Resume a partial download, then verify."""
     dest.parent.mkdir(parents=True, exist_ok=True)
     if dest.exists() and want and sha256(dest) == want:
@@ -75,6 +75,9 @@ def download(url: str, dest: Path, want: str | None, progress=None) -> Path:
                     progress(done, total)
     if want and sha256(part) != want:
         part.unlink(missing_ok=True)
+        if not _retried:
+            log(f"{dest.name}: stale partial discarded; retrying once")
+            return download(url, dest, want, progress, _retried=True)
         raise RuntimeError(f"{dest.name}: sha256 mismatch")
     part.replace(dest)
     return dest
