@@ -107,4 +107,7 @@ rm -f build/rootfs.img build/vmlinuz build/initrd.img
 K=$(ls -1 build/rootfs/boot/vmlinuz-* | sort -V | tail -1)
 I=$(ls -1 build/rootfs/boot/initrd.img-* | sort -V | tail -1)
 cp "$K" build/vmlinuz && cp "$I" build/initrd.img
+# The split step duplicates the qcow2 into release parts. Free the expanded
+# rootfs now so GitHub's hosted runner has space for those verified parts.
+rm -rf "$ROOT"
 echo "image baked: $(du -h "$IMG" | cut -f1) qcow2 + kernel $(basename "$K")"

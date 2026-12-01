@@ -60,6 +60,8 @@ def main() -> None:
             "host SSH forwarding requires an enabled guest SSH service")
     require("rm -f /usr/sbin/policy-rc.d" in rootfs,
             "build-only service policy must not remain inside the released image")
+    require('rm -rf "$ROOT"' in rootfs,
+            "rootfs directory must be removed before release-part splitting")
 
     overlays = sorted((STACK / "overlay" / "domserver" / "webapp").rglob("*"))
     files = [p for p in overlays if p.is_file()]
