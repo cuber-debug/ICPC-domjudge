@@ -44,6 +44,10 @@ chmod 600 /etc/qojbridge.env
 printf '[client]\nuser=domjudge\npassword=%s\n' "$DB_PASS" > /opt/qojjudge/.my.cnf
 chown "$USER_NAME:$USER_NAME" /opt/qojjudge/.my.cnf
 chmod 600 /opt/qojjudge/.my.cnf
+# Replay can only invoke the DOMjudge database client; do not grant a general shell.
+printf '%s\n' "$USER_NAME ALL=(root) NOPASSWD: /usr/bin/mysql domjudge" > /etc/sudoers.d/qoj-recompute
+chmod 440 /etc/sudoers.d/qoj-recompute
+visudo -cf /etc/sudoers.d/qoj-recompute
 
 # DOMjudge 8.2.3 presentation/form extensions verified with this stack.
 cp -a "$HERE/overlay/." /opt/domjudge/
