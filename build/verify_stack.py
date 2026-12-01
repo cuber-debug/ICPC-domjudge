@@ -66,6 +66,9 @@ def main() -> None:
             "rootfs directory must be unmounted and removed before release-part splitting")
     require('chmod a+r "$IMG" build/vmlinuz build/initrd.img' in rootfs,
             "non-root split step must be able to read every release asset")
+    workflow = (ROOT.parent / ".github" / "workflows" / "build.yml").read_text(encoding="utf-8")
+    require('if [ "$rc" -ne 0 ]; then' in workflow,
+            "successful rootfs builds must not emit a failing GitHub Actions annotation")
 
     overlays = sorted((STACK / "overlay" / "domserver" / "webapp").rglob("*"))
     files = [p for p in overlays if p.is_file()]
