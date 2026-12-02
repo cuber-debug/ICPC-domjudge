@@ -18,6 +18,18 @@ VS Code + 浏览器）。
 安装器下载支持断点续传。网络临时中断时，关闭后重新运行同一个安装器即可继续，
 无需手动合并镜像分卷。
 
+### 下载失败时的恢复
+
+安装器的缓存和安装目录是 `%LOCALAPPDATA%\\ICPC-Local\\images`，通常即
+`C:\\Users\\你的用户名\\AppData\\Local\\ICPC-Local\\images`。如果界面显示
+`icpc.qcow2.*: download failed after 100 retries`，请先重新运行同一个安装器；它会复用
+已验证的完整分卷和 `.part` 断点文件。
+
+若所在网络持续中断 GitHub 大文件下载，可从该 Release 的 Assets 手动下载所有
+`icpc.qcow2.000`、`icpc.qcow2.001`、`icpc.qcow2.002`、`vmlinuz`、`initrd.img`，放入上述
+`images` 目录后重新运行安装器。不要下载仓库的 Source code ZIP，也不要手工拼接旧版本
+与新版本的分卷；安装器会依据 Release 清单校验哈希并原子组装磁盘。
+
 ### 从 Windows 访问来宾系统（可选）
 
 QEMU 只将端口映射到本机回环地址，不向局域网开放：
