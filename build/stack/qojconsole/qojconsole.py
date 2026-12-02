@@ -18,9 +18,12 @@ CFG_PATH = "/etc/qojmirror/config.json"
 ACC_DB = "/var/lib/qojconsole/accounts.db"
 SWITCH_LOG = "/var/log/qojswitch.log"
 TEAM_ID = int(os.environ.get("DJ_TEAM_ID", "3"))
-# Browser-visible links leave the guest through QEMU's host-loopback port.
+# Browser-visible DOMjudge URL depends on which side opened the console.  The
+# host reaches the relay at :18090 and must use the paired :18080 forward; the
+# guest reaches it directly on :8090/:8091 and must use its own web server :80.
 # Keep DJ's localhost API endpoint below: it runs inside the guest.
-PUBLIC_DOMJUDGE_URL = os.environ.get("PUBLIC_DOMJUDGE_URL", "http://127.0.0.1:18080")
+HOST_DOMJUDGE_URL = os.environ.get("PUBLIC_DOMJUDGE_URL", "http://127.0.0.1:18080")
+GUEST_DOMJUDGE_URL = os.environ.get("GUEST_DOMJUDGE_URL", "http://127.0.0.1")
 PY = "/home/accuber/.qojenv/.venv/bin/python"
 def _load_root_env(path="/etc/qojbridge.env"):
     """Load root-only bridge settings; add-on archives never carry secrets."""
@@ -96,6 +99,14 @@ body.qojbusy #qojmask{pointer-events:all}
 """
 
 
+def public_domjudge_url():
+    """Pick a usable DOMjudge origin for the browser that opened this page."""
+    # nginx preserves the original Host in this header.  Direct guest requests
+    # have no such header and therefore intentionally use guest port 80.
+    forwarded = (request.headers.get("X-Forwarded-Host") or "").lower()
+    return HOST_DOMJUDGE_URL if forwarded.endswith(":18090") else GUEST_DOMJUDGE_URL
+
+
 def page(title, body):
     # Replace public-link tokens in both the page chrome and route-specific body.
     html = ("<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>%s</title>%s"
@@ -104,7 +115,7 @@ def page(title, body):
             "<a class='navlink' href='__PUBLIC_DOMJUDGE__/team' target='_blank'>回到比赛</a>"
             "</span><style>.nav a.btn{margin-left:16px;margin-top:0;text-decoration:none;display:inline-block}.nav a.navlink{color:#fff;text-decoration:none;font-weight:600;font-size:15px;margin-left:24px}.nav a.btn.green{background:#28a745;color:#fff}.nav a.btn.yellow{background:#e0a800;color:#1a1a1a}a.brand,a.brand:visited{color:#fff;text-decoration:none;font-weight:700;font-size:17px}</style></header>"
             "<main>%s</main>" % (title, CSS, url_for("settings"), body))
-    return html.replace("__PUBLIC_DOMJUDGE__", PUBLIC_DOMJUDGE_URL)
+    return html.replace("__PUBLIC_DOMJUDGE__", public_domjudge_url())
 
 
 
@@ -430,7 +441,7 @@ def index():
 @app.route("/login")
 def public_login():
     """Compatibility for users who open the console's old /login path."""
-    return redirect(PUBLIC_DOMJUDGE_URL + "/login")
+    return redirect(public_domjudge_url() + "/login")
 
 
 def register_banner(cfg):
@@ -833,8 +844,9 @@ async function pollCap(rid){
         try { sessionStorage.setItem('qojbindmsg', _m); } catch(e){}
         setTimeout(function(){ location.reload(); }, 1800);
       } else {
-        st.textContent = FAIL_TIP;
-        try { sessionStorage.setItem('qojbindmsg', FAIL_TIP); } catch(e){}
+        _m = j.error || FAIL_TIP;
+        st.textContent = _m;
+        try { sessionStorage.setItem('qojbindmsg', _m); } catch(e){}
         document.getElementById('capwin').style.display = 'none';
       }
       return;

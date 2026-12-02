@@ -217,12 +217,12 @@ def shortcut() -> None:
         '-kernel "%D%\\vmlinuz" -initrd "%D%\\initrd.img" '
         '-append "root=/dev/vda rw console=tty0" '
         '-drive file="%D%\\\\icpc.qcow2",if=virtio,format=qcow2,cache=writeback '
-        "-vga std -device virtio-tablet-pci -vnc 127.0.0.1:0 "
+        "-device VGA,vgamem_mb=64 -device virtio-tablet-pci -vnc 127.0.0.1:0 "
         "-netdev user,id=n0,hostfwd=tcp:127.0.0.1:18080-:80,hostfwd=tcp:127.0.0.1:18022-:22,hostfwd=tcp:127.0.0.1:18090-:8091 -device virtio-net-pci,netdev=n0 "
         "-device virtio-serial-pci -chardev qemu-vdagent,id=vd0,name=vdagent,clipboard=on "
         "-device virtserialport,chardev=vd0,name=com.redhat.spice.0\r\n"
         "timeout /t 2 /nobreak >nul\r\n"
-        'start "ICPC Local" "%V%" -PreferredEncoding Raw -AutoSelect=0 -PointerEventInterval=0 -AlwaysCursor=0 -CursorType System -RemoteResize=1 -MenuKey F12 -FullScreen=1 -FullscreenSystemKeys=1 127.0.0.1:5900\r\n',
+        'start "ICPC Local" "%V%" -PreferredEncoding Tight -AutoSelect=0 -FullColor=1 -QualityLevel=9 -CustomCompressLevel=1 -CompressLevel=1 -PointerEventInterval=0 -AlwaysCursor=0 -CursorType System -RemoteResize=1 -MenuKey F12 -FullScreen=0 -Maximize=1 127.0.0.1:5900\r\n',
         encoding="utf-8",
     )
     link = Path(os.environ.get("USERPROFILE", Path.home())) / "Desktop" / f"{APP}.lnk"

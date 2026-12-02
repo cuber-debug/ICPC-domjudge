@@ -99,7 +99,7 @@ cat > /home/accuber/ICPC/README.txt <<'TXT'
 ICPC 示例目录：把比赛代码、题面和测试数据放在这里。
 TXT
 cat > /home/accuber/ICPC/ICPC-Local-使用说明.html <<'HTML'
-<!doctype html><meta charset="utf-8"><title>ICPC Local 使用说明</title><style>body{font:17px system-ui;max-width:760px;margin:40px auto;line-height:1.65}kbd{background:#eee;border:1px solid #bbb;border-radius:4px;padding:2px 6px}</style><h1>ICPC Local 使用说明</h1><p>本机 Windows 浏览器：<code>http://127.0.0.1:18080</code>；控制台：<code>http://127.0.0.1:18090/settings</code>。客机桌面内请使用 <code>http://127.0.0.1/team</code> 和 <code>http://127.0.0.1:8091/settings</code>。</p><h2>窗口、键盘与鼠标</h2><ul><li>ICPC Local 使用仅限本机回环的 TigerVNC；右 Shift、普通键和鼠标均直接传给客机，不需要 Windows 键盘钩子。</li><li>默认全屏并保留一个客机鼠标指针。<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Enter</kbd> 可切换全屏；<kbd>F12</kbd> 打开 TigerVNC 菜单，也可切换 Full screen。</li><li>全屏时 <kbd>Alt</kbd>+<kbd>Tab</kbd> 在 Ubuntu 内切换窗口；退出全屏后 Windows 恢复接管快捷键。</li><li>窗口会请求匹配屏幕大小；若尚未调整，重新切一次全屏即可刷新。</li></ul><p>VNC 仅监听 <code>127.0.0.1:5900</code>，不会暴露到局域网。</p>
+<!doctype html><meta charset="utf-8"><title>ICPC Local 使用说明</title><style>body{font:17px system-ui;max-width:760px;margin:40px auto;line-height:1.65}kbd{background:#eee;border:1px solid #bbb;border-radius:4px;padding:2px 6px}</style><h1>ICPC Local 使用说明</h1><p>本机 Windows 浏览器：<code>http://127.0.0.1:18080</code>；控制台：<code>http://127.0.0.1:18090/settings</code>。客机桌面内请使用 <code>http://127.0.0.1/team</code> 和 <code>http://127.0.0.1:8091/settings</code>。</p><h2>窗口、键盘与鼠标</h2><ul><li>ICPC Local 使用仅限本机回环的 TigerVNC；右 Shift、普通键和鼠标均直接传给客机，不需要 Windows 键盘钩子。</li><li>默认最大化（保留标题栏和任务栏，方便点击最小化或关闭），并保留一个客机鼠标指针。<kbd>F12</kbd> 打开 TigerVNC 菜单，可按需切换 Full screen。</li><li>在 TigerVNC 菜单中启用 Full screen 后，<kbd>Alt</kbd>+<kbd>Tab</kbd> 在 Ubuntu 内切换窗口；正常窗口时 Windows 接管快捷键。</li><li>窗口会请求匹配屏幕大小；若尚未调整，可最大化一次或通过 <kbd>F12</kbd> 菜单刷新。</li></ul><p>VNC 仅监听 <code>127.0.0.1:5900</code>，不会暴露到局域网。</p>
 HTML
 cat > /usr/share/applications/icpc-firefox.desktop <<'DESKTOP'
 [Desktop Entry]
@@ -170,6 +170,7 @@ server {
   location / {
     proxy_pass http://127.0.0.1:8090;
     proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Host $http_host;
     proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $scheme;

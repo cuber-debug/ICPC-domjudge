@@ -36,10 +36,11 @@ def session():
         raise QOJError("no cookie file; run `qojsync login` first")
     with open(COOKIE_FILE) as f:
         ck = json.load(f)
-    jar = {}
-    for c in ck:
-        if c["name"] in ("__Host-UOJSESSID", "__Host-UOJREMEMBER", "cf_clearance"):
-            jar[c["name"]] = c["value"]
+    # cookies.json contains only cookies captured for qoj.ac.  Keep every
+    # non-empty cookie: QOJ can rename its authenticated session cookie, and
+    # filtering to legacy __Host-UOJ* names makes a successful bind unusable.
+    jar = {c["name"]: c["value"] for c in ck
+           if c.get("name") and c.get("value")}
     hdr = {"Cookie": "; ".join("%s=%s" % kv for kv in jar.items())}
     s = creq.Session(impersonate="chrome", headers=hdr, timeout=60)
     return s

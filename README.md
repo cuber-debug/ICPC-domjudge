@@ -43,8 +43,8 @@ QEMU 只将端口映射到本机回环地址，不向局域网开放：
 
 SSH 初始账号为 `accuber`，初始密码为 `icpc-local`。首次登录后请执行 `passwd`
 修改密码。来宾使用本机回环 VNC 显示，键盘（包括右 Shift）和绝对定位鼠标不需要
-Windows 侧按键钩子；`Ctrl+Alt+Enter` 切换全屏，`F12` 打开 VNC 菜单，来宾中的
-`Alt+Tab` 可切换来宾窗口。首次升级后请关闭并重新打开 `ICPC Local` 一次，以便
+Windows 侧按键钩子；窗口默认最大化并保留标题栏/任务栏便于退出，`F12` 打开 VNC
+菜单并可按需切换全屏；全屏时来宾中的 `Alt+Tab` 可切换来宾窗口。首次升级后请关闭并重新打开 `ICPC Local` 一次，以便
 GNOME 进入 Xorg 会话。
 
 ## 目录

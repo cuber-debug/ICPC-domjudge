@@ -63,9 +63,16 @@ def main() -> None:
     require("re.fullmatch(r\"[A-Z][A-Z0-9_]{0,15}\", letter)" in console
             and "def _sql_text(value):" in console,
             "CLI submission endpoint must validate and encode SQL input")
-    require('PUBLIC_DOMJUDGE_URL = os.environ.get("PUBLIC_DOMJUDGE_URL", "http://127.0.0.1:18080")' in console
-            and '@app.route("/login")' in console and 'PUBLIC_DOMJUDGE_URL + "/login"' in console,
-            "console public links and legacy /login must use the host-forwarded DOMjudge URL")
+    require('HOST_DOMJUDGE_URL = os.environ.get("PUBLIC_DOMJUDGE_URL", "http://127.0.0.1:18080")' in console
+            and 'GUEST_DOMJUDGE_URL = os.environ.get("GUEST_DOMJUDGE_URL", "http://127.0.0.1")' in console
+            and 'def public_domjudge_url():' in console and 'forwarded.endswith(":18090")' in console
+            and '@app.route("/login")' in console and 'public_domjudge_url() + "/login"' in console,
+            "console links must select a usable DOMjudge URL for host and guest browsers")
+    capture = text("qojcapture/qojcapture.py")
+    qojapi = text("qojportal/qojapi.py")
+    require('j.error || FAIL_TIP' in console and 'if c.get("name") and c.get("value")' in capture
+            and 'if c.get("name") and c.get("value")' in qojapi,
+            "QOJ binding must show its real error and retain authenticated cookie names")
     djimport = text("qojportal/djimport.py")
     qojswitch = text("qojconsole/qojswitch.py")
     require("DJ_API_PASS is required in /etc/qojbridge.env" in djimport and "KcUZrQeWM5V4Izkd" not in djimport
@@ -106,8 +113,8 @@ def main() -> None:
     require('idle-delay=uint32 0' in rootfs and 'lock-enabled=false' in rootfs,
             "contest desktop must not blank or lock during an event")
     require('qojconsole-relay.conf' in rootfs and 'listen 0.0.0.0:8091;' in rootfs
-            and 'proxy_pass http://127.0.0.1:8090;' in rootfs,
-            "release image must relay QEMU host 18090 into the local console")
+            and 'proxy_pass http://127.0.0.1:8090;' in rootfs and 'X-Forwarded-Host $http_host' in rootfs,
+            "release image must relay QEMU host 18090 into the local console with its original host")
     require("openssh-server" in rootfs and "systemctl enable NetworkManager gdm3 nginx mariadb ssh" in rootfs,
             "host SSH forwarding requires enabled guest SSH and network services")
     require("WaylandEnable=false" in rootfs,
@@ -123,7 +130,6 @@ def main() -> None:
             and "runuser -l accuber" in rootfs and "XDG_CONFIG_HOME=/home/accuber/.config" in rootfs,
             "release image must preload Code extensions under accuber rather than the runner home")
     firstboot = text("firstboot.sh")
-    capture = text("qojcapture/qojcapture.py")
     require("playwright install chromium" in firstboot and "PLAYWRIGHT_BROWSERS_PATH" in firstboot
             and "def chrome_binary():" in capture and "PLAYWRIGHT_CACHE" in capture,
             "first boot must preload and dynamically locate Playwright Chromium for /register")
@@ -169,14 +175,14 @@ def main() -> None:
             "installer must promptly fall back to stalled-transfer-aware curl downloads")
     require("-machine q35,accel=whpx:tcg" in installer and "-accel whpx:tcg" not in installer,
             "installer must emit valid QEMU accelerator fallback syntax")
-    require("-vga std -device virtio-tablet-pci -vnc 127.0.0.1:0" in installer
+    require("-device VGA,vgamem_mb=64 -device virtio-tablet-pci -vnc 127.0.0.1:0" in installer
             and "virtio-vga-gl" not in installer and "-display gtk" not in installer,
-            "installer must use a loopback VNC display path with a visible absolute-pointer mouse")
-    require("-PreferredEncoding Raw -AutoSelect=0 -PointerEventInterval=0" in installer
+            "installer must use a loopback VNC display path with enough framebuffer for dynamic resizing")
+    require("-PreferredEncoding Tight -AutoSelect=0 -FullColor=1 -QualityLevel=9" in installer
+            and "-CustomCompressLevel=1 -CompressLevel=1" in installer
             and "-AlwaysCursor=0" in installer and "-RemoteResize=1" in installer
-            and "-MenuKey F12" in installer
-            and "-FullScreen=1 -FullscreenSystemKeys=1" in installer,
-            "installer must use the tested low-latency VNC input path without duplicate cursors")
+            and "-MenuKey F12" in installer and "-FullScreen=0 -Maximize=1" in installer,
+            "installer must use a sharp responsive VNC view without duplicate cursors or inaccessible fullscreen")
     require("hostfwd=tcp:127.0.0.1:18080-:80,hostfwd=tcp:127.0.0.1:18022-:22,hostfwd=tcp:127.0.0.1:18090-:8091" in installer,
             "installer must expose HTTP, SSH and console only on host loopback")
     require("-cpu qemu64 -smp 6 -m 8192 -no-reboot" in installer,

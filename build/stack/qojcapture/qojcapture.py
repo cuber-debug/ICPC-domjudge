@@ -233,30 +233,24 @@ async def capture(rid):
                 raw = await ctx.cookies("https://qoj.ac")
             except Exception:  # noqa: BLE001
                 raw = []
+            # QOJ has changed its session-cookie names more than once.  These
+            # are cookies returned specifically for qoj.ac, so preserve every
+            # non-empty one instead of rejecting an otherwise authenticated
+            # login just because it is not a legacy __Host-UOJ* name.
             keep = [{"name": c["name"], "value": c["value"]} for c in raw
-                    if c["name"] in ("__Host-UOJSESSID", "__Host-UOJREMEMBER", "cf_clearance")]
-            if any(c["name"] == "__Host-UOJREMEMBER" for c in keep):
+                    if c.get("name") and c.get("value")]
+            if keep:
                 path = os.path.join(os.path.expanduser("~"), ".qoj", "cookies.json")
                 os.makedirs(os.path.dirname(path), exist_ok=True)
                 with open(path, "w", encoding="utf-8") as f:
                     json.dump(keep, f)
                 os.chmod(path, 0o600)
                 res["cookies"] = len(keep)
+                if not any(c["name"] == "__Host-UOJREMEMBER" for c in keep):
+                    res["warn"] = "已保存当前会话 cookie；QOJ 未提供长期 cookie，之后可能需要重新绑定。"
             else:
-                # qoj.ac sometimes signs you in without issuing the remember-me
-                # cookie.  The session cookie is still good, so keep it and tell
-                # the console it is a short-lived session instead of failing.
-                if any(c["name"] == "__Host-UOJSESSID" for c in keep):
-                    path = os.path.join(os.path.expanduser("~"), ".qoj", "cookies.json")
-                    os.makedirs(os.path.dirname(path), exist_ok=True)
-                    with open(path, "w", encoding="utf-8") as f:
-                        json.dump(keep, f)
-                    os.chmod(path, 0o600)
-                    res["cookies"] = len(keep)
-                    res["warn"] = "这次登录只拿到会话 cookie（没有长期 cookie），数小时后可能需要重新绑定。"
-                else:
-                    res["ok"] = False
-                    res["error"] = "登录成功但没拿到任何 cookie，请重试。"
+                res["ok"] = False
+                res["error"] = "QOJ 登录页已跳转，但浏览器没有返回可用 cookie；请关闭登录窗口后重试。"
         else:
             res["error"] = "QOJ 登录失败（账号或密码不对）。"
         try:
