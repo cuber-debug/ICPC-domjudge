@@ -83,8 +83,9 @@ def main() -> None:
             "guest SSH validation requires a documented login-capable accuber account")
     require("install_vscode_extension formulahendry.code-runner" in rootfs
             and "install_vscode_extension jamal-alhneidi.cph-jamal" in rootfs
-            and "install_vscode_extension ms-vscode.cpptools-extension-pack" in rootfs,
-            "release image must preload Code Runner, CPH Jamal, and the C/C++ extension pack")
+            and "install_vscode_extension ms-vscode.cpptools-extension-pack" in rootfs
+            and "runuser -l accuber" in rootfs and "XDG_CONFIG_HOME=/home/accuber/.config" in rootfs,
+            "release image must preload Code extensions under accuber rather than the runner home")
     require("rm -f /usr/sbin/policy-rc.d" in rootfs,
             "build-only service policy must not remain inside the released image")
     require('rm -rf "$ROOT"' in rootfs and 'umount -l "$ROOT/proc"' in rootfs,

@@ -74,7 +74,7 @@ printf '%s\n' 'accuber:icpc-local' | chpasswd
 install_vscode_extension() {
   extension="$1"
   for attempt in $(seq 1 5); do
-    if runuser -u accuber -- env HOME=/home/accuber code --install-extension "$extension" --force; then
+    if runuser -l accuber -c "HOME=/home/accuber XDG_CONFIG_HOME=/home/accuber/.config XDG_DATA_HOME=/home/accuber/.local/share XDG_CACHE_HOME=/home/accuber/.cache code --install-extension '$extension' --force"; then
       return 0
     fi
     sleep "$attempt"
