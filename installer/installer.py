@@ -209,6 +209,25 @@ def shortcut() -> None:
     log(f"shortcut: {link}")
 
 
+def fetch_manifest() -> dict:
+    """Fetch the release manifest, with an API fallback for stale `latest` redirects."""
+    try:
+        with urlopen(Request(MANIFEST_URL, headers={"User-Agent": "icpc-local"}), timeout=30) as r:
+            return json.load(r)
+    except (OSError, URLError) as primary:
+        # GitHub can briefly return 404 for releases/latest/download right after publish.
+        # The Releases API names the concrete release asset without relying on that alias.
+        api = "https://api.github.com/repos/cuber-debug/ICPC-domjudge/releases/latest"
+        try:
+            with urlopen(Request(api, headers={"User-Agent": "icpc-local"}), timeout=30) as r:
+                release = json.load(r)
+            asset = next(a for a in release.get("assets", []) if a.get("name") == "release.json")
+            with urlopen(Request(asset["browser_download_url"], headers={"User-Agent": "icpc-local"}), timeout=30) as r:
+                return json.load(r)
+        except (OSError, URLError, StopIteration) as fallback:
+            raise RuntimeError(f"manifest unavailable ({primary}; API fallback: {fallback})") from fallback
+
+
 def run(manifest: dict, bar: ttk.Progressbar, label: tk.Label) -> None:
     try:
         IMAGES.mkdir(parents=True, exist_ok=True)
@@ -256,8 +275,7 @@ def main() -> int:
     root.update()
 
     try:
-        with urlopen(Request(MANIFEST_URL, headers={"User-Agent": "icpc-local"}), timeout=30) as r:
-            manifest = json.load(r)
+        manifest = fetch_manifest()
     except Exception as exc:  # noqa: BLE001
         label["text"] = f"cannot reach manifest: {exc}"
         root.mainloop()

@@ -137,6 +137,8 @@ def main() -> None:
             "installer must reject software-emulated QEMU before downloading the image")
     require('setup.stat().st_size < 1_000_000' in installer and 'setup.read_bytes()[:2] != b"MZ"' in installer,
             "installer must refuse an HTML error page masquerading as a QEMU setup executable")
+    require("def fetch_manifest()" in installer and "releases/latest" in installer and 'a.get("name") == "release.json"' in installer,
+            "installer must fall back to the concrete GitHub release asset when the latest manifest alias is stale")
     require(not (ROOT.parent / "release.json").exists(), "stale unhashed root release.json must not ship")
     print("stack verification passed: safe config, credentials, timers, overlay, installer integrity")
 
