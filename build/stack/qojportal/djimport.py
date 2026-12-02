@@ -1,6 +1,7 @@
 #!/home/accuber/.qojenv/.venv/bin/python
 """Import/sync QOJ contest into DOMjudge (contest + problems with PDF statements)."""
 import datetime
+import glob
 import io
 import json
 import os
@@ -13,7 +14,10 @@ import time
 import requests
 
 BASE = "http://localhost/api/v4"
-AUTH = ("admin", "KcUZrQeWM5V4Izkd")
+DJ_API_PASSWORD = os.environ.get("DJ_API_PASS")
+if not DJ_API_PASSWORD:
+    raise RuntimeError("DJ_API_PASS is required in /etc/qojbridge.env")
+AUTH = (os.environ.get("DJ_API_USER", "admin"), DJ_API_PASSWORD)
 try:
     _cfg0 = json.load(open("/etc/qojmirror/config.json"))
     WS = os.environ.get("QOJ_WS") or "/home/accuber/icpc/c%s" % _cfg0.get("qoj_cid")
@@ -46,7 +50,13 @@ def call(method, path, **kw):
         return {"__text__": txt}
 
 
-CHROME = "/home/accuber/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome"
+def playwright_chromium():
+    """Locate the revision installed by Playwright during first boot."""
+    candidates = sorted(glob.glob("/home/accuber/.cache/ms-playwright/chromium-*/chrome-linux*/chrome"))
+    return candidates[-1] if candidates else None
+
+
+CHROME = playwright_chromium()
 
 
 def html_to_pdf(cid, pid, letter, browser=None):

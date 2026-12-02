@@ -38,17 +38,19 @@ QEMU 只将端口映射到本机回环地址，不向局域网开放：
 | 用途 | Windows 地址 |
 | --- | --- |
 | DOMjudge | <http://127.0.0.1:18080> |
+| 比赛控制台 | <http://127.0.0.1:18090/settings> |
 | SSH | `ssh -p 18022 accuber@127.0.0.1` |
 
 SSH 初始账号为 `accuber`，初始密码为 `icpc-local`。首次登录后请执行 `passwd`
-修改密码。来宾桌面与 Windows 剪贴板双向互通，并使用 NAT 上网。鼠标进入 QEMU
-窗口会自动捕获键盘，因此来宾中的 `Alt+Tab` 无需使用“视图 → 捕获输入”。首次升级到
-支持剪贴板的版本后，请关闭并重新打开 `ICPC Local` 一次，以便 GNOME 进入 Xorg 会话。
+修改密码。来宾使用本机回环 VNC 显示，键盘（包括右 Shift）和绝对定位鼠标不需要
+Windows 侧按键钩子；`Ctrl+Alt+Enter` 切换全屏，`F12` 打开 VNC 菜单，来宾中的
+`Alt+Tab` 可切换来宾窗口。首次升级后请关闭并重新打开 `ICPC Local` 一次，以便
+GNOME 进入 Xorg 会话。
 
 ## 目录
 
 ```
-launcher/          启动器（Python + PyInstaller），负责解压、启动 QEMU、关机、重置
+installer/         Windows 安装器（PyInstaller）：校验下载、安装 QEMU/VNC、启动本地比赛环境
 build/             镜像构建脚本（debootstrap + 预装环境）与分卷打包
 docs/              用户手册、构建说明
 .github/workflows/ CI：构建镜像 → 分卷 → 发布 Release
@@ -63,8 +65,8 @@ sudo bash build/rootfs.sh
 # 2. 转成 qcow2 并分卷（GitHub Release 单文件上限 2GB）
 bash build/split.sh
 
-# 3. 打包启动器
-cd launcher && pip install -r requirements.txt pyinstaller && pyinstaller icpc.spec
+# 3. 打包安装器
+pip install pyinstaller && pyinstaller --onefile --noconsole --name ICPC-Local-Setup installer/installer.py
 ```
 
 ## 运行要求

@@ -27,6 +27,7 @@ APP = "ICPC Local"
 ROOT = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData/Local")) / "ICPC-Local"
 IMAGES = ROOT / "images"
 QEMU_DIR = ROOT / "qemu"
+VNC_VIEWER = ROOT / "vncviewer64.exe"
 MANIFEST_URL = os.environ.get(
     "ICPC_MANIFEST",
     "https://github.com/cuber-debug/ICPC-domjudge/releases/latest/download/release.json",
@@ -151,6 +152,19 @@ def install_qemu(meta: dict | str) -> Path:
     return QEMU_DIR
 
 
+def install_vnc_viewer(meta: dict) -> Path:
+    """Install the hash-verified, standalone local VNC viewer."""
+    url = meta.get("url")
+    want = meta.get("sha256")
+    if not isinstance(url, str) or not url or not isinstance(want, str) or not want:
+        raise RuntimeError("release manifest is missing the VNC viewer asset")
+    download(url, VNC_VIEWER, want)
+    if VNC_VIEWER.stat().st_size < 1_000_000 or VNC_VIEWER.read_bytes()[:2] != b"MZ":
+        VNC_VIEWER.unlink(missing_ok=True)
+        raise RuntimeError("VNC viewer download is not a valid Windows executable")
+    return VNC_VIEWER
+
+
 def require_whpx() -> None:
     """Refuse a slow software-emulated contest desktop.
 
@@ -197,15 +211,18 @@ def shortcut() -> None:
     bat.write_text(
         "@echo off\r\n"
         f'set "Q={QEMU_DIR}\\qemu-system-x86_64.exe"\r\n'
+        f'set "V={VNC_VIEWER}"\r\n'
         f'set "D={IMAGES}"\r\n'
-        '"%Q%" -k en-us -machine q35,accel=whpx:tcg -cpu qemu64 -smp 6 -m 8192 -no-reboot '
+        'start "ICPC Local QEMU" /b "%Q%" -machine q35,accel=whpx:tcg -cpu qemu64 -smp 6 -m 8192 -no-reboot '
         '-kernel "%D%\\vmlinuz" -initrd "%D%\\initrd.img" '
         '-append "root=/dev/vda rw console=tty0" '
         '-drive file="%D%\\\\icpc.qcow2",if=virtio,format=qcow2,cache=writeback '
-        "-device virtio-vga -device virtio-tablet-pci -display gtk,clipboard=on,grab-on-hover=on "
+        "-vga std -device virtio-tablet-pci -vnc 127.0.0.1:0 "
         "-netdev user,id=n0,hostfwd=tcp:127.0.0.1:18080-:80,hostfwd=tcp:127.0.0.1:18022-:22,hostfwd=tcp:127.0.0.1:18090-:8091 -device virtio-net-pci,netdev=n0 "
         "-device virtio-serial-pci -chardev qemu-vdagent,id=vd0,name=vdagent,clipboard=on "
-        "-device virtserialport,chardev=vd0,name=com.redhat.spice.0\r\n",
+        "-device virtserialport,chardev=vd0,name=com.redhat.spice.0\r\n"
+        "timeout /t 2 /nobreak >nul\r\n"
+        'start "ICPC Local" "%V%" -PreferredEncoding Raw -AutoSelect=0 -PointerEventInterval=0 -AlwaysCursor=0 -CursorType System -RemoteResize=1 -MenuKey F12 -FullScreen=1 -FullscreenSystemKeys=1 127.0.0.1:5900\r\n',
         encoding="utf-8",
     )
     link = Path(os.environ.get("USERPROFILE", Path.home())) / "Desktop" / f"{APP}.lnk"
@@ -249,15 +266,17 @@ def run(manifest: dict, bar: ttk.Progressbar, label: tk.Label) -> None:
             def update() -> None:
                 bar["maximum"] = total
                 bar["value"] = done
-                label["text"] = f"Stage 4/7 — downloading and verifying ({done * 100 // max(total, 1)}%)"
+                label["text"] = f"Stage 5/8 — downloading and verifying ({done * 100 // max(total, 1)}%)"
             root.after(0, update)
 
-        stage("Stage 1/7 — downloading and installing QEMU (may request Windows permission)")
+        stage("Stage 1/8 — downloading and installing QEMU (may request Windows permission)")
         install_qemu(manifest["qemu"])
-        stage("Stage 2/7 — checking hardware acceleration")
+        stage("Stage 2/8 — installing local keyboard-safe VNC viewer")
+        install_vnc_viewer(manifest["viewer"])
+        stage("Stage 3/8 — checking hardware acceleration")
         require_whpx()
-        stage("Stage 3/7 — preparing verified release downloads")
-        stage("Stage 4/7 — downloading and verifying release files")
+        stage("Stage 4/8 — preparing verified release downloads")
+        stage("Stage 5/8 — downloading and verifying release files")
 
         for name, meta in assets.items():
             if not isinstance(meta, dict) or not meta.get("url") or not meta.get("sha256"):
@@ -265,15 +284,15 @@ def run(manifest: dict, bar: ttk.Progressbar, label: tk.Label) -> None:
             label["text"] = f"downloading {name}"
             download(meta["url"], IMAGES / name, meta["sha256"], prog)
 
-        stage("Stage 5/7 — assembling verified disk image")
+        stage("Stage 6/8 — assembling verified disk image")
         parts = [IMAGES / n for n in manifest["parts"]]
         assemble(parts, IMAGES / "icpc.qcow2")
         for p in parts:
             p.unlink(missing_ok=True)
 
-        stage("Stage 6/7 — creating desktop shortcut")
+        stage("Stage 7/8 — creating desktop shortcut")
         shortcut()
-        stage("Stage 7/7 — starting ICPC Local")
+        stage("Stage 8/8 — starting ICPC Local")
         root.after(0, lambda: bar.configure(value=bar["maximum"]))
         subprocess.Popen([str(IMAGES / "run-me.bat")], shell=True)
         root.after(1200, root.destroy)

@@ -11,6 +11,7 @@ REPO = "cuber-debug/ICPC-domjudge"
 # Ship the verified QEMU installer with every GitHub Release. This keeps setup
 # independent of a mutable third-party alias and makes the installer hash-check it.
 QEMU_ASSET = "qemu-w64-setup-20260811.exe"
+VNC_VIEWER_ASSET = "vncviewer64-1.15.0.exe"
 
 
 def digest(path: Path) -> str:
@@ -27,7 +28,8 @@ def main() -> int:
     release_dir = Path(sys.argv[1])
     tag = sys.argv[2]
     parts = sorted(path.name for path in release_dir.glob("icpc.qcow2.*"))
-    required = parts + ["vmlinuz", "initrd.img", QEMU_ASSET]
+    image_assets = parts + ["vmlinuz", "initrd.img"]
+    required = image_assets + [QEMU_ASSET, VNC_VIEWER_ASSET]
     missing = [name for name in required if not (release_dir / name).is_file()]
     if not parts or missing:
         raise SystemExit(f"missing release image assets: {', '.join(missing) or 'no qcow2 parts'}")
@@ -38,11 +40,15 @@ def main() -> int:
         "parts": parts,
         "assets": {
             name: {"url": f"{base}/{name}", "sha256": digest(release_dir / name)}
-            for name in required
+            for name in image_assets
         },
         "qemu": {
             "url": f"{base}/{QEMU_ASSET}",
             "sha256": digest(release_dir / QEMU_ASSET),
+        },
+        "viewer": {
+            "url": f"{base}/{VNC_VIEWER_ASSET}",
+            "sha256": digest(release_dir / VNC_VIEWER_ASSET),
         },
     }
     output = release_dir / "release.json"

@@ -38,10 +38,23 @@ def main() -> None:
     require("swMQPlRu8gA0afLD" not in xcpcio, "VM database secret leaked into payload")
     require("SELECT starred FROM xcp_meta" not in xcpcio, "replay must not query an undeclared xcp_meta column")
     require("provincial(?:-contest)?" in xcpcio, "XCPC provincial-contest board URLs must be recognized")
-    require("if isinstance(cn, str):" in xcpcio, "XCPC provincial string contest names must be supported")
+    require("def local_text(value):" in xcpcio and "local_text(t.get(\"name\"))" in xcpcio,
+            "XCPC localized provincial team names must be normalized before database import")
     require("FROM_UNIXTIME(%s)" not in xcpcio and "problemset time buckets" in xcpcio
             and "submit_base = int(due_start)" in xcpcio,
             "XCPC replay timestamps must remain Unix seconds in the local contest window")
+    require("def _store(cid, path, cfg, teams, runs):" in xcpcio and "merged_teams, merged_runs" in xcpcio
+            and "local_text(t.get(\"name\"))" in xcpcio,
+            "XCPC official and unofficial payloads must merge before one atomic source replacement")
+    require("externalid LIKE 'xcp:%'" in xcpcio and "dj_teams.get(str(team_id))" in xcpcio,
+            "XCPC runs must resolve teams by stable external ID, not display name")
+    require('source_cfg.get("problems", [])' in xcpcio and 'p.get("label")' in xcpcio
+            and "sorting observed run IDs swaps those columns" in xcpcio,
+            "XCPC problem labels must follow config order, not numeric source IDs")
+    require('legacy_pattern = r"^xcp:[^:]+:[^:]+:[0-9]+$"' in xcpcio,
+            "legacy mirrored submissions without a problem ID must be replayed safely")
+    require("penalty_seconds" in xcpcio and "rankcache recompute failed" in xcpcio,
+            "rankcache penalty and recompute failure must propagate to the replay timer")
 
     console = text("qojconsole/qojconsole.py")
     require("DJ_DB_PASS is required in /etc/qojbridge.env" in console
@@ -53,6 +66,15 @@ def main() -> None:
     require('PUBLIC_DOMJUDGE_URL = os.environ.get("PUBLIC_DOMJUDGE_URL", "http://127.0.0.1:18080")' in console
             and '@app.route("/login")' in console and 'PUBLIC_DOMJUDGE_URL + "/login"' in console,
             "console public links and legacy /login must use the host-forwarded DOMjudge URL")
+    djimport = text("qojportal/djimport.py")
+    qojswitch = text("qojconsole/qojswitch.py")
+    require("DJ_API_PASS is required in /etc/qojbridge.env" in djimport and "KcUZrQeWM5V4Izkd" not in djimport
+            and "def playwright_chromium():" in djimport and "chromium-*/chrome-linux*/chrome" in djimport,
+            "contest importer must load the generated API secret and dynamically locate Chromium")
+    require("DJ_DB_PASS is required in /etc/qojbridge.env" in qojswitch and "swMQPlRu8gA0afLD" not in qojswitch,
+            "contest switcher must not ship a fallback database secret")
+    require("DJ_API_PASS" in firstboot and "initial_admin_password.secret" in firstboot,
+            "firstboot must make the generated API password available only to bridge services")
 
     replay_unit = text("etc/systemd/system/qojreplay.service")
     require("EnvironmentFile=/etc/qojbridge.env" in replay_unit, "replay service misses bridge environment")
@@ -123,12 +145,16 @@ def main() -> None:
             "XCPC.io scoreboard colours must not invent percentage medal bands")
     require("{{ score.rank }}" in scoreboard and "{{ loop.index }}" not in scoreboard,
             "team scoreboard must use each score's actual rank, not its one-row loop index")
+    scoreboard_page = text("overlay/domserver/webapp/templates/partials/scoreboard.html.twig")
+    require('id="qojscoreboard-refresh"' in scoreboard_page and "window.location.reload()" in scoreboard_page,
+            "public scoreboard must refresh after asynchronous replay and rankcache updates")
     team_index = text("overlay/domserver/webapp/templates/team/partials/index_content.html.twig")
     require("qoj-submission-auto-refresh" in team_index and "enableRefresh(window.location.pathname" in team_index,
             "team submissions must refresh verdicts automatically")
     team_base = text("overlay/domserver/webapp/templates/team/base.html.twig")
-    require("table.submissions-table .sol_queued" in team_base and "#6f42c1" in team_base,
-            "queued team submissions must be purple")
+    require("table.submissions-table .sol_queued" in team_base
+            and "table.scoreboard .score_pending" in team_base and "#6f42c1" in team_base,
+            "pending submissions and scoreboard cells must be purple")
 
     installer = (ROOT.parent / "installer" / "installer.py").read_text(encoding="utf-8")
     require("assemble(parts, IMAGES / \"icpc.qcow2\")" in installer, "installer disk must be next to boot assets")
@@ -143,32 +169,42 @@ def main() -> None:
             "installer must promptly fall back to stalled-transfer-aware curl downloads")
     require("-machine q35,accel=whpx:tcg" in installer and "-accel whpx:tcg" not in installer,
             "installer must emit valid QEMU accelerator fallback syntax")
-    require("-device virtio-vga -device virtio-tablet-pci -display gtk,clipboard=on,grab-on-hover=on" in installer
-            and "virtio-vga-gl" not in installer,
-            "installer must default-capture input while retaining a visible absolute-pointer mouse")
-    require("-k en-us -machine q35" in installer,
-            "installer must force an en-US QEMU keyboard map so both Shift keys work")
+    require("-vga std -device virtio-tablet-pci -vnc 127.0.0.1:0" in installer
+            and "virtio-vga-gl" not in installer and "-display gtk" not in installer,
+            "installer must use a loopback VNC display path with a visible absolute-pointer mouse")
+    require("-PreferredEncoding Raw -AutoSelect=0 -PointerEventInterval=0" in installer
+            and "-AlwaysCursor=0" in installer and "-RemoteResize=1" in installer
+            and "-MenuKey F12" in installer
+            and "-FullScreen=1 -FullscreenSystemKeys=1" in installer,
+            "installer must use the tested low-latency VNC input path without duplicate cursors")
     require("hostfwd=tcp:127.0.0.1:18080-:80,hostfwd=tcp:127.0.0.1:18022-:22,hostfwd=tcp:127.0.0.1:18090-:8091" in installer,
             "installer must expose HTTP, SSH and console only on host loopback")
     require("-cpu qemu64 -smp 6 -m 8192 -no-reboot" in installer,
             "installer must use the sustained WHPX-compatible CPU model, avoid reset hangs, and allocate 6 vCPU / 8 GB")
     require("def require_whpx()" in installer and "WHPX hardware acceleration is unavailable" in installer,
             "installer must reject software-emulated QEMU before downloading the image")
-    require("Stage 1/7" in installer and "Stage 7/7" in installer and "root.after(0" in installer,
+    require("Stage 1/8" in installer and "Stage 8/8" in installer and "root.after(0" in installer,
             "installer must show named phases and marshal worker UI updates onto Tk's main thread")
     require('setup.stat().st_size < 1_000_000' in installer and 'setup.read_bytes()[:2] != b"MZ"' in installer,
             "installer must refuse an HTML error page masquerading as a QEMU setup executable")
     require("def fetch_manifest()" in installer and "releases/latest" in installer and 'a.get("name") == "release.json"' in installer,
             "installer must fall back to the concrete GitHub release asset when the latest manifest alias is stale")
     require("def install_qemu(meta: dict | str)" in installer and "download(url, setup, want)" in installer
-            and "QEMU installer sha256" in installer,
-            "installer must SHA-256 verify the QEMU setup bundled with a release")
+            and "QEMU installer sha256" in installer and "def install_vnc_viewer(meta: dict)" in installer
+            and "VNC viewer download is not a valid Windows executable" in installer,
+            "installer must SHA-256 verify bundled QEMU and VNC executables")
     manifest_builder = (ROOT / "make_release_manifest.py").read_text(encoding="utf-8")
     require('QEMU_ASSET = "qemu-w64-setup-20260811.exe"' in manifest_builder
-            and '"sha256": digest(release_dir / QEMU_ASSET)' in manifest_builder,
-            "release manifests must contain the bundled QEMU setup hash")
-    require("Fetch bundled QEMU installer" in workflow and "qemu-w64-setup-20260811.exe" in workflow,
-            "release workflow must attach the QEMU installer to every release")
+            and 'VNC_VIEWER_ASSET = "vncviewer64-1.15.0.exe"' in manifest_builder
+            and '"sha256": digest(release_dir / QEMU_ASSET)' in manifest_builder
+            and '"sha256": digest(release_dir / VNC_VIEWER_ASSET)' in manifest_builder,
+            "release manifests must contain bundled QEMU and VNC viewer hashes")
+    require("Fetch bundled QEMU installer" in workflow and "qemu-w64-setup-20260811.exe" in workflow
+            and "f98a8aeb5f7faea9765b6dee28316c266cd179d80354a2fed8e50176f9a2e59f" in workflow
+            and "Fetch bundled local VNC viewer" in workflow and "vncviewer64-1.15.0.exe" in workflow
+            and "fe55c1a0ff15c6ee8aa3f77ac98318504b6ab50257182f7df6a12f9b2d90e1f3" in workflow
+            and "launcher:" not in workflow,
+            "release workflow must pin QEMU, attach a verified local VNC viewer, and avoid the obsolete launcher")
     require(not (ROOT.parent / "release.json").exists(), "stale unhashed root release.json must not ship")
     print("stack verification passed: safe config, credentials, timers, overlay, installer integrity")
 

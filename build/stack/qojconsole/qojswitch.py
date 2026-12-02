@@ -19,7 +19,9 @@ WSROOT = "/home/accuber/icpc"
 PY = "/home/accuber/.qojenv/.venv/bin/python"
 BRIDGE = "/opt/qojportal"
 DJ_CID = int(os.environ.get("DJ_CID", "2"))
-DB_PASS = os.environ.get("DJ_DB_PASS", "swMQPlRu8gA0afLD")
+DB_PASS = os.environ.get("DJ_DB_PASS")
+if not DB_PASS:
+    raise RuntimeError("DJ_DB_PASS is required in /etc/qojbridge.env")
 
 
 def sh(cmd, timeout=1800):

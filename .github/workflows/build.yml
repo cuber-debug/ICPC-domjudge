@@ -33,20 +33,9 @@ jobs:
           name: image
           path: build/out/
 
-  launcher:
-    runs-on: windows-2022
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.12" }
-      - run: pip install -r launcher/requirements.txt
-      - run: pyinstaller launcher/icpc.spec --distpath dist
-      - uses: actions/upload-artifact@v4
-        with: { name: launcher, path: dist/ }
-
   installer:
     runs-on: windows-2022
-    needs: [image, launcher]
+    needs: [image]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -59,16 +48,12 @@ jobs:
   release:
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
-    needs: [image, launcher, installer]
+    needs: [image, installer]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: image
-          path: release
-      - uses: actions/download-artifact@v4
-        with:
-          name: launcher
           path: release
       - uses: actions/download-artifact@v4
         with:
@@ -79,6 +64,15 @@ jobs:
           curl --fail --location --retry 10 --retry-all-errors --connect-timeout 30
           --output release/qemu-w64-setup-20260811.exe
           https://qemu.weilnetz.de/w64/qemu-w64-setup-20260811.exe
+      - name: Verify bundled QEMU installer
+        run: echo "f98a8aeb5f7faea9765b6dee28316c266cd179d80354a2fed8e50176f9a2e59f  release/qemu-w64-setup-20260811.exe" | sha256sum -c -
+      - name: Fetch bundled local VNC viewer
+        run: >-
+          curl --fail --location --retry 10 --retry-all-errors --connect-timeout 30
+          --output release/vncviewer64-1.15.0.exe
+          https://sourceforge.net/projects/tigervnc/files/stable/1.15.0/vncviewer64-1.15.0.exe/download
+      - name: Verify bundled local VNC viewer
+        run: echo "fe55c1a0ff15c6ee8aa3f77ac98318504b6ab50257182f7df6a12f9b2d90e1f3  release/vncviewer64-1.15.0.exe" | sha256sum -c -
       - name: Inspect release assets
         run: ls -lah release
       - name: Generate installer manifest
