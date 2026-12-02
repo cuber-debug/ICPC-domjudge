@@ -1,15 +1,34 @@
 # ICPC-domjudge
 
-一个「双击即用」的 Windows 应用：打开就是一个 Linux 桌面窗口，里面预装好
-整套 ICPC 竞赛环境（DOMjudge + QOJ 镜像 + VS Code + 浏览器 + 判题桥）。
+一个「双击即用」的 Windows 应用：打开就是一个 Ubuntu 24.04 GNOME Linux
+桌面窗口，里面预装整套 ICPC 竞赛环境（DOMjudge + QOJ 回放/判题桥 +
+VS Code + 浏览器）。
 
-用法与你用 VMware 打开一台虚拟机**完全一致**：
+## 下载与首次启动
 
-- 一个窗口，里面是完整的 Linux 桌面（XFCE）
-- 剪贴板与 Windows 双向互通
-- 走 Windows 的网络上网（NAT），不需要额外配置
-- **不监听任何宿主端口**，宿主与局域网都连不进去
-- 所有操作（判题、提交、看榜、写代码）都在窗口内完成
+> 想直接运行请下载 **Release 安装器**；仓库的 “Source code (zip)” 只包含
+> 源码和构建脚本，**不包含可启动的 Linux 镜像**。
+
+1. 前往 [最新 Release](https://github.com/cuber-debug/ICPC-domjudge/releases/latest)，在
+   **Assets** 下载 `ICPC-Local-Setup.exe`。
+2. 双击安装器。它会检查硬件加速、下载并校验镜像、组装磁盘，并在桌面创建
+   `ICPC Local` 快捷方式；首次完成后会自动启动。
+3. 启动后会出现 Ubuntu GNOME 自动登录桌面。竞赛操作可直接在该窗口完成。
+
+安装器下载支持断点续传。网络临时中断时，关闭后重新运行同一个安装器即可继续，
+无需手动合并镜像分卷。
+
+### 从 Windows 访问来宾系统（可选）
+
+QEMU 只将端口映射到本机回环地址，不向局域网开放：
+
+| 用途 | Windows 地址 |
+| --- | --- |
+| DOMjudge | <http://127.0.0.1:18080> |
+| SSH | `ssh -p 18022 accuber@127.0.0.1` |
+
+SSH 初始账号为 `accuber`，初始密码为 `icpc-local`。首次登录后请执行 `passwd`
+修改密码。来宾桌面与 Windows 剪贴板双向互通，并使用 NAT 上网。
 
 ## 目录
 
@@ -35,21 +54,14 @@ cd launcher && pip install -r requirements.txt pyinstaller && pyinstaller icpc.s
 
 ## 运行要求
 
-- Windows 10/11 x86_64，8 GB 内存以上
-- 建议启用 *Windows Hypervisor Platform*（WHPX）以获得硬件加速；
-  未启用时仍可运行，但为软件模拟（较慢）
+- Windows 10/11 x86_64，建议至少 16 GB 内存和 25 GB 可用磁盘空间。
+- 在“启用或关闭 Windows 功能”中开启 **Windows Hypervisor Platform**，然后重启。
+  安装器会在下载大镜像前检查 WHPX；未启用时会明确提示，不会悄悄退回到性能很差的
+  软件模拟。
+- 启动配置为 6 vCPU、8 GB 内存。当前 Windows QEMU/WHPX 的稳定兼容 CPU 模型为
+  `qemu64`，无需手动调整。
 
 ## 许可证
 
 - 本项目代码：MIT（见 LICENSE）
 - 打包进镜像的 DOMjudge：GPL-2.0，镜像内保留其许可证与来源说明
-
-## 下载与首次启动（v0.0.14）
-
-1. 从 [Releases](https://github.com/cuber-debug/ICPC-domjudge/releases/tag/v0.0.14) 下载全部资产：
-   `icpc.qcow2.000`、`icpc.qcow2.001`、`vmlinuz`、`initrd.img`、`launcher.exe`、`SHA256SUMS`
-2. 校验：`sha256sum -c SHA256SUMS`
-3. 合并分卷：`cat icpc.qcow2.00* > icpc.qcow2`
-4. 把 `icpc.qcow2`、`vmlinuz`、`initrd.img` 与 `launcher.exe` 放在同一目录，双击 `launcher.exe`
-
-要求：Windows 10/11 x64，开启「Windows 虚拟机监控程序平台」(WHPX) 才有硬件加速；未开启时 QEMU 退回软件模拟，慢但仍可运行。
