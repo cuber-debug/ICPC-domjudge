@@ -142,6 +142,12 @@ DCONF
 cat > /etc/dconf/db/local.d/00-icpc <<'DCONF'
 [org/gnome/shell]
 favorite-apps=['icpc-firefox.desktop', 'icpc-sample.desktop', 'com.microsoft.VSCode.desktop', 'icpc-local-help.desktop']
+
+[org/gnome/desktop/session]
+idle-delay=uint32 0
+
+[org/gnome/desktop/screensaver]
+lock-enabled=false
 DCONF
 dconf update
 # Keep a competition desktop quiet: do not show release-upgrade or periodic apt prompts.

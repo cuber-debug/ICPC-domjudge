@@ -81,6 +81,8 @@ def main() -> None:
             "release image must pin Firefox, ICPC samples, Code and system help in GNOME's dash")
     require('Prompt=never' in rootfs and 'APT::Periodic::Unattended-Upgrade "0"' in rootfs,
             "release image must suppress disruptive upgrade and unattended-update prompts")
+    require('idle-delay=uint32 0' in rootfs and 'lock-enabled=false' in rootfs,
+            "contest desktop must not blank or lock during an event")
     require('qojconsole-relay.conf' in rootfs and 'listen 0.0.0.0:8091;' in rootfs
             and 'proxy_pass http://127.0.0.1:8090;' in rootfs,
             "release image must relay QEMU host 18090 into the local console")
