@@ -11,8 +11,9 @@ VS Code + 浏览器）。
 
 1. 前往 [最新 Release](https://github.com/cuber-debug/ICPC-domjudge/releases/latest)，在
    **Assets** 下载 `ICPC-Local-Setup.exe`。
-2. 双击安装器。它会检查硬件加速、下载并校验镜像、组装磁盘，并在桌面创建
-   `ICPC Local` 快捷方式；首次完成后会自动启动。
+2. 双击安装器。界面会按 **1/8 到 8/8** 显示当前阶段：环境检查、QEMU、VNC
+   查看器、清单、镜像分卷下载与校验、组装和启动；首次完成后会在桌面创建
+   `ICPC Local` 快捷方式并自动启动。
 3. 启动后会出现 Ubuntu GNOME 自动登录桌面。Firefox、VS Code、Code Runner、
    CPH (Jamal's Edition) 和 C/C++ Extension Pack 已预装，竞赛操作可直接在该窗口完成。
 
@@ -46,6 +47,28 @@ SSH 初始账号为 `accuber`，初始密码为 `icpc-local`。首次登录后�
 Windows 侧按键钩子；窗口默认最大化并保留标题栏/任务栏便于退出，`F12` 打开 VNC
 菜单并可按需切换全屏；全屏时来宾中的 `Alt+Tab` 可切换来宾窗口。首次升级后请关闭并重新打开 `ICPC Local` 一次，以便
 GNOME 进入 Xorg 会话。
+
+### 在 Ubuntu 桌面内使用比赛
+
+桌面内 Firefox 应使用来宾自己的地址，而不是 Windows 的转发端口：
+
+| 用途 | Ubuntu 桌面内地址 |
+| --- | --- |
+| DOMjudge 比赛 | <http://127.0.0.1/team> |
+| 比赛控制台 | <http://127.0.0.1:8091/settings> |
+| DOMjudge 登录 | <http://127.0.0.1/login> |
+
+在控制台的“比赛账号”页点击“去 QOJ 登录并设为比赛账号”。登录窗口出现后完成
+QOJ 登录，**不要直接关闭窗口**，而应返回控制台点击红色“关闭窗口”按钮；系统会保存
+QOJ 返回的认证 cookie 并显示具体结果。绑定成功后，再在控制台设置比赛并启动回放。
+若绑定失败，页面会显示实际原因，便于排查，而不是笼统提示重新登录。
+
+### VNC 窗口与显示
+
+默认窗口是最大化模式，不是无边框强制全屏：标题栏和 Windows 任务栏保留为可点击的
+退出区域。VNC 会请求匹配当前屏幕大小；必要时可最大化一次刷新尺寸。`F12` 打开
+TigerVNC 菜单，可自行切换 Full screen；仅在 Full screen 下，`Alt+Tab` 会传给 Ubuntu
+来切换来宾窗口。VNC、DOMjudge、控制台与 SSH 全部只监听 `127.0.0.1`，不会暴露到局域网。
 
 ## 目录
 
