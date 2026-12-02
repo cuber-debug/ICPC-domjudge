@@ -151,7 +151,8 @@
   if (!box) { return; }
   box.addEventListener("change", function () {
     var url = new URL(location.href);
-    url.search = "";
+    // Keep the active affiliation/country/category filters while switching
+    // whether starred XCPC.io teams are included.
     url.searchParams.set("all", box.checked ? "1" : "0");
     location.href = url.toString();
   });
