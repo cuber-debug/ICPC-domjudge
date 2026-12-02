@@ -77,6 +77,15 @@ jobs:
         run: ls -lah release
       - name: Generate installer manifest
         run: python3 build/make_release_manifest.py release "${GITHUB_REF_NAME}"
+      - name: Remove obsolete GTK launcher asset
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          release="$(curl -fsS -H "Authorization: Bearer $GITHUB_TOKEN" -H "X-GitHub-Api-Version: 2022-11-28" "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/$GITHUB_REF_NAME" || true)"
+          asset_id="$(printf '%s' "$release" | jq -r '.assets[]? | select(.name == "ICPC-Local.exe") | .id')"
+          if [ -n "$asset_id" ] && [ "$asset_id" != "null" ]; then
+            curl -fsS -X DELETE -H "Authorization: Bearer $GITHUB_TOKEN" -H "X-GitHub-Api-Version: 2022-11-28" "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/assets/$asset_id"
+          fi
       - name: Publish release assets
         uses: softprops/action-gh-release@v2
         with:

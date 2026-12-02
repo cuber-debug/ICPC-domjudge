@@ -203,6 +203,7 @@ def main() -> None:
             and "f98a8aeb5f7faea9765b6dee28316c266cd179d80354a2fed8e50176f9a2e59f" in workflow
             and "Fetch bundled local VNC viewer" in workflow and "vncviewer64-1.15.0.exe" in workflow
             and "fe55c1a0ff15c6ee8aa3f77ac98318504b6ab50257182f7df6a12f9b2d90e1f3" in workflow
+            and "Remove obsolete GTK launcher asset" in workflow and 'select(.name == "ICPC-Local.exe")' in workflow
             and "launcher:" not in workflow,
             "release workflow must pin QEMU, attach a verified local VNC viewer, and avoid the obsolete launcher")
     require(not (ROOT.parent / "release.json").exists(), "stale unhashed root release.json must not ship")
