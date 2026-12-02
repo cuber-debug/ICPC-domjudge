@@ -139,6 +139,15 @@ def main() -> None:
             "installer must refuse an HTML error page masquerading as a QEMU setup executable")
     require("def fetch_manifest()" in installer and "releases/latest" in installer and 'a.get("name") == "release.json"' in installer,
             "installer must fall back to the concrete GitHub release asset when the latest manifest alias is stale")
+    require("def install_qemu(meta: dict | str)" in installer and "download(url, setup, want)" in installer
+            and "QEMU installer sha256" in installer,
+            "installer must SHA-256 verify the QEMU setup bundled with a release")
+    manifest_builder = (ROOT / "make_release_manifest.py").read_text(encoding="utf-8")
+    require('QEMU_ASSET = "qemu-w64-setup-20260811.exe"' in manifest_builder
+            and '"sha256": digest(release_dir / QEMU_ASSET)' in manifest_builder,
+            "release manifests must contain the bundled QEMU setup hash")
+    require("Fetch bundled QEMU installer" in workflow and "qemu-w64-setup-20260811.exe" in workflow,
+            "release workflow must attach the QEMU installer to every release")
     require(not (ROOT.parent / "release.json").exists(), "stale unhashed root release.json must not ship")
     print("stack verification passed: safe config, credentials, timers, overlay, installer integrity")
 

@@ -120,12 +120,20 @@ def download(url: str, dest: Path, want: str | None, progress=None, _attempt: in
     return dest
 
 
-def install_qemu(url: str) -> Path:
+def install_qemu(meta: dict | str) -> Path:
     if (QEMU_DIR / "qemu-system-x86_64.exe").exists():
         log("qemu already installed")
         return QEMU_DIR
+    # Release v0.0.62+ bundles a hashed QEMU setup asset. Accept the legacy
+    # string form too, so existing manifests remain installable.
+    url = meta if isinstance(meta, str) else meta.get("url")
+    want = None if isinstance(meta, str) else meta.get("sha256")
+    if not isinstance(url, str) or not url:
+        raise RuntimeError("release manifest is missing the QEMU installer URL")
+    if not isinstance(meta, str) and (not isinstance(want, str) or not want):
+        raise RuntimeError("release manifest is missing the QEMU installer sha256")
     setup = Path(tempfile.gettempdir()) / "qemu-setup.exe"
-    download(url, setup, None)
+    download(url, setup, want)
     # A retired vendor URL can return a tiny HTML 404 page with status 200.
     # Never pass that content to Windows as if it were an installer.
     if setup.stat().st_size < 1_000_000 or setup.read_bytes()[:2] != b"MZ":
@@ -238,7 +246,7 @@ def run(manifest: dict, bar: ttk.Progressbar, label: tk.Label) -> None:
             bar["value"] = done
             label["text"] = f"{done * 100 // max(total, 1)}%"
 
-        install_qemu(manifest["qemu"]["url"])
+        install_qemu(manifest["qemu"])
         require_whpx()
 
         for name, meta in assets.items():

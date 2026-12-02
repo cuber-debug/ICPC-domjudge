@@ -8,9 +8,9 @@ import sys
 from pathlib import Path
 
 REPO = "cuber-debug/ICPC-domjudge"
-# Weilnetz retired the former stable alias `/w64/qemu-setup.exe` (it now returns
-# an HTML 404 page).  Use the verified versioned installer URL instead.
-QEMU_URL = "https://qemu.weilnetz.de/w64/qemu-w64-setup-20260811.exe"
+# Ship the verified QEMU installer with every GitHub Release. This keeps setup
+# independent of a mutable third-party alias and makes the installer hash-check it.
+QEMU_ASSET = "qemu-w64-setup-20260811.exe"
 
 
 def digest(path: Path) -> str:
@@ -27,7 +27,7 @@ def main() -> int:
     release_dir = Path(sys.argv[1])
     tag = sys.argv[2]
     parts = sorted(path.name for path in release_dir.glob("icpc.qcow2.*"))
-    required = parts + ["vmlinuz", "initrd.img"]
+    required = parts + ["vmlinuz", "initrd.img", QEMU_ASSET]
     missing = [name for name in required if not (release_dir / name).is_file()]
     if not parts or missing:
         raise SystemExit(f"missing release image assets: {', '.join(missing) or 'no qcow2 parts'}")
@@ -40,7 +40,10 @@ def main() -> int:
             name: {"url": f"{base}/{name}", "sha256": digest(release_dir / name)}
             for name in required
         },
-        "qemu": {"url": QEMU_URL},
+        "qemu": {
+            "url": f"{base}/{QEMU_ASSET}",
+            "sha256": digest(release_dir / QEMU_ASSET),
+        },
     }
     output = release_dir / "release.json"
     output.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")

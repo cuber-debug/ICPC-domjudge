@@ -74,6 +74,11 @@ jobs:
         with:
           name: installer
           path: release
+      - name: Fetch bundled QEMU installer
+        run: >-
+          curl --fail --location --retry 10 --retry-all-errors --connect-timeout 30
+          --output release/qemu-w64-setup-20260811.exe
+          https://qemu.weilnetz.de/w64/qemu-w64-setup-20260811.exe
       - name: Inspect release assets
         run: ls -lah release
       - name: Generate installer manifest
