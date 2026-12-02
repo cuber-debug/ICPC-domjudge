@@ -57,6 +57,8 @@ def main() -> None:
     require("dj_setup_database -s install || true" not in rootfs, "rootfs must not hide database setup failure")
     require("REL=noble" in rootfs and "ubuntu-desktop-minimal gdm3 gnome-shell gnome-session" in rootfs,
             "release image must match the source Ubuntu 24.04 GNOME desktop")
+    require("/usr/share/zoneinfo/Asia/Shanghai" in rootfs and "echo Asia/Shanghai > /etc/timezone" in rootfs,
+            "release image must use the host Asia/Shanghai timezone")
     require("linux-image-generic" in rootfs and "linux-image-amd64" not in rootfs,
             "Ubuntu image must install its generic kernel")
     require("ppa:mozillateam/ppa" in rootfs and "FIREFOX_VERSION" in rootfs

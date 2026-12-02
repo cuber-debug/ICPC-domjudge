@@ -32,6 +32,9 @@ SRC
 cat > "$ROOT/tmp/setup.sh" <<'SETUP'
 set -eux
 export DEBIAN_FRONTEND=noninteractive
+# Match the host contest environment; RTC stays UTC and NTP maintains it.
+ln -snf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime
+echo Asia/Shanghai > /etc/timezone
 apt-get update
 apt-get install -y --no-install-recommends software-properties-common
 add-apt-repository -y ppa:ondrej/php
