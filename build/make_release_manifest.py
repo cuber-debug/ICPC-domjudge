@@ -8,7 +8,9 @@ import sys
 from pathlib import Path
 
 REPO = "cuber-debug/ICPC-domjudge"
-QEMU_URL = "https://qemu.weilnetz.de/w64/qemu-setup.exe"
+# Weilnetz retired the former stable alias `/w64/qemu-setup.exe` (it now returns
+# an HTML 404 page).  Use the verified versioned installer URL instead.
+QEMU_URL = "https://qemu.weilnetz.de/w64/qemu-w64-setup-20260811.exe"
 
 
 def digest(path: Path) -> str:
