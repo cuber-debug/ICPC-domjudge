@@ -59,8 +59,13 @@ def main() -> None:
             "release image must match the source Ubuntu 24.04 GNOME desktop")
     require("linux-image-generic" in rootfs and "linux-image-amd64" not in rootfs,
             "Ubuntu image must install its generic kernel")
+    require("ppa:mozillateam/ppa" in rootfs and "FIREFOX_VERSION" in rootfs
+            and '"firefox=$FIREFOX_VERSION"' in rootfs,
+            "release image must contain the exact DEB Firefox PPA version, not Noble's snap transition")
     require("openssh-server" in rootfs and "systemctl enable NetworkManager gdm3 nginx mariadb ssh" in rootfs,
             "host SSH forwarding requires enabled guest SSH and network services")
+    require("WaylandEnable=false" in rootfs,
+            "GDM must use Xorg so qemu-vdagent clipboard sharing works reliably")
     require("01-qemu-dhcp.yaml" in rootfs and 'name: "en*"' in rootfs and "dhcp4: true" in rootfs
             and "chmod 600 /etc/netplan/01-qemu-dhcp.yaml" in rootfs,
             "QEMU virtio networking must request DHCP safely for localhost port forwarding")
@@ -98,12 +103,16 @@ def main() -> None:
             "installer must reject unhashed release assets")
     require('assembling verified {out.name}' in installer and 'image already assembled' not in installer,
             "installer must rebuild the disk from verified release parts")
-    require("max_attempts = 100" in installer and 'incomplete response ({done}/{total} bytes)' in installer,
-            "installer must resume interrupted and short CDN responses")
+    require("max_attempts = 100" in installer and 'incomplete response ({done}/{total} bytes)' in installer
+            and "def curl_resume" in installer and '"--retry-all-errors"' in installer
+            and '"--speed-time", "60"' in installer and "if _attempt == 0 and curl_resume(url, part):" in installer,
+            "installer must promptly fall back to stalled-transfer-aware curl downloads")
     require("-machine q35,accel=whpx:tcg" in installer and "-accel whpx:tcg" not in installer,
             "installer must emit valid QEMU accelerator fallback syntax")
-    require("-device virtio-vga -display gtk" in installer and "virtio-vga-gl" not in installer,
-            "installer must not require unavailable GTK OpenGL support")
+    require("-device virtio-vga -display gtk,grab-on-hover=on" in installer and "virtio-vga-gl" not in installer,
+            "installer must use GTK automatic input capture without unavailable OpenGL")
+    require("-k en-us -machine q35" in installer,
+            "installer must force an en-US QEMU keyboard map so both Shift keys work")
     require("hostfwd=tcp::18080-:80,hostfwd=tcp::18022-:22" in installer,
             "installer must expose local HTTP and SSH validation ports")
     require("-cpu qemu64 -smp 6 -m 8192 -no-reboot" in installer,

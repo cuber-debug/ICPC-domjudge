@@ -46,6 +46,20 @@ def sha256(path: Path) -> str:
     return h.hexdigest()
 
 
+def curl_resume(url: str, part: Path) -> bool:
+    """Use Windows curl as a robust fallback for flaky large GitHub assets."""
+    curl = shutil.which("curl.exe") or shutil.which("curl")
+    if not curl:
+        return False
+    log(f"{part.name}: switching to curl resumable download")
+    return subprocess.run([
+        curl, "--fail", "--location", "--continue-at", "-", "--retry", "100",
+        "--retry-all-errors", "--retry-delay", "1", "--connect-timeout", "30",
+        # Abort a connection that makes no useful progress so curl can resume it.
+        "--speed-limit", "1024", "--speed-time", "60", "--output", str(part), url,
+    ], check=False).returncode == 0
+
+
 def download(url: str, dest: Path, want: str | None, progress=None, _attempt: int = 0) -> Path:
     """Resume a partial download, verify it, and recover transient network errors."""
     # Large release parts may cross multiple short-lived CDN connections.
@@ -83,6 +97,15 @@ def download(url: str, dest: Path, want: str | None, progress=None, _attempt: in
             if total and done < total:
                 raise OSError(f"incomplete response ({done}/{total} bytes)")
     except (OSError, URLError) as exc:
+        # urllib can repeatedly stall behind some GitHub CDNs.  Windows ships
+        # curl.exe, whose retry-all-errors and -C - implementation is more
+        # resilient for multi-gigabyte release assets.
+        # Switch at the first urllib failure.  In particular, a partial GitHub
+        # response can look clean to urllib but then time out on the next Range.
+        if _attempt == 0 and curl_resume(url, part):
+            if not want or sha256(part) == want:
+                part.replace(dest)
+                return dest
         if _attempt < max_attempts:
             log(f"{dest.name}: network interrupted ({exc}); resuming ({_attempt + 1}/{max_attempts})")
             return download(url, dest, want, progress, _attempt + 1)
@@ -162,11 +185,11 @@ def shortcut() -> None:
         "@echo off\r\n"
         f'set Q="{QEMU_DIR}\\qemu-system-x86_64.exe"\r\n'
         f'set D="{IMAGES}"\r\n'
-        '%Q% -machine q35,accel=whpx:tcg -cpu qemu64 -smp 6 -m 8192 -no-reboot '
+        '%Q% -k en-us -machine q35,accel=whpx:tcg -cpu qemu64 -smp 6 -m 8192 -no-reboot '
         '-kernel "%D%\\vmlinuz" -initrd "%D%\\initrd.img" '
         '-append "root=/dev/vda rw console=tty0" '
         "-drive file=%D%\\icpc.qcow2,if=virtio,format=qcow2,cache=writeback "
-        "-device virtio-vga -display gtk "
+        "-device virtio-vga -display gtk,grab-on-hover=on "
         "-netdev user,id=n0,hostfwd=tcp::18080-:80,hostfwd=tcp::18022-:22 -device virtio-net-pci,netdev=n0 "
         "-device virtio-serial-pci -chardev qemu-vdagent,id=vd0,name=vdagent,clipboard=on "
         "-device virtserialport,chardev=vd0,name=com.redhat.spice.0\r\n",
