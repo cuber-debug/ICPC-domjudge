@@ -240,12 +240,13 @@ def push(cid, dj_cid, due_start=None):
     c = conn()
     try:
         with c.cursor() as cur:
-            cur.execute("SELECT start_ts, duration_min, penalty, problems FROM xcp_meta WHERE cid=%s", (cid,))
+            cur.execute("SELECT path, start_ts, duration_min, penalty, problems FROM xcp_meta WHERE cid=%s", (cid,))
             meta = cur.fetchone()
             if not meta:
                 print("no meta for", cid)
                 return 0
-            start_ts, duration, _pen, _pq = int(meta[0]), int(meta[1]), meta[2], meta[3]
+            path, start_ts, duration, _pen, _pq = meta
+            start_ts, duration = int(start_ts), int(duration)
             penalty_seconds = int(_pen or 1200)
             # A source refresh can remove teams. Reconcile only mirrored teams
             # in this contest; never touch manual teams or another contest.
@@ -298,12 +299,38 @@ def push(cid, dj_cid, due_start=None):
             dj_teams = {str(ext)[4:]: teamid for teamid, ext in cur.fetchall() if ext}
             cur.execute("SELECT langid, name FROM language")
             langs = {n.upper(): lid for lid, n in cur.fetchall()}
+            # XCPC's config is authoritative for problem order. Numeric source IDs
+            # are not necessarily alphabetical: Shandong 2026 explicitly declares
+            # 1019=L and 1018=M, so sorting observed run IDs swaps those columns.
+            source_cfg = get(DATA % (path, "config"))
+            pmap = {str(p.get("id")): str(p.get("label"))
+                    for p in source_cfg.get("problems", [])
+                    if p.get("id") is not None and p.get("label")}
+            if not pmap:
+                cur.execute("SELECT DISTINCT problem FROM xcp_run WHERE cid=%s ORDER BY CAST(problem AS UNSIGNED)", (cid,))
+                pmap = {p: chr(65 + i) for i, (p,) in enumerate(cur.fetchall())}
+            # New replay identities retain the source problem as segment four.
+            # Repair their probid in place when a previously numeric mapping was wrong.
+            for source_problem, shortname in pmap.items():
+                cur.execute("UPDATE submission s JOIN contestproblem cp ON cp.cid=s.cid AND cp.shortname=%s "
+                            "SET s.probid=cp.probid WHERE s.cid=%s "
+                            "AND SUBSTRING_INDEX(SUBSTRING_INDEX(s.externalid, ':', 4), ':', -1)=%s",
+                            (shortname, dj_cid, source_problem))
+
+            # Pre-2a72bd0 identities omit the source problem. They cannot be
+            # migrated safely, so remove only those mirrored rows and replay them
+            # with stable IDs; manual submissions never match this expression.
+            legacy_pattern = r"^xcp:[^:]+:[^:]+:[0-9]+$"
+            legacy_args = (dj_cid, legacy_pattern)
+            cur.execute("DELETE jr FROM judging_run jr JOIN judging j ON j.judgingid=jr.judgingid "
+                        "JOIN submission s ON s.submitid=j.submitid WHERE s.cid=%s AND s.externalid REGEXP %s", legacy_args)
+            cur.execute("DELETE j FROM judging j JOIN submission s ON s.submitid=j.submitid "
+                        "WHERE s.cid=%s AND s.externalid REGEXP %s", legacy_args)
+            cur.execute("DELETE sf FROM submission_file sf JOIN submission s ON s.submitid=sf.submitid "
+                        "WHERE s.cid=%s AND s.externalid REGEXP %s", legacy_args)
+            cur.execute("DELETE FROM submission WHERE cid=%s AND externalid REGEXP %s", legacy_args)
             cur.execute("SELECT externalid FROM submission WHERE cid=%s AND externalid IS NOT NULL", (dj_cid,))
             have = {r[0] for r in cur.fetchall()}
-
-            cur.execute("SELECT DISTINCT problem FROM xcp_run WHERE cid=%s ORDER BY CAST(problem AS UNSIGNED)", (cid,))
-            _pid = [r[0] for r in cur.fetchall()]
-            pmap = {p: chr(65 + i) for i, p in enumerate(_pid)}
             cur.execute("SELECT team_id, problem, status, lang, ms FROM xcp_run WHERE cid=%s ORDER BY ms", (cid,))
             if start_ts and start_ts > 10**11:
                 start_ts = start_ts // 1000
