@@ -43,6 +43,14 @@ def main() -> None:
             and "submit_base = int(due_start)" in xcpcio,
             "XCPC replay timestamps must remain Unix seconds in the local contest window")
 
+    console = text("qojconsole/qojconsole.py")
+    require("DJ_DB_PASS is required in /etc/qojbridge.env" in console
+            and "KcUZrQeWM5V4Izkd" not in console and "swMQPlRu8gA0afLD" not in console,
+            "console must load bridge/API credentials from root-only guest files")
+    require("re.fullmatch(r\"[A-Z][A-Z0-9_]{0,15}\", letter)" in console
+            and "def _sql_text(value):" in console,
+            "CLI submission endpoint must validate and encode SQL input")
+
     replay_unit = text("etc/systemd/system/qojreplay.service")
     require("EnvironmentFile=/etc/qojbridge.env" in replay_unit, "replay service misses bridge environment")
     register_unit = text("etc/systemd/system/qojregister.service")
@@ -115,12 +123,13 @@ def main() -> None:
             "installer must promptly fall back to stalled-transfer-aware curl downloads")
     require("-machine q35,accel=whpx:tcg" in installer and "-accel whpx:tcg" not in installer,
             "installer must emit valid QEMU accelerator fallback syntax")
-    require("-device virtio-vga -display gtk,grab-on-hover=on" in installer and "virtio-vga-gl" not in installer,
-            "installer must use GTK automatic input capture without unavailable OpenGL")
+    require("-device virtio-vga -display gtk,clipboard=on" in installer and "grab-on-hover" not in installer
+            and "virtio-vga-gl" not in installer,
+            "installer must use GTK clipboard sharing without unavailable OpenGL or forced keyboard capture")
     require("-k en-us -machine q35" in installer,
             "installer must force an en-US QEMU keyboard map so both Shift keys work")
-    require("hostfwd=tcp::18080-:80,hostfwd=tcp::18022-:22" in installer,
-            "installer must expose local HTTP and SSH validation ports")
+    require("hostfwd=tcp:127.0.0.1:18080-:80,hostfwd=tcp:127.0.0.1:18022-:22,hostfwd=tcp:127.0.0.1:18090-:8091" in installer,
+            "installer must expose HTTP, SSH and console only on host loopback")
     require("-cpu qemu64 -smp 6 -m 8192 -no-reboot" in installer,
             "installer must use the sustained WHPX-compatible CPU model, avoid reset hangs, and allocate 6 vCPU / 8 GB")
     require("def require_whpx()" in installer and "WHPX hardware acceleration is unavailable" in installer,

@@ -183,14 +183,14 @@ def shortcut() -> None:
     bat = IMAGES / "run-me.bat"
     bat.write_text(
         "@echo off\r\n"
-        f'set Q="{QEMU_DIR}\\qemu-system-x86_64.exe"\r\n'
-        f'set D="{IMAGES}"\r\n'
-        '%Q% -k en-us -machine q35,accel=whpx:tcg -cpu qemu64 -smp 6 -m 8192 -no-reboot '
+        f'set "Q={QEMU_DIR}\\qemu-system-x86_64.exe"\r\n'
+        f'set "D={IMAGES}"\r\n'
+        '"%Q%" -k en-us -machine q35,accel=whpx:tcg -cpu qemu64 -smp 6 -m 8192 -no-reboot '
         '-kernel "%D%\\vmlinuz" -initrd "%D%\\initrd.img" '
         '-append "root=/dev/vda rw console=tty0" '
-        "-drive file=%D%\\icpc.qcow2,if=virtio,format=qcow2,cache=writeback "
-        "-device virtio-vga -display gtk,grab-on-hover=on "
-        "-netdev user,id=n0,hostfwd=tcp::18080-:80,hostfwd=tcp::18022-:22 -device virtio-net-pci,netdev=n0 "
+        '-drive file="%D%\\\\icpc.qcow2",if=virtio,format=qcow2,cache=writeback '
+        "-device virtio-vga -display gtk,clipboard=on "
+        "-netdev user,id=n0,hostfwd=tcp:127.0.0.1:18080-:80,hostfwd=tcp:127.0.0.1:18022-:22,hostfwd=tcp:127.0.0.1:18090-:8091 -device virtio-net-pci,netdev=n0 "
         "-device virtio-serial-pci -chardev qemu-vdagent,id=vd0,name=vdagent,clipboard=on "
         "-device virtserialport,chardev=vd0,name=com.redhat.spice.0\r\n",
         encoding="utf-8",

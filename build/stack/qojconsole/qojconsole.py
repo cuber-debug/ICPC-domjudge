@@ -7,6 +7,7 @@ import sqlite3
 import subprocess
 import sys
 import time
+import re
 from datetime import datetime
 
 import pymysql
@@ -18,10 +19,38 @@ ACC_DB = "/var/lib/qojconsole/accounts.db"
 SWITCH_LOG = "/var/log/qojswitch.log"
 TEAM_ID = int(os.environ.get("DJ_TEAM_ID", "3"))
 PY = "/home/accuber/.qojenv/.venv/bin/python"
-DB = dict(host="127.0.0.1", user="domjudge",
-          password=os.environ.get("DJ_DB_PASS", "swMQPlRu8gA0afLD"),
+def _load_root_env(path="/etc/qojbridge.env"):
+    """Load root-only bridge settings; add-on archives never carry secrets."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            for line in fh:
+                key, sep, value = line.strip().partition("=")
+                if sep and key and key not in os.environ:
+                    os.environ[key] = value
+    except FileNotFoundError:
+        pass
+
+
+def _read_root_secret(path):
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return fh.read().strip().splitlines()[-1].strip()
+    except (FileNotFoundError, IndexError):
+        return ""
+
+
+_load_root_env()
+DB_PASSWORD = os.environ.get("DJ_DB_PASS", "")
+if not DB_PASSWORD:
+    raise RuntimeError("DJ_DB_PASS is required in /etc/qojbridge.env")
+DJ_API_PASSWORD = os.environ.get("DJ_API_PASS") or _read_root_secret(
+    "/opt/domjudge/domserver/etc/initial_admin_password.secret")
+if not DJ_API_PASSWORD:
+    raise RuntimeError("DOMjudge admin API secret is unavailable")
+DB = dict(host="127.0.0.1", user="domjudge", password=DB_PASSWORD,
           database="domjudge", autocommit=True, charset="utf8mb4")
-DJ = dict(base="http://localhost/api/v4", auth=("admin", "KcUZrQeWM5V4Izkd"))
+DJ = dict(base="http://localhost/api/v4",
+          auth=(os.environ.get("DJ_API_USER", "admin"), DJ_API_PASSWORD))
 DEFAULT_CFG = {
     "cid": 0, "qoj_cid": 0, "alias": "QOJ0", "our_team": "",
     "interval": 60, "lang": "cpp", "auto_register": False, "registered": False,
@@ -300,7 +329,6 @@ def strong_pw_error(p, username):
 def switch_reset(old_user, new_user, teamid):
     """A new QOJ account takes over the contest: drop the old account's
     submissions for our team and rename the team to the new account."""
-    import subprocess as _sp
     c = db()
     cur = c.cursor()
     try:
@@ -332,11 +360,9 @@ def switch_reset(old_user, new_user, teamid):
     try:
         cid = str(load_cfg().get("cid") or "")
         if cid:
-            _sp.run(["curl", "-s", "-o", "/dev/null",
-                     "-u", "admin:KcUZrQeWM5V4Izkd",
-                     "-H", "X-Requested-With: XMLHttpRequest",
-                     "-d", "cid=" + cid,
-                     "http://localhost/jury/refresh-cache"], timeout=300)
+            requests.post("http://localhost/jury/refresh-cache", data={"cid": cid},
+                          headers={"X-Requested-With": "XMLHttpRequest"},
+                          auth=DJ["auth"], timeout=300)
     except Exception:  # noqa: BLE001
         pass
 
@@ -1267,6 +1293,11 @@ def _dj_env():
     return e
 
 
+def _sql_text(value):
+    """Return a UTF-8 SQL expression without raw interpolation."""
+    return "CONVERT(UNHEX('%s') USING utf8mb4)" % str(value).encode("utf-8").hex()
+
+
 @app.route("/api/cli-submit", methods=["POST"])
 def cli_submit():
     """Insert a submission for the currently bound team, no password involved."""
@@ -1275,26 +1306,27 @@ def cli_submit():
     letter = str(d.get("problem", "")).strip().upper()
     lang = str(d.get("language", "cpp")).strip()
     code = d.get("code") or ""
-    if not letter or not code:
+    if not re.fullmatch(r"[A-Z][A-Z0-9_]{0,15}", letter) or not code:
         return _json.dumps({"ok": False, "error": "problem and code are required"}), 400
+    if not re.fullmatch(r"[A-Za-z0-9_+-]{1,32}", lang):
+        return _json.dumps({"ok": False, "error": "invalid language"}), 400
     cfg = load_cfg()
     cid = int(cfg["cid"])
     teamid = _team_id()
-    sql = (
-        "SELECT cp.probid FROM contestproblem cp WHERE cp.cid=%d AND cp.shortname='%s' LIMIT 1;" % (cid, letter)
-    )
+    sql = ("SELECT cp.probid FROM contestproblem cp WHERE cp.cid=%d AND cp.shortname=%s LIMIT 1;"
+           % (cid, _sql_text(letter)))
     out = subprocess.run(["mysql", "-N", "-B", "domjudge", "-e", sql],
                          capture_output=True, text=True, env=_dj_env())
     probid = (out.stdout or "").strip()
-    if not probid:
+    if not probid.isdigit():
         return _json.dumps({"ok": False, "error": "no problem %s in contest %d" % (letter, cid)}), 404
     hexcode = code.encode("utf-8").hex()
     sql = ("INSERT INTO submission (cid, teamid, probid, langid, submittime, valid) "
-           "VALUES (%d,%d,%s,'%s',UNIX_TIMESTAMP(),1); "
+           "VALUES (%d,%d,%s,%s,UNIX_TIMESTAMP(),1); "
            "SET @sid = LAST_INSERT_ID(); "
            "INSERT INTO submission_file (submitid, filename, ranknumber, sourcecode) "
-           "VALUES (@sid, 'Main.%s', 0, UNHEX('%s')); "
-           "SELECT @sid;") % (cid, teamid, probid, lang, lang, hexcode)
+           "VALUES (@sid, 'Main.txt', 0, UNHEX('%s')); "
+           "SELECT @sid;") % (cid, teamid, probid, _sql_text(lang), hexcode)
     out = subprocess.run(["mysql", "-N", "-B", "domjudge", "-e", sql],
                          capture_output=True, text=True, env=_dj_env())
     sid = (out.stdout or "").strip().splitlines()[-1] if out.stdout.strip() else ""
