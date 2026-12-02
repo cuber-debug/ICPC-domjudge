@@ -9,6 +9,7 @@ Flow:
   5. read localStorage, report success/failure to /tmp/qojcap.res.<id>.json
 """
 import asyncio
+import glob
 import json
 import os
 import subprocess
@@ -18,8 +19,14 @@ import urllib.request
 CAPDIR = "/home/accuber/.qoj/cap"
 REQ = CAPDIR + "/req.json"
 CDP = "http://127.0.0.1:9222"
-CHROME = "/home/accuber/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome"
+PLAYWRIGHT_CACHE = "/home/accuber/.cache/ms-playwright"
 PROFILE = "/home/accuber/.qoj/profile"
+
+
+def chrome_binary():
+    """Find the Playwright-managed Chromium revision installed at first boot."""
+    candidates = sorted(glob.glob(PLAYWRIGHT_CACHE + "/chromium-*/chrome-linux*/chrome"))
+    return candidates[-1] if candidates else None
 
 
 def chrome_windows():
@@ -45,16 +52,19 @@ def cdp_alive():
 
 
 def kill_chrome():
-    """Kill every Chrome/Chromium we own so a capture always starts from one clean window."""
-    subprocess.run(["pkill", "-f", "chrome-linux64/chrome"], check=False)
+    """Kill every Playwright Chromium process we own for a clean capture window."""
+    subprocess.run(["pkill", "-f", "ms-playwright/chromium-"], check=False)
     subprocess.run(["pkill", "-f", "chrome_crashpad_handler"], check=False)
     time.sleep(1.5)
 
 
 def ensure_chrome(force=False):
+    chrome = chrome_binary()
+    if not chrome:
+        return False
     # A chrome left over without the debugging port makes CDP impossible and
     # shows up as "window closed" for the user. Kill it and start a clean one.
-    if not cdp_alive() and subprocess.run(["pgrep", "-f", "chrome-linux64/chrome"],
+    if not cdp_alive() and subprocess.run(["pgrep", "-f", "ms-playwright/chromium-"],
                                           capture_output=True).returncode == 0:
         kill_chrome()
         time.sleep(1.2)
@@ -74,7 +84,7 @@ def ensure_chrome(force=False):
     try:
         log = open("/tmp/qojcap-chrome.log", "ab", buffering=0)
         subprocess.Popen(
-            [CHROME, "--user-data-dir=" + PROFILE, "--remote-debugging-port=9222",
+            [chrome, "--user-data-dir=" + PROFILE, "--remote-debugging-port=9222",
              "--no-first-run", "--no-default-browser-check", "--no-sandbox",
              "--disable-blink-features=AutomationControlled",
              "--window-size=1440,900", "about:blank"],

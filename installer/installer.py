@@ -202,7 +202,7 @@ def shortcut() -> None:
         '-kernel "%D%\\vmlinuz" -initrd "%D%\\initrd.img" '
         '-append "root=/dev/vda rw console=tty0" '
         '-drive file="%D%\\\\icpc.qcow2",if=virtio,format=qcow2,cache=writeback '
-        "-device virtio-vga -display gtk,clipboard=on "
+        "-device virtio-vga -device virtio-tablet-pci -display gtk,clipboard=on,grab-on-hover=on "
         "-netdev user,id=n0,hostfwd=tcp:127.0.0.1:18080-:80,hostfwd=tcp:127.0.0.1:18022-:22,hostfwd=tcp:127.0.0.1:18090-:8091 -device virtio-net-pci,netdev=n0 "
         "-device virtio-serial-pci -chardev qemu-vdagent,id=vd0,name=vdagent,clipboard=on "
         "-device virtserialport,chardev=vd0,name=com.redhat.spice.0\r\n",
@@ -241,13 +241,23 @@ def run(manifest: dict, bar: ttk.Progressbar, label: tk.Label) -> None:
         IMAGES.mkdir(parents=True, exist_ok=True)
         assets = manifest["assets"]
 
-        def prog(done: int, total: int) -> None:
-            bar["maximum"] = total
-            bar["value"] = done
-            label["text"] = f"{done * 100 // max(total, 1)}%"
+        def stage(text: str) -> None:
+            log(text)
+            root.after(0, lambda: label.config(text=text))
 
+        def prog(done: int, total: int) -> None:
+            def update() -> None:
+                bar["maximum"] = total
+                bar["value"] = done
+                label["text"] = f"Stage 4/7 — downloading and verifying ({done * 100 // max(total, 1)}%)"
+            root.after(0, update)
+
+        stage("Stage 1/7 — downloading and installing QEMU (may request Windows permission)")
         install_qemu(manifest["qemu"])
+        stage("Stage 2/7 — checking hardware acceleration")
         require_whpx()
+        stage("Stage 3/7 — preparing verified release downloads")
+        stage("Stage 4/7 — downloading and verifying release files")
 
         for name, meta in assets.items():
             if not isinstance(meta, dict) or not meta.get("url") or not meta.get("sha256"):
@@ -255,18 +265,20 @@ def run(manifest: dict, bar: ttk.Progressbar, label: tk.Label) -> None:
             label["text"] = f"downloading {name}"
             download(meta["url"], IMAGES / name, meta["sha256"], prog)
 
+        stage("Stage 5/7 — assembling verified disk image")
         parts = [IMAGES / n for n in manifest["parts"]]
         assemble(parts, IMAGES / "icpc.qcow2")
         for p in parts:
             p.unlink(missing_ok=True)
 
+        stage("Stage 6/7 — creating desktop shortcut")
         shortcut()
-        bar["value"] = bar["maximum"]
-        label["text"] = "done - launching"
+        stage("Stage 7/7 — starting ICPC Local")
+        root.after(0, lambda: bar.configure(value=bar["maximum"]))
         subprocess.Popen([str(IMAGES / "run-me.bat")], shell=True)
         root.after(1200, root.destroy)
     except Exception as exc:  # noqa: BLE001
-        label["text"] = f"failed: {exc}"
+        root.after(0, lambda: label.config(text=f"failed: {exc}"))
         log(f"ERROR {exc}")
 
 
@@ -282,6 +294,7 @@ def main() -> int:
     bar.pack(pady=10)
     root.update()
 
+    label["text"] = "Stage 0/7 — checking release manifest"
     try:
         manifest = fetch_manifest()
     except Exception as exc:  # noqa: BLE001

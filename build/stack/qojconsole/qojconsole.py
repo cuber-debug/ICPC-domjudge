@@ -18,6 +18,9 @@ CFG_PATH = "/etc/qojmirror/config.json"
 ACC_DB = "/var/lib/qojconsole/accounts.db"
 SWITCH_LOG = "/var/log/qojswitch.log"
 TEAM_ID = int(os.environ.get("DJ_TEAM_ID", "3"))
+# Browser-visible links leave the guest through QEMU's host-loopback port.
+# Keep DJ's localhost API endpoint below: it runs inside the guest.
+PUBLIC_DOMJUDGE_URL = os.environ.get("PUBLIC_DOMJUDGE_URL", "http://127.0.0.1:18080")
 PY = "/home/accuber/.qojenv/.venv/bin/python"
 def _load_root_env(path="/etc/qojbridge.env"):
     """Load root-only bridge settings; add-on archives never carry secrets."""
@@ -94,13 +97,14 @@ body.qojbusy #qojmask{pointer-events:all}
 
 
 def page(title, body):
-    return ("<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>%s</title>%s"
+    # Replace public-link tokens in both the page chrome and route-specific body.
+    html = ("<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>%s</title>%s"
             "<header><a class='brand' href='%s'>ICPC 本地控制台</a>"
             "<span class='nav'>"
-            "<a class='navlink' href='http://localhost/team' target='_blank'>回到比赛</a>"
+            "<a class='navlink' href='__PUBLIC_DOMJUDGE__/team' target='_blank'>回到比赛</a>"
             "</span><style>.nav a.btn{margin-left:16px;margin-top:0;text-decoration:none;display:inline-block}.nav a.navlink{color:#fff;text-decoration:none;font-weight:600;font-size:15px;margin-left:24px}.nav a.btn.green{background:#28a745;color:#fff}.nav a.btn.yellow{background:#e0a800;color:#1a1a1a}a.brand,a.brand:visited{color:#fff;text-decoration:none;font-weight:700;font-size:17px}</style></header>"
-            "<main>%s</main>" % (title, CSS, url_for("settings"),
-                                 body))
+            "<main>%s</main>" % (title, CSS, url_for("settings"), body))
+    return html.replace("__PUBLIC_DOMJUDGE__", PUBLIC_DOMJUDGE_URL)
 
 
 
@@ -423,6 +427,12 @@ def index():
     return redirect(url_for("settings"))
 
 
+@app.route("/login")
+def public_login():
+    """Compatibility for users who open the console's old /login path."""
+    return redirect(PUBLIC_DOMJUDGE_URL + "/login")
+
+
 def register_banner(cfg):
     # banner removed on purpose: virtual registration is handled outside
     return ""
@@ -731,12 +741,12 @@ def official_board():
     for r in rows[:800]:
         tds = "".join("<td>%s</td>" % (c or "").replace("\n", " ") for c in r)
         trs.append("<tr>%s</tr>" % tds)
-    body = ("<link rel=\"stylesheet\" href=\"http://localhost/css/bootstrap.min.css?v=8.2.3\">"
-            "<link rel=\"stylesheet\" href=\"http://localhost/css/fontawesome-all.min.css?v=8.2.3\">"
-            "<link rel=\"stylesheet\" href=\"http://localhost/style_domjudge.css?v=8.2.3\">"
+    body = ("<link rel=\"stylesheet\" href=\"__PUBLIC_DOMJUDGE__/css/bootstrap.min.css?v=8.2.3\">"
+            "<link rel=\"stylesheet\" href=\"__PUBLIC_DOMJUDGE__/css/fontawesome-all.min.css?v=8.2.3\">"
+            "<link rel=\"stylesheet\" href=\"__PUBLIC_DOMJUDGE__/style_domjudge.css?v=8.2.3\">"
             "<div class=\"container-fluid\"><h2>official</h2>"
             "<p class='hint'>来源 <a href='%s' target='_blank'>%s</a>　抓取于 %s　共 %d 队　"
-            "<a href='http://localhost/team/scoreboard'>&larr; 回到 QOJ 外榜</a></p>"
+            "<a href='__PUBLIC_DOMJUDGE__/team/scoreboard'>&larr; 回到 QOJ 外榜</a></p>"
             "<div class='card' style='overflow:auto;max-height:78vh'><table class='table table-sm table-striped scoreboard'><thead><tr>%s</tr></thead>"
             "<tbody>%s</tbody></table></div>") % (
         data.get("url"), data.get("url"),
@@ -888,7 +898,7 @@ def register():
                     else:
                         msg = ("<p class='ok'>已保存 <b>%s</b>，DOMjudge 里已创建同名账号，"
                                "现在可以用这个账号密码登录 "
-                               "<a href='http://localhost/login'>localhost/login</a>。</p>") % u
+                               "<a href='__PUBLIC_DOMJUDGE__/login'>打开比赛登录页</a>。</p>") % u
     c = acc_conn()
     rows = c.execute("SELECT username,teamname,dj_userid,created FROM accounts ORDER BY id").fetchall()
     c.close()

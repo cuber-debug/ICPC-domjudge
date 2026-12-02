@@ -50,6 +50,9 @@ def main() -> None:
     require("re.fullmatch(r\"[A-Z][A-Z0-9_]{0,15}\", letter)" in console
             and "def _sql_text(value):" in console,
             "CLI submission endpoint must validate and encode SQL input")
+    require('PUBLIC_DOMJUDGE_URL = os.environ.get("PUBLIC_DOMJUDGE_URL", "http://127.0.0.1:18080")' in console
+            and '@app.route("/login")' in console and 'PUBLIC_DOMJUDGE_URL + "/login"' in console,
+            "console public links and legacy /login must use the host-forwarded DOMjudge URL")
 
     replay_unit = text("etc/systemd/system/qojreplay.service")
     require("EnvironmentFile=/etc/qojbridge.env" in replay_unit, "replay service misses bridge environment")
@@ -72,6 +75,15 @@ def main() -> None:
     require("ppa:mozillateam/ppa" in rootfs and "FIREFOX_VERSION" in rootfs
             and '"firefox=$FIREFOX_VERSION"' in rootfs,
             "release image must contain the exact DEB Firefox PPA version, not Noble's snap transition")
+    require("icpc-firefox.desktop" in rootfs and "icpc-sample.desktop" in rootfs
+            and "icpc-local-help.desktop" in rootfs and "/etc/dconf/db/local.d/00-icpc" in rootfs
+            and "dconf update" in rootfs,
+            "release image must pin Firefox, ICPC samples, Code and system help in GNOME's dash")
+    require('Prompt=never' in rootfs and 'APT::Periodic::Unattended-Upgrade "0"' in rootfs,
+            "release image must suppress disruptive upgrade and unattended-update prompts")
+    require('qojconsole-relay.conf' in rootfs and 'listen 0.0.0.0:8091;' in rootfs
+            and 'proxy_pass http://127.0.0.1:8090;' in rootfs,
+            "release image must relay QEMU host 18090 into the local console")
     require("openssh-server" in rootfs and "systemctl enable NetworkManager gdm3 nginx mariadb ssh" in rootfs,
             "host SSH forwarding requires enabled guest SSH and network services")
     require("WaylandEnable=false" in rootfs,
@@ -86,6 +98,11 @@ def main() -> None:
             and "install_vscode_extension ms-vscode.cpptools-extension-pack" in rootfs
             and "runuser -l accuber" in rootfs and "XDG_CONFIG_HOME=/home/accuber/.config" in rootfs,
             "release image must preload Code extensions under accuber rather than the runner home")
+    firstboot = text("firstboot.sh")
+    capture = text("qojcapture/qojcapture.py")
+    require("playwright install chromium" in firstboot and "PLAYWRIGHT_BROWSERS_PATH" in firstboot
+            and "def chrome_binary():" in capture and "PLAYWRIGHT_CACHE" in capture,
+            "first boot must preload and dynamically locate Playwright Chromium for /register")
     require("rm -f /usr/sbin/policy-rc.d" in rootfs,
             "build-only service policy must not remain inside the released image")
     require('rm -rf "$ROOT"' in rootfs and 'umount -l "$ROOT/proc"' in rootfs,
@@ -124,9 +141,9 @@ def main() -> None:
             "installer must promptly fall back to stalled-transfer-aware curl downloads")
     require("-machine q35,accel=whpx:tcg" in installer and "-accel whpx:tcg" not in installer,
             "installer must emit valid QEMU accelerator fallback syntax")
-    require("-device virtio-vga -display gtk,clipboard=on" in installer and "grab-on-hover" not in installer
+    require("-device virtio-vga -device virtio-tablet-pci -display gtk,clipboard=on,grab-on-hover=on" in installer
             and "virtio-vga-gl" not in installer,
-            "installer must use GTK clipboard sharing without unavailable OpenGL or forced keyboard capture")
+            "installer must default-capture input while retaining a visible absolute-pointer mouse")
     require("-k en-us -machine q35" in installer,
             "installer must force an en-US QEMU keyboard map so both Shift keys work")
     require("hostfwd=tcp:127.0.0.1:18080-:80,hostfwd=tcp:127.0.0.1:18022-:22,hostfwd=tcp:127.0.0.1:18090-:8091" in installer,
@@ -135,6 +152,8 @@ def main() -> None:
             "installer must use the sustained WHPX-compatible CPU model, avoid reset hangs, and allocate 6 vCPU / 8 GB")
     require("def require_whpx()" in installer and "WHPX hardware acceleration is unavailable" in installer,
             "installer must reject software-emulated QEMU before downloading the image")
+    require("Stage 1/7" in installer and "Stage 7/7" in installer and "root.after(0" in installer,
+            "installer must show named phases and marshal worker UI updates onto Tk's main thread")
     require('setup.stat().st_size < 1_000_000' in installer and 'setup.read_bytes()[:2] != b"MZ"' in installer,
             "installer must refuse an HTML error page masquerading as a QEMU setup executable")
     require("def fetch_manifest()" in installer and "releases/latest" in installer and 'a.get("name") == "release.json"' in installer,

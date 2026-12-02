@@ -20,6 +20,10 @@ if [ ! -x "$VENV/bin/python" ]; then
   "$VENV/bin/pip" install -q --index-url https://pypi.tuna.tsinghua.edu.cn/simple \
     flask pymysql requests beautifulsoup4 lxml pyyaml curl_cffi playwright
 fi
+# Preload Playwright Chromium for /register binding, QOJ capture and PDF import.
+# Keep it in accuber's normal cache so every service uses the same offline browser.
+runuser -l "$USER_NAME" -c "HOME=/home/$USER_NAME PLAYWRIGHT_BROWSERS_PATH=/home/$USER_NAME/.cache/ms-playwright $VENV/bin/python -m playwright install chromium"
+chown -R "$USER_NAME:$USER_NAME" "/home/$USER_NAME/.cache"
 
 # systemd units
 install -m 644 "$HERE"/etc/systemd/system/qoj*.service /etc/systemd/system/

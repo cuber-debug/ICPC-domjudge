@@ -50,10 +50,11 @@ apt-get install -y --no-install-recommends \
   xserver-xorg xserver-xorg-core xserver-xorg-video-vesa xserver-xorg-video-qxl \
   xserver-xorg-video-fbdev dbus-x11 \
   spice-vdagent qemu-guest-agent openssh-server netplan.io network-manager \
-  curl ca-certificates gnupg sudo git python3 python3-venv python3-pip \
+  curl ca-certificates gnupg sudo git python3 python3-venv python3-pip dconf-cli \
   nginx mariadb-server php8.2-fpm php8.2-cli php8.2-mbstring php8.2-intl \
   php8.2-curl php8.2-xml php8.2-zip php8.2-gd php8.2-mysql composer unzip \
-  build-essential g++ jq sqlite3 poppler-utils fonts-noto-cjk
+  build-essential g++ jq sqlite3 poppler-utils fonts-noto-cjk nautilus \
+  libnss3 libnspr4 libasound2t64 libgbm1 libxkbcommon0 libgtk-3-0 libdrm2
 # Request this exact PPA version; merely installing `firefox` picks Noble's
 # snap-transition package and defers a multi-hundred-MB download to first run.
 apt-get install -y --no-install-recommends "firefox=$FIREFOX_VERSION"
@@ -85,6 +86,91 @@ install_vscode_extension() {
 install_vscode_extension formulahendry.code-runner
 install_vscode_extension jamal-alhneidi.cph-jamal
 install_vscode_extension ms-vscode.cpptools-extension-pack
+# Chromium for /register and contest capture is downloaded by firstboot after
+# its Python Playwright environment is created.
+# Put the contest tools in GNOME's dash before the first login.
+install -d -m 755 /home/accuber/ICPC
+cat > /home/accuber/ICPC/main.cpp <<'CPP'
+#include <bits/stdc++.h>
+using namespace std;
+int main() { ios::sync_with_stdio(false); cin.tie(nullptr); return 0; }
+CPP
+cat > /home/accuber/ICPC/README.txt <<'TXT'
+ICPC 示例目录：把比赛代码、题面和测试数据放在这里。
+TXT
+cat > /home/accuber/ICPC/ICPC-Local-使用说明.html <<'HTML'
+<!doctype html><meta charset="utf-8"><title>ICPC Local 使用说明</title><style>body{font:17px system-ui;max-width:760px;margin:40px auto;line-height:1.65}kbd{background:#eee;border:1px solid #bbb;border-radius:4px;padding:2px 6px}</style><h1>ICPC Local 使用说明</h1><p>浏览器访问 <code>http://127.0.0.1:18080</code>，控制台访问 <code>http://127.0.0.1:18090/settings</code>。</p><h2>QEMU 窗口</h2><ul><li>鼠标移入窗口会默认捕获键盘；虚拟平板让鼠标保持可见。</li><li><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>G</kbd>：释放或重新捕获输入。</li><li><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>F</kbd>：切换全屏；全屏后也用同一组合键退出。</li><li>捕获输入后，<kbd>Alt</kbd>+<kbd>Tab</kbd> 会在虚拟机内切换窗口。</li></ul><p>右 Shift 兼容修复在宿主启动后生效；如未启动，请按宿主侧说明运行修复器。</p>
+HTML
+cat > /usr/share/applications/icpc-firefox.desktop <<'DESKTOP'
+[Desktop Entry]
+Type=Application
+Name=Firefox
+Comment=Web Browser
+Exec=firefox %U
+Icon=firefox
+Terminal=false
+Categories=Network;WebBrowser;
+DESKTOP
+cat > /usr/share/applications/icpc-sample.desktop <<'DESKTOP'
+[Desktop Entry]
+Type=Application
+Name=ICPC 示例目录
+Comment=打开比赛代码示例目录
+Exec=nautilus /home/accuber/ICPC
+Icon=folder
+Terminal=false
+Categories=Development;Utility;
+DESKTOP
+cat > /usr/share/applications/icpc-local-help.desktop <<'DESKTOP'
+[Desktop Entry]
+Type=Application
+Name=ICPC Local 使用说明
+Comment=QEMU 输入、全屏、端口与比赛使用说明
+Exec=firefox file:///home/accuber/ICPC/ICPC-Local-使用说明.html
+Icon=help-browser
+Terminal=false
+Categories=Help;
+DESKTOP
+chown -R accuber:accuber /home/accuber/ICPC
+# System dconf defaults work for a clean first-login database; don't rely on a
+# build-time user dconf blob or the PPA's varying Firefox desktop filename.
+install -d -m 755 /etc/dconf/profile /etc/dconf/db/local.d
+cat > /etc/dconf/profile/user <<'DCONF'
+user-db:user
+system-db:local
+DCONF
+cat > /etc/dconf/db/local.d/00-icpc <<'DCONF'
+[org/gnome/shell]
+favorite-apps=['icpc-firefox.desktop', 'icpc-sample.desktop', 'com.microsoft.VSCode.desktop', 'icpc-local-help.desktop']
+DCONF
+dconf update
+# Keep a competition desktop quiet: do not show release-upgrade or periodic apt prompts.
+printf 'Prompt=never\n' > /etc/update-manager/release-upgrades
+cat > /etc/apt/apt.conf.d/20auto-upgrades <<'APT'
+APT::Periodic::Update-Package-Lists "0";
+APT::Periodic::Unattended-Upgrade "0";
+APT
+cat > /etc/apt/apt.conf.d/10periodic <<'APT'
+APT::Periodic::Update-Package-Lists "0";
+APT::Periodic::Download-Upgradeable-Packages "0";
+APT::Periodic::AutocleanInterval "0";
+APT
+# QEMU forwards host 18090 to this relay. It is reachable from QEMU's private
+# guest address, while the QEMU host forward itself remains loopback-only.
+cat > /etc/nginx/conf.d/qojconsole-relay.conf <<'NGINX'
+server {
+  listen 0.0.0.0:8091;
+  server_name _;
+  location / {
+    proxy_pass http://127.0.0.1:8090;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+  }
+}
+NGINX
+
 # QEMU user networking presents a virtio NIC as enp0s2.  A debootstrap
 # desktop has no pre-existing connection profile, so explicitly request DHCP.
 mkdir -p /etc/netplan
