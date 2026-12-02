@@ -72,6 +72,22 @@ def get(url):
         return json.loads(r.read().decode("utf-8"))
 
 
+def local_text(value):
+    """Normalize XCPC.io's localized object or its older string form."""
+    if isinstance(value, str):
+        return value
+    if not isinstance(value, dict):
+        return ""
+    texts = value.get("texts") or {}
+    fallback = value.get("fallback_lang")
+    if isinstance(fallback, str) and isinstance(texts.get(fallback), str):
+        return texts[fallback]
+    for text in texts.values():
+        if isinstance(text, str) and text:
+            return text
+    return ""
+
+
 def contest_path(url):
     """https://board.xcpcio.com/icpc/49th/chengdu?x=1 -> icpc/49th/chengdu"""
     body = url.split("://", 1)[-1]
@@ -99,12 +115,7 @@ def fetch(url, cid, starred=None):
 
     # Older ICPC/CCPC boards use a localized-name object; provincial boards
     # publish the contest name directly as a string.
-    cn = cfg.get("contest_name") or {}
-    if isinstance(cn, str):
-        name = cn
-    else:
-        texts = cn.get("texts") or {}
-        name = texts.get(cn.get("fallback_lang") or "en") or next(iter(texts.values()), "")
+    name = local_text(cfg.get("contest_name"))
 
     start = int(cfg.get("start_time") or 0)
     end = int(cfg.get("end_time") or 0)
@@ -120,7 +131,7 @@ def fetch(url, cid, starred=None):
             for t in teams:
                 cur.execute(
                     "INSERT INTO xcp_team (cid,team_id,name,org,groups) VALUES (%s,%s,%s,%s,%s)",
-                    (cid, (t.get("team_id") or t.get("id") or ""), t.get("name", ""), (t.get("organization") or ""),
+                    (cid, (t.get("team_id") or t.get("id") or ""), local_text(t.get("name")), (t.get("organization") or ""),
                      ",".join(t.get("group") or [])))
             for r in runs:
                 cur.execute(
