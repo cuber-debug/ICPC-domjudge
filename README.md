@@ -13,7 +13,8 @@ VS Code + 浏览器）。
    **Assets** 下载 `ICPC-Local-Setup.exe`。
 2. 双击安装器。它会检查硬件加速、下载并校验镜像、组装磁盘，并在桌面创建
    `ICPC Local` 快捷方式；首次完成后会自动启动。
-3. 启动后会出现 Ubuntu GNOME 自动登录桌面。竞赛操作可直接在该窗口完成。
+3. 启动后会出现 Ubuntu GNOME 自动登录桌面。Firefox、VS Code、Code Runner、
+   CPH (Jamal's Edition) 和 C/C++ Extension Pack 已预装，竞赛操作可直接在该窗口完成。
 
 安装器下载支持断点续传。网络临时中断时，关闭后重新运行同一个安装器即可继续，
 无需手动合并镜像分卷。
@@ -40,7 +41,9 @@ QEMU 只将端口映射到本机回环地址，不向局域网开放：
 | SSH | `ssh -p 18022 accuber@127.0.0.1` |
 
 SSH 初始账号为 `accuber`，初始密码为 `icpc-local`。首次登录后请执行 `passwd`
-修改密码。来宾桌面与 Windows 剪贴板双向互通，并使用 NAT 上网。
+修改密码。来宾桌面与 Windows 剪贴板双向互通，并使用 NAT 上网。鼠标进入 QEMU
+窗口会自动捕获键盘，因此来宾中的 `Alt+Tab` 无需使用“视图 → 捕获输入”。首次升级到
+支持剪贴板的版本后，请关闭并重新打开 `ICPC Local` 一次，以便 GNOME 进入 Xorg 会话。
 
 ## 目录
 
