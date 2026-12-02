@@ -106,23 +106,25 @@ def _group_of(url):
     return (m.group(1).lower() if m else "")
 
 
-def fetch(url, cid, starred=None):
-    _star = -1 if starred is None else int(starred)
+def _source(url):
     path = contest_path(url)
-    cfg = get(DATA % (path, "config"))
-    teams = get(DATA % (path, "team"))
-    runs = get(DATA % (path, "run"))
+    return path, get(DATA % (path, "config")), get(DATA % (path, "team")), get(DATA % (path, "run"))
 
-    # Older ICPC/CCPC boards use a localized-name object; provincial boards
-    # publish the contest name directly as a string.
+
+def _groups(value):
+    if isinstance(value, str):
+        return [value] if value else []
+    return [str(v) for v in (value or []) if str(v)]
+
+
+def _store(cid, path, cfg, teams, runs):
+    """Replace one source CID atomically with a fully merged source snapshot."""
     name = local_text(cfg.get("contest_name"))
-
     start = int(cfg.get("start_time") or 0)
     end = int(cfg.get("end_time") or 0)
     duration = int(round((end - start) / 60.0)) if start and end else 300
     print("name=%r start=%d duration=%dmin teams=%d runs=%d"
           % (name, start, duration, len(teams), len(runs)))
-
     c = conn()
     try:
         with c.cursor() as cur:
@@ -131,12 +133,11 @@ def fetch(url, cid, starred=None):
             for t in teams:
                 cur.execute(
                     "INSERT INTO xcp_team (cid,team_id,name,org,groups) VALUES (%s,%s,%s,%s,%s)",
-                    (cid, (t.get("team_id") or t.get("id") or ""), local_text(t.get("name")), (t.get("organization") or ""),
-                     ",".join(t.get("group") or [])))
+                    (cid, (t.get("team_id") or t.get("id") or ""), local_text(t.get("name")),
+                     (t.get("organization") or ""), ",".join(_groups(t.get("group")))))
             for r in runs:
                 cur.execute(
-                    "INSERT INTO xcp_run (cid,team_id,problem,status,lang,ms) "
-                    "VALUES (%s,%s,%s,%s,%s,%s)",
+                    "INSERT INTO xcp_run (cid,team_id,problem,status,lang,ms) VALUES (%s,%s,%s,%s,%s,%s)",
                     (cid, r.get("team_id", ""), str(r.get("problem_id", "")),
                      r.get("status", ""), r.get("language", ""), int(r.get("timestamp") or 0)))
             cur.execute(
@@ -149,6 +150,11 @@ def fetch(url, cid, starred=None):
     finally:
         c.close()
     print("stored teams=%d runs=%d" % (len(teams), len(runs)))
+
+
+def fetch(url, cid, starred=None):
+    path, cfg, teams, runs = _source(url)
+    _store(cid, path, cfg, teams, runs)
 
 
 def show(cid, ratio=None):
@@ -240,8 +246,19 @@ def push(cid, dj_cid, due_start=None):
                 print("no meta for", cid)
                 return 0
             start_ts, duration, _pen, _pq = int(meta[0]), int(meta[1]), meta[2], meta[3]
-            cur.execute("SELECT team_id, name FROM xcp_team WHERE cid=%s", (cid,))
-            xteams = {str(k): v for k, v in cur.fetchall()}
+            penalty_seconds = int(_pen or 1200)
+            # A source refresh can remove teams. Reconcile only mirrored teams
+            # in this contest; never touch manual teams or another contest.
+            stale_where = ("ct.cid=%s AND t.externalid LIKE 'xcp:%%' AND xt.team_id IS NULL")
+            cur.execute("DELETE ct FROM contestteam ct JOIN team t ON t.teamid=ct.teamid "
+                        "LEFT JOIN xcp_team xt ON xt.cid=%s AND CONCAT('xcp:',xt.team_id)=t.externalid "
+                        "WHERE " + stale_where, (cid, dj_cid))
+            cur.execute("DELETE sc FROM scorecache sc JOIN team t ON t.teamid=sc.teamid "
+                        "LEFT JOIN xcp_team xt ON xt.cid=%s AND CONCAT('xcp:',xt.team_id)=t.externalid "
+                        "WHERE sc.cid=%s AND t.externalid LIKE 'xcp:%%' AND xt.team_id IS NULL", (cid, dj_cid))
+            cur.execute("DELETE rc FROM rankcache rc JOIN team t ON t.teamid=rc.teamid "
+                        "LEFT JOIN xcp_team xt ON xt.cid=%s AND CONCAT('xcp:',xt.team_id)=t.externalid "
+                        "WHERE rc.cid=%s AND t.externalid LIKE 'xcp:%%' AND xt.team_id IS NULL", (cid, dj_cid))
             cur.execute("SELECT cp.probid, cp.shortname FROM contestproblem cp WHERE cp.cid=%s", (dj_cid,))
             probs = {sn: pid for pid, sn in cur.fetchall()}
             cur.execute("SELECT teamid, name FROM team")
@@ -277,16 +294,8 @@ def push(cid, dj_cid, due_start=None):
                     cur.execute("INSERT IGNORE INTO contestteam (cid,teamid) VALUES (%s,%s)",
                                 (dj_cid, _teamrow[0]))
             c.commit()
-            cur.execute("SELECT teamid, name FROM team")
-            _rows = cur.fetchall()
-            dj_teams = {n: t for t, n in _rows}
-            def _find(nm):
-                if nm in dj_teams:
-                    return dj_teams[nm]
-                for t, n in _rows:
-                    if n.endswith(nm) or n.endswith(" - " + nm):
-                        return t
-                return None
+            cur.execute("SELECT teamid, externalid FROM team WHERE externalid LIKE 'xcp:%'")
+            dj_teams = {str(ext)[4:]: teamid for teamid, ext in cur.fetchall() if ext}
             cur.execute("SELECT langid, name FROM language")
             langs = {n.upper(): lid for lid, n in cur.fetchall()}
             cur.execute("SELECT externalid FROM submission WHERE cid=%s AND externalid IS NOT NULL", (dj_cid,))
@@ -306,21 +315,27 @@ def push(cid, dj_cid, due_start=None):
 
             made = 0
             not_due = 0
+            run_occurrences = {}
             for team_id, problem, status, lang, ms in runs:
                 # A local replay must never reveal source submissions early.
                 if due_start is not None and time.time() < due_start + int(ms) // 1000:
                     not_due += 1
                     continue
-                name = xteams.get(str(team_id))
-                t = _find(name) if name else None
+                t = dj_teams.get(str(team_id))
                 probid = probs.get(pmap.get(str(problem), str(problem)))
                 if t is None or probid is None:
                     continue
                 langid = langs.get((lang or "C++").upper()[:16]) or next(iter(langs.values()))
                 verdict = VERDICT.get(status, "wrong-answer")
                 submit = submit_base + int(ms) // 1000
-                ext = "xcp:%s:%s:%s" % (cid, team_id, ms)
-                if ext in have:
+                run_sig = (str(team_id), str(problem), int(ms), str(status), str(lang))
+                ordinal = run_occurrences.get(run_sig, 0)
+                run_occurrences[run_sig] = ordinal + 1
+                # Keep milliseconds last: recompute.sql.tpl can parse both these
+                # new identities and legacy xcp:{cid}:{team}:{ms} submissions.
+                ext = "xcp:%s:%s:%s:%s:%s:%s" % (cid, team_id, problem, status, ordinal, ms)
+                legacy_ext = "xcp:%s:%s:%s" % (cid, team_id, ms)
+                if ext in have or legacy_ext in have:
                     continue
                 # DOMjudge stores submission times as Unix seconds in a DECIMAL
                 # column. FROM_UNIXTIME() would coerce that value to a calendar
@@ -346,17 +361,17 @@ def push(cid, dj_cid, due_start=None):
     # 直接重算 scorecache/rankcache（DOMjudge 自带的 refresh-cache 在 300+ 队时会截断）
     try:
         tpl = open("/opt/qojmirror/recompute.sql.tpl", encoding="utf-8").read()
-        sql = tpl.format(cid=dj_cid)
+        sql = tpl.format(cid=dj_cid, penalty=penalty_seconds)
         result = subprocess.run(["sudo", "-n", "/usr/bin/mysql", "domjudge"],
                                 input=sql.encode(), stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, check=False)
         if result.returncode:
-            print("rankcache recompute FAILED (%d): %s" %
-                  (result.returncode, result.stdout.decode(errors="replace").strip()))
-        else:
-            print("rankcache recomputed")
+            raise RuntimeError("rankcache recompute failed (%d): %s" %
+                               (result.returncode, result.stdout.decode(errors="replace").strip()))
+        print("rankcache recomputed")
     except Exception as exc:  # noqa: BLE001
         print("rankcache recompute exception:", exc)
+        raise
     return made
 
 
@@ -432,11 +447,33 @@ def fetch_both(url, cid):
     """
     import re as _re
     base = _re.sub(r"[?&]group=[A-Za-z]+", "", url).rstrip("?&")
-    out = []
+    merged_teams, merged_runs = {}, {}
+    cfg = path = None
     for grp in ("official", "unofficial"):
         u = base + ("&" if "?" in base else "?") + "group=" + grp
-        out.append(fetch(u, cid, starred=(1 if grp == "unofficial" else 0)))
-    return out
+        path, cfg, teams, runs = _source(u)
+        for team in teams:
+            tid = str(team.get("team_id") or team.get("id") or "")
+            if not tid:
+                continue
+            prior = merged_teams.get(tid)
+            if prior is None:
+                merged_teams[tid] = dict(team)
+            else:
+                prior["group"] = sorted(set(_groups(prior.get("group"))) | set(_groups(team.get("group"))))
+        occurrences = {}
+        for run in runs:
+            # XCPC deployments do not consistently expose a run id. Preserve
+            # repeated same-millisecond runs with an occurrence ordinal while
+            # de-duplicating the same run returned by both group views.
+            sig = (run.get("run_id") or run.get("id") or "", run.get("team_id", ""),
+                   run.get("problem_id", ""), run.get("timestamp", ""), run.get("status", ""),
+                   run.get("language", ""))
+            ordinal = occurrences.get(sig, 0)
+            occurrences[sig] = ordinal + 1
+            merged_runs.setdefault(sig + (ordinal,), run)
+    _store(cid, path, cfg, list(merged_teams.values()), list(merged_runs.values()))
+    return [len(merged_teams), len(merged_runs)]
 
 
 
@@ -455,13 +492,10 @@ def reset_scores(dj_cid, keep_team=""):
         "UPDATE rankcache SET points_public=0, points_restricted=0, "
         "totaltime_public=0, totaltime_restricted=0 WHERE cid=%d;" % dj_cid,
     ]
+    # Never delete global teams or cross-contest caches. Legacy callers may
+    # still pass keep_team, but contest reset is deliberately contest-scoped.
     if keep_team:
-        kt = keep_team.replace("'", "''")
-        sql += [
-            "DELETE FROM scorecache WHERE teamid NOT IN (SELECT teamid FROM team WHERE name='%s');" % kt,
-            "DELETE FROM rankcache WHERE teamid NOT IN (SELECT teamid FROM team WHERE name='%s');" % kt,
-            "DELETE FROM team WHERE name<>'%s';" % kt,
-        ]
+        print("keep_team ignored: reset is contest-scoped")
     sql.append("SET FOREIGN_KEY_CHECKS=1;")
     result = subprocess.run(["sudo", "-n", "/usr/bin/mysql", "domjudge"], input="\n".join(sql), text=True, capture_output=True)
     if result.returncode != 0:

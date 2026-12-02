@@ -1,25 +1,35 @@
 SET @s := (SELECT starttime FROM contest WHERE cid={cid});
--- 补齐缺失的缓存行（队伍/题目都是新导入时不会有）
+-- Build cache rows only for teams enrolled in this contest.
 INSERT IGNORE INTO scorecache (cid,teamid,probid,submissions_restricted,pending_restricted,solvetime_restricted,is_correct_restricted,submissions_public,pending_public,solvetime_public,is_correct_public,is_first_to_solve)
-SELECT {cid}, t.teamid, cp.probid, 0,0,0,0,0,0,0,0,0 FROM team t JOIN contestproblem cp ON cp.cid={cid};
+SELECT {cid}, ct.teamid, cp.probid, 0,0,0,0,0,0,0,0,0
+FROM contestteam ct JOIN contestproblem cp ON cp.cid={cid}
+WHERE ct.cid={cid};
 INSERT IGNORE INTO rankcache (cid,teamid,points_restricted,totaltime_restricted,points_public,totaltime_public)
-SELECT {cid}, t.teamid, 0,0,0,0 FROM team t;
--- 先清零，避免已删除的提交残留分数
+SELECT {cid}, ct.teamid, 0,0,0,0 FROM contestteam ct WHERE ct.cid={cid};
+-- Clear old scores before replaying the complete source snapshot.
 UPDATE scorecache SET submissions_public=0, submissions_restricted=0, pending_public=0, pending_restricted=0,
        is_correct_public=0, is_correct_restricted=0, solvetime_public=0, solvetime_restricted=0 WHERE cid={cid};
 UPDATE rankcache SET points_public=0, points_restricted=0, totaltime_public=0, totaltime_restricted=0 WHERE cid={cid};
+DROP TEMPORARY TABLE IF EXISTS _runs;
+CREATE TEMPORARY TABLE _runs AS
+SELECT s.submitid, s.teamid, s.probid, j.result,
+       IF(s.externalid LIKE 'xcp:%',
+          CAST(SUBSTRING_INDEX(s.externalid, ':', -1) AS UNSIGNED),
+          ROUND((s.submittime - @s) * 1000)) AS ms
+FROM submission s JOIN judging j ON j.submitid=s.submitid
+WHERE s.cid={cid} AND j.valid=1;
+DROP TEMPORARY TABLE IF EXISTS _first;
+CREATE TEMPORARY TABLE _first AS
+SELECT teamid, probid, MIN(CASE WHEN result='correct' THEN ms END) AS first_ms
+FROM _runs GROUP BY teamid, probid;
 DROP TEMPORARY TABLE IF EXISTS _ac;
 CREATE TEMPORARY TABLE _ac AS
-SELECT s.teamid, s.probid,
-       MIN(CASE WHEN j.result='correct' THEN
-             IF(s.externalid LIKE 'xcp:%',
-                CAST(SUBSTRING_INDEX(s.externalid,':',-1) AS UNSIGNED),
-                ROUND((s.submittime - @s) * 1000))
-           END) AS first_ms,
-       COUNT(DISTINCT s.submitid) AS subs
-FROM submission s JOIN judging j ON j.submitid=s.submitid
-WHERE s.cid={cid} AND j.valid=1
-GROUP BY s.teamid, s.probid;
+SELECT f.teamid, f.probid, f.first_ms,
+       CASE WHEN f.first_ms IS NULL THEN COUNT(r.submitid)
+            ELSE 1 + SUM(CASE WHEN r.result<>'correct' AND r.ms<f.first_ms THEN 1 ELSE 0 END)
+       END AS subs
+FROM _first f JOIN _runs r ON r.teamid=f.teamid AND r.probid=f.probid
+GROUP BY f.teamid, f.probid, f.first_ms;
 UPDATE scorecache sc JOIN _ac a ON a.teamid=sc.teamid AND a.probid=sc.probid
 SET sc.submissions_public=a.subs, sc.submissions_restricted=a.subs,
     sc.pending_public=0, sc.pending_restricted=0,
@@ -30,7 +40,7 @@ WHERE sc.cid={cid};
 DROP TEMPORARY TABLE IF EXISTS _rank;
 CREATE TEMPORARY TABLE _rank AS
 SELECT a.teamid, COUNT(a.first_ms) AS points,
-       SUM(FLOOR(a.first_ms/60000) + 20*(a.subs-1)) AS totaltime
+       SUM(FLOOR(a.first_ms/60000) + FLOOR({penalty}/60)*(a.subs-1)) AS totaltime
 FROM _ac a WHERE a.first_ms IS NOT NULL GROUP BY a.teamid;
 UPDATE rankcache rc JOIN _rank r ON r.teamid=rc.teamid
 SET rc.points_public=r.points, rc.points_restricted=r.points,

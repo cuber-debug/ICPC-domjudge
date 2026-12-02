@@ -187,6 +187,14 @@ table.scoreboard th.scorett, table.scoreboard td.scorett { width:62px; }
 table.scoreboard td.score_correct, table.scoreboard td.score_incorrect { width:58px; }
 </style>
 
+{% if not static and not jury and (ajax is not defined or not ajax) %}
+<script id="qojscoreboard-refresh">
+// Source replay and rankcache recomputation run asynchronously. Reload the
+// complete standings page so its current filter query remains authoritative.
+window.setTimeout(function () { window.location.reload(); }, 5000);
+</script>
+{% endif %}
+
 <script id="qojstar-auto">
 (function () {
   var box = document.getElementById("qojstar");
