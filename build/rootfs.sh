@@ -66,6 +66,22 @@ apt-get update && apt-get install -y code
 id accuber >/dev/null 2>&1 || useradd -m -s /bin/bash accuber
 usermod -aG sudo accuber
 printf '%s\n' 'accuber:icpc-local' | chpasswd
+# Preload the requested competitive-programming extensions into the automatic
+# contest account rather than requiring every participant to find/install them.
+install_vscode_extension() {
+  extension="$1"
+  for attempt in $(seq 1 5); do
+    if runuser -u accuber -- env HOME=/home/accuber code --install-extension "$extension" --force; then
+      return 0
+    fi
+    sleep "$attempt"
+  done
+  echo "failed to install VS Code extension: $extension" >&2
+  return 1
+}
+install_vscode_extension formulahendry.code-runner
+install_vscode_extension jamal-alhneidi.cph-jamal
+install_vscode_extension ms-vscode.cpptools-extension-pack
 # QEMU user networking presents a virtio NIC as enp0s2.  A debootstrap
 # desktop has no pre-existing connection profile, so explicitly request DHCP.
 mkdir -p /etc/netplan
