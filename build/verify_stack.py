@@ -135,6 +135,8 @@ def main() -> None:
             "installer must use the sustained WHPX-compatible CPU model, avoid reset hangs, and allocate 6 vCPU / 8 GB")
     require("def require_whpx()" in installer and "WHPX hardware acceleration is unavailable" in installer,
             "installer must reject software-emulated QEMU before downloading the image")
+    require('setup.stat().st_size < 1_000_000' in installer and 'setup.read_bytes()[:2] != b"MZ"' in installer,
+            "installer must refuse an HTML error page masquerading as a QEMU setup executable")
     require(not (ROOT.parent / "release.json").exists(), "stale unhashed root release.json must not ship")
     print("stack verification passed: safe config, credentials, timers, overlay, installer integrity")
 

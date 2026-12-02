@@ -126,6 +126,11 @@ def install_qemu(url: str) -> Path:
         return QEMU_DIR
     setup = Path(tempfile.gettempdir()) / "qemu-setup.exe"
     download(url, setup, None)
+    # A retired vendor URL can return a tiny HTML 404 page with status 200.
+    # Never pass that content to Windows as if it were an installer.
+    if setup.stat().st_size < 1_000_000 or setup.read_bytes()[:2] != b"MZ":
+        setup.unlink(missing_ok=True)
+        raise RuntimeError("QEMU download is not a valid Windows installer; retry after the vendor URL is refreshed")
     log("installing qemu (silent, may need admin)")
     rc = subprocess.run([str(setup), "/S", f"/D={QEMU_DIR}"], check=False).returncode
     if rc != 0 or not (QEMU_DIR / "qemu-system-x86_64.exe").exists():
