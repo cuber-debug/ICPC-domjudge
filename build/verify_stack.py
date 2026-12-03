@@ -80,6 +80,10 @@ def main() -> None:
             "contest importer must load the generated API secret and dynamically locate Chromium")
     require("DJ_DB_PASS is required in /etc/qojbridge.env" in qojswitch and "swMQPlRu8gA0afLD" not in qojswitch,
             "contest switcher must not ship a fallback database secret")
+    require("def prune_old_qoj_contests(conn, keep_cid):" in qojswitch
+            and "externalid LIKE 'qoj:%%' AND cid<>%s" in qojswitch
+            and "DELETE FROM contestteam WHERE cid=%s" in qojswitch,
+            "a QOJ switch must remove only stale auto-imported contests from the team menu")
     require("DJ_API_PASS" in firstboot and "initial_admin_password.secret" in firstboot,
             "firstboot must make the generated API password available only to bridge services")
     require('install -d -o "$USER_NAME" -g "$USER_NAME" -m 700 "/home/$USER_NAME/.qoj"' in firstboot

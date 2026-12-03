@@ -87,6 +87,33 @@ def main():
     return rc
 
 
+def prune_old_qoj_contests(conn, keep_cid):
+    """Remove only stale automatically imported QOJ contests.
+
+    A QOJ switch imports a new contest row. Older versions merely disabled prior
+    `qoj:*` rows, which left them selectable in the team contest menu. Manual
+    contests never carry that external-id prefix and are deliberately untouched.
+    """
+    with conn.cursor() as cur:
+        cur.execute("SELECT cid FROM contest WHERE externalid LIKE 'qoj:%%' AND cid<>%s", (keep_cid,))
+        stale = [int(row[0]) for row in cur.fetchall()]
+        for old_cid in stale:
+            print("removing stale imported QOJ contest %d" % old_cid, flush=True)
+            cur.execute("SET FOREIGN_KEY_CHECKS=0")
+            cur.execute("DELETE jr FROM judging_run jr JOIN judging j ON jr.judgingid=j.judgingid WHERE j.cid=%s", (old_cid,))
+            cur.execute("DELETE FROM judging WHERE cid=%s", (old_cid,))
+            cur.execute("DELETE sf FROM submission_file sf JOIN submission s ON sf.submitid=s.submitid WHERE s.cid=%s", (old_cid,))
+            cur.execute("DELETE FROM submission WHERE cid=%s", (old_cid,))
+            cur.execute("DELETE FROM scorecache WHERE cid=%s", (old_cid,))
+            cur.execute("DELETE FROM rankcache WHERE cid=%s", (old_cid,))
+            cur.execute("DELETE FROM qojmirror_sub WHERE cid=%s", (old_cid,))
+            cur.execute("DELETE FROM contestteam WHERE cid=%s", (old_cid,))
+            cur.execute("DELETE FROM contestproblem WHERE cid=%s", (old_cid,))
+            cur.execute("DELETE FROM contest WHERE cid=%s", (old_cid,))
+            cur.execute("SET FOREIGN_KEY_CHECKS=1")
+    return len(stale)
+
+
 def fix_times():
     """Apply the configured window to the freshly imported contest and repoint config."""
     import time
@@ -122,9 +149,11 @@ def fix_times():
             else:
                 cur.execute("""UPDATE contest SET activatetime=%s, deactivatetime=NULL
                                WHERE cid=%s""", (int(time.time()) - 60, cid))
+        removed = prune_old_qoj_contests(conn, cid)
         conn.commit()
     finally:
         conn.close()
+    print("removed %d stale imported QOJ contest(s)" % removed, flush=True)
     cfg["cid"] = cid
     cfg["initialized_for"] = cfg.get("qoj_cid")
     with open(cfg_path, "w", encoding="utf-8") as f:
