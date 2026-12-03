@@ -25,6 +25,7 @@ import os
 import sys
 import time
 import urllib.request
+import urllib.parse
 
 import pymysql
 import subprocess
@@ -108,7 +109,25 @@ def _group_of(url):
 
 def _source(url):
     path = contest_path(url)
-    return path, get(DATA % (path, "config")), get(DATA % (path, "team")), get(DATA % (path, "run"))
+    cfg = get(DATA % (path, "config"))
+    teams = get(DATA % (path, "team"))
+    # Newer ICPC regional feeds keep school names in a separate mapping:
+    # config.organizations.url -> organizations.json, while team.json supplies
+    # only organization_id. Provincial feeds still embed organization directly.
+    organizations = cfg.get("organizations") or {}
+    org_url = organizations.get("url") if isinstance(organizations, dict) else None
+    if isinstance(org_url, str) and org_url:
+        try:
+            base = "https://board-data.xcpcio.com/data/%s/" % path
+            org_rows = get(urllib.parse.urljoin(base, org_url))
+            org_names = {str(row.get("id")): local_text(row.get("name"))
+                         for row in org_rows if isinstance(row, dict)}
+            for team in teams:
+                if not team.get("organization"):
+                    team["organization"] = org_names.get(str(team.get("organization_id") or ""), "")
+        except Exception as exc:  # organization labels enrich names, never block replay
+            print("organization mapping unavailable:", exc)
+    return path, cfg, teams, get(DATA % (path, "run"))
 
 
 def _groups(value):

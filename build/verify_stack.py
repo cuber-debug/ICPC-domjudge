@@ -40,6 +40,9 @@ def main() -> None:
     require("provincial(?:-contest)?" in xcpcio, "XCPC provincial-contest board URLs must be recognized")
     require("def local_text(value):" in xcpcio and "local_text(t.get(\"name\"))" in xcpcio,
             "XCPC localized provincial team names must be normalized before database import")
+    require('cfg.get("organizations")' in xcpcio and "organization_id" in xcpcio
+            and "organization mapping unavailable" in xcpcio,
+            "XCPC organization-id feeds must resolve school names from organizations.json")
     require("FROM_UNIXTIME(%s)" not in xcpcio and "problemset time buckets" in xcpcio
             and "submit_base = int(due_start)" in xcpcio,
             "XCPC replay timestamps must remain Unix seconds in the local contest window")
