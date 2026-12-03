@@ -1270,6 +1270,13 @@ def help():
 def _prepare_capdir():
     """the handshake files live in a dir owned by accuber so both sides can delete them"""
     try:
+        # qojcapture executes as accuber and writes cookies.json beside cap/.
+        # The parent may have been created by an older root-run console, so fix
+        # ownership for the complete private state directory, not cap/ alone.
+        qojdir = os.path.dirname(CAPDIR)
+        os.makedirs(qojdir, mode=0o700, exist_ok=True)
+        os.chown(qojdir, 1000, 1000)
+        os.chmod(qojdir, 0o700)
         os.makedirs(CAPDIR, mode=0o775, exist_ok=True)
         os.chown(CAPDIR, 1000, 1000)
         os.chmod(CAPDIR, 0o775)

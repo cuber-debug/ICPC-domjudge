@@ -222,7 +222,7 @@ def shortcut() -> None:
         "-device virtio-serial-pci -chardev qemu-vdagent,id=vd0,name=vdagent,clipboard=on "
         "-device virtserialport,chardev=vd0,name=com.redhat.spice.0\r\n"
         "timeout /t 2 /nobreak >nul\r\n"
-        'start "ICPC Local" "%V%" -PreferredEncoding Tight -AutoSelect=0 -FullColor=1 -QualityLevel=9 -CustomCompressLevel=1 -CompressLevel=1 -PointerEventInterval=0 -AlwaysCursor=0 -CursorType System -RemoteResize=1 -MenuKey F12 -FullScreen=0 -Maximize=1 127.0.0.1:5900\r\n',
+        'start "ICPC Local" "%V%" -PreferredEncoding Tight -AutoSelect=0 -FullColor=1 -QualityLevel=9 -CustomCompressLevel=1 -CompressLevel=1 -PointerEventInterval=0 -AlwaysCursor=0 -CursorType System -RemoteResize=1 -Scaling=Auto -MenuKey F12 -FullScreen=0 -Maximize=1 127.0.0.1:5900\r\n',
         encoding="utf-8",
     )
     link = Path(os.environ.get("USERPROFILE", Path.home())) / "Desktop" / f"{APP}.lnk"

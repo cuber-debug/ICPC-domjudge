@@ -24,6 +24,10 @@ fi
 # Keep it in accuber's normal cache so every service uses the same offline browser.
 runuser -l "$USER_NAME" -c "HOME=/home/$USER_NAME PLAYWRIGHT_BROWSERS_PATH=/home/$USER_NAME/.cache/ms-playwright $VENV/bin/python -m playwright install chromium"
 chown -R "$USER_NAME:$USER_NAME" "/home/$USER_NAME/.cache"
+# qojcapture runs as accuber; pre-create its private state so a root-run
+# console cannot leave cookies.json unwritable after the first bind.
+install -d -o "$USER_NAME" -g "$USER_NAME" -m 700 "/home/$USER_NAME/.qoj"
+install -d -o "$USER_NAME" -g "$USER_NAME" -m 775 "/home/$USER_NAME/.qoj/cap"
 
 # systemd units
 install -m 644 "$HERE"/etc/systemd/system/qoj*.service /etc/systemd/system/

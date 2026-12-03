@@ -82,6 +82,9 @@ def main() -> None:
             "contest switcher must not ship a fallback database secret")
     require("DJ_API_PASS" in firstboot and "initial_admin_password.secret" in firstboot,
             "firstboot must make the generated API password available only to bridge services")
+    require('install -d -o "$USER_NAME" -g "$USER_NAME" -m 700 "/home/$USER_NAME/.qoj"' in firstboot
+            and 'os.chown(qojdir, 1000, 1000)' in console,
+            "QOJ capture must own its complete private state directory before binding")
 
     replay_unit = text("etc/systemd/system/qojreplay.service")
     require("EnvironmentFile=/etc/qojbridge.env" in replay_unit, "replay service misses bridge environment")
@@ -133,8 +136,10 @@ def main() -> None:
     require("playwright install chromium" in firstboot and "PLAYWRIGHT_BROWSERS_PATH" in firstboot
             and "def chrome_binary():" in capture and "PLAYWRIGHT_CACHE" in capture,
             "first boot must preload and dynamically locate Playwright Chromium for /register")
-    require("rm -f /usr/sbin/policy-rc.d" in rootfs,
-            "build-only service policy must not remain inside the released image")
+    require("rm -f /usr/sbin/policy-rc.d" in rootfs and "systemctl enable php8.2-fpm" in rootfs
+            and "domjudge-fpm.conf /etc/php/8.2/fpm/pool.d/domjudge.conf" in rootfs
+            and "php-fpm8.2 -t" in rootfs,
+            "released DOMjudge image must activate and boot its dedicated PHP-FPM pool")
     require('rm -rf "$ROOT"' in rootfs and 'umount -l "$ROOT/proc"' in rootfs,
             "rootfs directory must be unmounted and removed before release-part splitting")
     require('chmod a+r "$IMG" build/vmlinuz build/initrd.img' in rootfs,
@@ -181,7 +186,8 @@ def main() -> None:
     require("-PreferredEncoding Tight -AutoSelect=0 -FullColor=1 -QualityLevel=9" in installer
             and "-CustomCompressLevel=1 -CompressLevel=1" in installer
             and "-AlwaysCursor=0" in installer and "-RemoteResize=1" in installer
-            and "-MenuKey F12" in installer and "-FullScreen=0 -Maximize=1" in installer,
+            and "-Scaling=Auto" in installer and "-MenuKey F12" in installer
+            and "-FullScreen=0 -Maximize=1" in installer,
             "installer must use a sharp responsive VNC view without duplicate cursors or inaccessible fullscreen")
     require("hostfwd=tcp:127.0.0.1:18080-:80,hostfwd=tcp:127.0.0.1:18022-:22,hostfwd=tcp:127.0.0.1:18090-:8091" in installer,
             "installer must expose HTTP, SSH and console only on host loopback")
