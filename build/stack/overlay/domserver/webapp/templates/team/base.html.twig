@@ -95,9 +95,12 @@ td.qojmedal-bronze{background:#cd7f32 !important;color:#fff !important;font-weig
 /* Pending verdicts use purple on the scoreboard cell; keep the submission
    result label neutral until the judge returns a final verdict. */
 table.scoreboard .score_pending{background-color:#6f42c1 !important;border-color:#6f42c1 !important;color:#fff !important}
-table.scoreboard td.qoj-pending-cell{background-color:#6f42c1 !important;padding:0 !important}
-table.scoreboard .qoj-pending-link{display:block !important;height:100% !important}
-table.scoreboard .qoj-pending-bridge{display:block !important;width:100% !important;min-height:1.9em;box-sizing:border-box !important}
+/* Reuse DOMjudge's score_incorrect box geometry so purple has the exact
+   same padding, border and full-cell appearance as red/green verdicts. */
+table.scoreboard .score_incorrect.score_pending{background-color:#6f42c1 !important;border-color:#6f42c1 !important;color:#fff !important}
+table.scoreboard td.qoj-pending-cell{padding:inherit !important}
+table.scoreboard .qoj-pending-link{display:block !important}
+table.scoreboard .qoj-pending-bridge{min-height:inherit !important;box-sizing:inherit !important}
 </style>
 <script id="qoj-pending-scoreboard-bridge">
 (function () {
@@ -137,7 +140,7 @@ table.scoreboard .qoj-pending-bridge{display:block !important;width:100% !import
         cell.appendChild(link);
       }
       if (!box.classList.contains('qoj-pending-bridge')) {
-        box.className = 'score_pending qoj-pending-bridge';
+        box.className = 'score_incorrect score_pending qoj-pending-bridge';
         box.innerHTML = '&nbsp;<span></span>';
       }
     });

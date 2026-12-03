@@ -178,7 +178,8 @@ def main() -> None:
     scoreboard_table = text("overlay/domserver/webapp/templates/partials/scoreboard_table.html.twig")
     require("table.scoreboard .score_pending" in team_base and "#6f42c1" in team_base
             and "qoj-pending-scoreboard-bridge" in team_base
-            and "box.className = 'score_pending qoj-pending-bridge'" in team_base
+            and "box.className = 'score_incorrect score_pending qoj-pending-bridge'" in team_base
+            and ".score_incorrect.score_pending" in team_base
             and "labelsInHeader.indexOf(label)" in team_base
             and "scoreCells[index]" in team_base
             and "cell.classList.add('qoj-pending-cell')" in team_base
