@@ -41,7 +41,9 @@ JUDGE_TIMEOUT = 180  # seconds before a pending submission is marked judge-faile
 MYCNF = os.environ.get("DJ_MYCNF", "/opt/qojjudge/.my.cnf")
 INTERVAL = float(os.environ.get("DJ_INTERVAL", "3"))
 TIMEOUT = JUDGE_TIMEOUT
-STALE = int(os.environ.get("DJ_STALE", "900"))
+# This stack has no local judgehost: qojjudge is the only verdict producer.
+# A short claim grace avoids racing DOMjudge's insert while keeping verdicts live.
+STALE = int(os.environ.get("DJ_STALE", "3"))
 POLL = float(os.environ.get("DJ_POLL", "6"))
 
 # DOMjudge language id -> QOJ language string
@@ -177,6 +179,44 @@ def fail(jid, msg):
     )
 
 
+_QOJ_PROBLEM_MAP = None
+
+
+def qoj_problem_map():
+    """Current contest letter -> QOJ problem id, cached for bridge fallback."""
+    global _QOJ_PROBLEM_MAP
+    if _QOJ_PROBLEM_MAP is None:
+        session = Q.session()
+        contest = Q.fetch_contest(session, QOJ_CID)
+        _QOJ_PROBLEM_MAP = {
+            str(item["letter"]).upper(): int(item["pid"])
+            for item in Q.parse_contest(contest, QOJ_CID)
+            if item.get("letter") and item.get("pid")
+        }
+        if not _QOJ_PROBLEM_MAP:
+            raise RuntimeError("could not read QOJ contest problem list")
+    return _QOJ_PROBLEM_MAP
+
+
+def qoj_problem_id(probid):
+    """Prefer externalid; recover old letter-only DOMjudge problems safely."""
+    ext = row("SELECT externalid FROM problem WHERE probid=%d;" % probid)
+    ext = ext[0] if ext else ""
+    match = re.search(r"(\\d+)\\s*$", ext)
+    if match:
+        return int(match.group(1))
+    short = row("SELECT shortname FROM contestproblem WHERE cid=%d AND probid=%d LIMIT 1;"
+                % (DJ_CID, probid))
+    letter = (short[0] if short else "").strip().upper()
+    pid = qoj_problem_map().get(letter)
+    if not pid:
+        raise RuntimeError("problem %d has no QOJ problem id (externalid=%r, letter=%r)"
+                           % (probid, ext, letter))
+    log("recovered qoj problem mapping: DOMjudge %s -> qoj %d (externalid=%r)"
+        % (letter, pid, ext))
+    return pid
+
+
 def judge(jid, submitid, probid, langid):
     src = query(
         "SELECT HEX(sourcecode) FROM submission_file WHERE submitid=%d "
@@ -191,13 +231,11 @@ def judge(jid, submitid, probid, langid):
         fail(jid, "could not read source of submission %d" % submitid)
         return
 
-    ext = row("SELECT externalid FROM problem WHERE probid=%d;" % probid)
-    ext = ext[0] if ext else ""
-    m = re.search(r"(\d+)\s*$", ext)
-    if not m:
-        fail(jid, "problem %d has no QOJ problem id (externalid=%r)" % (probid, ext))
+    try:
+        pid = qoj_problem_id(probid)
+    except Exception as exc:
+        fail(jid, str(exc))
         return
-    pid = int(m.group(1))
 
     lang = LANG_MAP.get(langid)
     if not lang:

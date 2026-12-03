@@ -165,7 +165,11 @@ def build_workspace(cfg, cid):
         os.makedirs(os.path.join(ws, sub), exist_ok=True)
     letters = []
     for letter, pname, ext in probs:
-        letters.append((letter, pname))
+        # Preserve the upstream QOJ problem id in contest.json.  djimport
+        # needs it to repair/re-import an existing DOMjudge problem whose
+        # historical externalid may contain only a display letter.
+        pid_match = re.search(r"(\d+)\s*$", str(ext or ""))
+        letters.append((letter, pname, int(pid_match.group(1)) if pid_match else None))
         src = os.path.join(ws, "src", letter + ".cpp")
         if not os.path.exists(src) or os.path.getsize(src) == 0:
             with open(src, "w", encoding="utf-8") as f:
@@ -177,7 +181,7 @@ def build_workspace(cfg, cid):
                 os.remove(ini)
             except OSError:
                 pass
-    ensure_tasks(ws, letters)
+    ensure_tasks(ws, [(letter, title) for letter, title, _pid in letters])
 
     contest = {
         "cid": cfg.get("qoj_cid"),
@@ -190,7 +194,8 @@ def build_workspace(cfg, cid):
         "freeze": fmt(freeze),
         "synced": time.strftime("%Y-%m-%d %H:%M:%S"),
         "problems": [
-            {"letter": l, "title": t, "pdf": "statements/%s.pdf" % l} for l, t in letters
+            {"letter": l, "title": t, "pid": pid, "pdf": "statements/%s.pdf" % l}
+            for l, t, pid in letters
         ],
     }
     with open(os.path.join(ws, "contest.json"), "w", encoding="utf-8") as f:
@@ -198,7 +203,8 @@ def build_workspace(cfg, cid):
 
     user, pw = acct(cid)
     rows = "\n".join(
-        "| %s | %s | `statements/%s.pdf` | `src/%s.cpp` |" % (l, t, l, l) for l, t in letters
+        "| %s | %s | `statements/%s.pdf` | `src/%s.cpp` |" % (l, t, l, l)
+        for l, t, _pid in letters
     )
     wsrel = "~/icpc/" + os.path.basename(ws)
     manual = f"""# ICPC 比赛使用手册

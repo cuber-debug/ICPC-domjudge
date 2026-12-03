@@ -100,7 +100,11 @@ def main() -> None:
     require("EnvironmentFile=/etc/qojbridge.env" in register_unit, "register service misses bridge environment")
 
     mkws = text("qojmirror/mkws.py")
+    judge = text("qojjudge/qojjudge.py")
     require("--defaults-file=/opt/qojjudge/.my.cnf" in mkws, "workspace builder misses DB credentials")
+    require('"pid": pid' in mkws and "def qoj_problem_id(probid):" in judge
+            and "qoj_problem_map().get(letter)" in judge and 'DJ_STALE", "3"' in judge,
+            "QOJ problem IDs must survive workspace imports and bridge verdicts must not wait fifteen minutes")
     require("submit-all-wave" not in mkws, "unsafe bulk submit task remains")
 
     rootfs = (ROOT / "rootfs.sh").read_text(encoding="utf-8")
