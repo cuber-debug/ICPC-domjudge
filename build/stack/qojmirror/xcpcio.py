@@ -79,6 +79,13 @@ def local_text(value):
         return value
     if not isinstance(value, dict):
         return ""
+    # Organization feeds occasionally wrap the actual localized record once
+    # more under `name`; accept it as well as the normal texts object.
+    nested = value.get("name")
+    if isinstance(nested, (str, dict)):
+        text = local_text(nested)
+        if text:
+            return text
     texts = value.get("texts") or {}
     fallback = value.get("fallback_lang")
     if isinstance(fallback, str) and isinstance(texts.get(fallback), str):
@@ -86,7 +93,7 @@ def local_text(value):
     for text in texts.values():
         if isinstance(text, str) and text:
             return text
-    return ""
+    return value.get("text") if isinstance(value.get("text"), str) else ""
 
 
 def contest_path(url):
@@ -115,15 +122,19 @@ def _source(url):
     # config.organizations.url -> organizations.json, while team.json supplies
     # only organization_id. Provincial feeds still embed organization directly.
     organizations = cfg.get("organizations") or {}
-    org_url = organizations.get("url") if isinstance(organizations, dict) else None
+    # XCPC metadata has appeared both as {"url": "organizations.json"} and
+    # as a direct URL. Keep direct per-team organization values authoritative.
+    org_url = organizations.get("url") if isinstance(organizations, dict) else organizations
     if isinstance(org_url, str) and org_url:
         try:
             base = "https://board-data.xcpcio.com/data/%s/" % path
             org_rows = get(urllib.parse.urljoin(base, org_url))
+            if isinstance(org_rows, dict):
+                org_rows = org_rows.get("organizations") or org_rows.get("data") or []
             org_names = {str(row.get("id")): local_text(row.get("name"))
                          for row in org_rows if isinstance(row, dict)}
             for team in teams:
-                if not team.get("organization"):
+                if not local_text(team.get("organization")):
                     team["organization"] = org_names.get(str(team.get("organization_id") or ""), "")
         except Exception as exc:  # organization labels enrich names, never block replay
             print("organization mapping unavailable:", exc)
@@ -153,7 +164,7 @@ def _store(cid, path, cfg, teams, runs):
                 cur.execute(
                     "INSERT INTO xcp_team (cid,team_id,name,org,groups) VALUES (%s,%s,%s,%s,%s)",
                     (cid, (t.get("team_id") or t.get("id") or ""), local_text(t.get("name")),
-                     (t.get("organization") or ""), ",".join(_groups(t.get("group")))))
+                     local_text(t.get("organization")), ",".join(_groups(t.get("group")))))
             for r in runs:
                 cur.execute(
                     "INSERT INTO xcp_run (cid,team_id,problem,status,lang,ms) VALUES (%s,%s,%s,%s,%s,%s)",
