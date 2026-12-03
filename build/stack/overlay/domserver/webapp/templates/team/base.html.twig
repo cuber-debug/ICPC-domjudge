@@ -96,7 +96,49 @@ td.qojmedal-bronze{background:#cd7f32 !important;color:#fff !important;font-weig
    result label neutral until the judge returns a final verdict. */
 table.scoreboard .score_pending{background-color:#6f42c1 !important;border-color:#6f42c1 !important;color:#fff !important}
 </style>
-
+<script id="qoj-pending-scoreboard-bridge">
+(function () {
+  function pendingLabels() {
+    var labels = new Set();
+    document.querySelectorAll('table.submissions-table tbody tr').forEach(function (row) {
+      var queued = row.querySelector('.sol_queued');
+      if (!queued && !/\bPENDING\b/i.test(row.textContent || '')) return;
+      var cell = row.querySelector('td.problem') || row.querySelector('td:nth-child(2)');
+      var label = (cell && cell.textContent || '').trim();
+      if (/^[A-Z]$/.test(label)) labels.add(label);
+    });
+    return labels;
+  }
+  function paintPending() {
+    var labels = pendingLabels();
+    var table = document.querySelector('table.scoreboard');
+    if (!table) return;
+    var headers = Array.prototype.slice.call(table.querySelectorAll('thead th'));
+    var row = table.querySelector('tbody tr'); // Team view renders this team's row.
+    if (!row) return;
+    labels.forEach(function (label) {
+      var index = headers.findIndex(function (h) { return h.textContent.trim() === label; });
+      if (index < 0 || !row.cells[index] || !row.cells[index].classList.contains('score_cell')) return;
+      var cell = row.cells[index];
+      var box = cell.querySelector('div');
+      if (!box) {
+        var link = document.createElement('a');
+        box = document.createElement('div');
+        link.appendChild(box);
+        cell.appendChild(link);
+      }
+      if (!box.classList.contains('qoj-pending-bridge')) {
+        box.className = 'score_pending qoj-pending-bridge';
+        box.innerHTML = '&nbsp;<span></span>';
+      }
+    });
+  }
+  function schedule() { window.setTimeout(paintPending, 0); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', schedule);
+  else schedule();
+  new MutationObserver(schedule).observe(document.documentElement, {childList: true, subtree: true});
+})();
+</script>
 
     <script id="qoj-paste-language-binder">
     (function () {

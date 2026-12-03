@@ -173,6 +173,9 @@ def main() -> None:
     team_base = text("overlay/domserver/webapp/templates/team/base.html.twig")
     scoreboard_table = text("overlay/domserver/webapp/templates/partials/scoreboard_table.html.twig")
     require("table.scoreboard .score_pending" in team_base and "#6f42c1" in team_base
+            and "qoj-pending-scoreboard-bridge" in team_base
+            and "box.className = 'score_pending qoj-pending-bridge'" in team_base
+            and "!box.classList.contains('qoj-pending-bridge')" in team_base
             and "elseif matrixItem.numSubmissionsPending > 0" in scoreboard_table
             and "elseif showPending and matrixItem.numSubmissionsPending > 0" not in scoreboard_table,
             "pending scoreboard cells must be purple regardless of count visibility")
