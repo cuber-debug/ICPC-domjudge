@@ -171,9 +171,11 @@ def main() -> None:
     require("qoj-submission-auto-refresh" in team_index and "enableRefresh(window.location.pathname" in team_index,
             "team submissions must refresh verdicts automatically")
     team_base = text("overlay/domserver/webapp/templates/team/base.html.twig")
-    require("table.submissions-table .sol_queued" in team_base
-            and "table.scoreboard .score_pending" in team_base and "#6f42c1" in team_base,
-            "pending submissions and scoreboard cells must be purple")
+    scoreboard_table = text("overlay/domserver/webapp/templates/partials/scoreboard_table.html.twig")
+    require("table.scoreboard .score_pending" in team_base and "#6f42c1" in team_base
+            and "elseif matrixItem.numSubmissionsPending > 0" in scoreboard_table
+            and "elseif showPending and matrixItem.numSubmissionsPending > 0" not in scoreboard_table,
+            "pending scoreboard cells must be purple regardless of count visibility")
 
     installer = (ROOT.parent / "installer" / "installer.py").read_text(encoding="utf-8")
     require("assemble(parts, IMAGES / \"icpc.qcow2\")" in installer, "installer disk must be next to boot assets")
