@@ -175,6 +175,8 @@ def main() -> None:
     require("table.scoreboard .score_pending" in team_base and "#6f42c1" in team_base
             and "qoj-pending-scoreboard-bridge" in team_base
             and "box.className = 'score_pending qoj-pending-bridge'" in team_base
+            and "labelsInHeader.indexOf(label)" in team_base
+            and "scoreCells[index]" in team_base
             and "!box.classList.contains('qoj-pending-bridge')" in team_base
             and "elseif matrixItem.numSubmissionsPending > 0" in scoreboard_table
             and "elseif showPending and matrixItem.numSubmissionsPending > 0" not in scoreboard_table,

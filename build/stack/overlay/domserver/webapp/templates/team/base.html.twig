@@ -95,6 +95,8 @@ td.qojmedal-bronze{background:#cd7f32 !important;color:#fff !important;font-weig
 /* Pending verdicts use purple on the scoreboard cell; keep the submission
    result label neutral until the judge returns a final verdict. */
 table.scoreboard .score_pending{background-color:#6f42c1 !important;border-color:#6f42c1 !important;color:#fff !important}
+table.scoreboard .qoj-pending-link{display:block !important;height:100% !important}
+table.scoreboard .qoj-pending-bridge{display:block !important;width:100% !important;min-height:1.9em;box-sizing:border-box !important}
 </style>
 <script id="qoj-pending-scoreboard-bridge">
 (function () {
@@ -113,16 +115,21 @@ table.scoreboard .score_pending{background-color:#6f42c1 !important;border-color
     var labels = pendingLabels();
     var table = document.querySelector('table.scoreboard');
     if (!table) return;
-    var headers = Array.prototype.slice.call(table.querySelectorAll('thead th'));
+    var labelsInHeader = Array.prototype.slice.call(table.querySelectorAll('thead th'))
+      .map(function (h) { return h.textContent.trim(); })
+      .filter(function (text) { return /^[A-Z]$/.test(text); });
     var row = table.querySelector('tbody tr'); // Team view renders this team's row.
     if (!row) return;
+    var scoreCells = Array.prototype.slice.call(row.querySelectorAll('td.score_cell'));
     labels.forEach(function (label) {
-      var index = headers.findIndex(function (h) { return h.textContent.trim() === label; });
-      if (index < 0 || !row.cells[index] || !row.cells[index].classList.contains('score_cell')) return;
-      var cell = row.cells[index];
+      // Rank/team/score columns can have colspan, so align only problem cells.
+      var index = labelsInHeader.indexOf(label);
+      var cell = index >= 0 && scoreCells[index];
+      if (!cell) return;
       var box = cell.querySelector('div');
       if (!box) {
         var link = document.createElement('a');
+        link.className = 'qoj-pending-link';
         box = document.createElement('div');
         link.appendChild(box);
         cell.appendChild(link);
