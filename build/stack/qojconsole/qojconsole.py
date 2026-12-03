@@ -170,6 +170,35 @@ def _team_id():
         conn.close()
 
 
+def enroll_team_in_current_contest(teamid, cid=None):
+    """Ensure the bound local team is visible and scored in the current contest."""
+    if cid is None:
+        try:
+            cid = int(load_cfg().get("cid") or 0)
+        except Exception:  # noqa: BLE001
+            cid = 0
+    if not cid:
+        return
+    conn = db()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("INSERT IGNORE INTO contestteam (cid,teamid) VALUES (%s,%s)",
+                        (int(cid), int(teamid)))
+            cur.execute("INSERT IGNORE INTO scorecache "
+                        "(cid,teamid,probid,submissions_restricted,pending_restricted,solvetime_restricted,"
+                        "is_correct_restricted,submissions_public,pending_public,solvetime_public,"
+                        "is_correct_public,is_first_to_solve) "
+                        "SELECT %s,%s,cp.probid,0,0,0,0,0,0,0,0,0 "
+                        "FROM contestproblem cp WHERE cp.cid=%s",
+                        (int(cid), int(teamid), int(cid)))
+            cur.execute("INSERT IGNORE INTO rankcache "
+                        "(cid,teamid,points_restricted,totaltime_restricted,points_public,totaltime_public) "
+                        "VALUES (%s,%s,0,0,0,0)", (int(cid), int(teamid)))
+        conn.commit()
+    finally:
+        conn.close()
+
+
 def load_cfg():
     cfg = dict(DEFAULT_CFG)
     try:
@@ -394,8 +423,10 @@ def dj_delete_user(username):
 
 
 def dj_create_user(username, name, password):
+    teamid = _team_id()
+    enroll_team_in_current_contest(teamid)
     body = {"username": username, "name": name or username,
-            "password": password, "roles": ["team"], "team_id": str(_team_id())}
+            "password": password, "roles": ["team"], "team_id": str(teamid)}
     r = requests.post(DJ["base"] + "/users", json=body, auth=DJ["auth"], timeout=30)
     if r.status_code < 300:
         return True, r.json().get("id")
@@ -1342,6 +1373,7 @@ def cli_submit():
     cfg = load_cfg()
     cid = int(cfg["cid"])
     teamid = _team_id()
+    enroll_team_in_current_contest(teamid, cid)
     sql = ("SELECT cp.probid FROM contestproblem cp WHERE cp.cid=%d AND cp.shortname=%s LIMIT 1;"
            % (cid, _sql_text(letter)))
     out = subprocess.run(["mysql", "-N", "-B", "domjudge", "-e", sql],

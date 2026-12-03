@@ -98,6 +98,10 @@ def main() -> None:
     require("EnvironmentFile=/etc/qojbridge.env" in replay_unit, "replay service misses bridge environment")
     register_unit = text("etc/systemd/system/qojregister.service")
     require("EnvironmentFile=/etc/qojbridge.env" in register_unit, "register service misses bridge environment")
+    require("def enroll_team_in_current_contest(teamid, cid=None):" in console
+            and "INSERT IGNORE INTO contestteam" in console
+            and "INSERT IGNORE INTO rankcache" in console,
+            "bound local teams must be enrolled and scored in the active contest")
 
     mkws = text("qojmirror/mkws.py")
     judge = text("qojjudge/qojjudge.py")
