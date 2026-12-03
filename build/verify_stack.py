@@ -82,6 +82,7 @@ def main() -> None:
             "contest switcher must not ship a fallback database secret")
     require("def prune_old_qoj_contests(conn, keep_cid):" in qojswitch
             and "externalid LIKE 'qoj:%%' AND cid<>%s" in qojswitch
+            and 'sys.argv[1] == "--prune-stale"' in qojswitch
             and "DELETE FROM contestteam WHERE cid=%s" in qojswitch,
             "a QOJ switch must remove only stale auto-imported contests from the team menu")
     require("DJ_API_PASS" in firstboot and "initial_admin_password.secret" in firstboot,

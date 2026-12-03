@@ -59,6 +59,21 @@ SET FOREIGN_KEY_CHECKS=1;
 
 
 def main():
+    if len(sys.argv) == 2 and sys.argv[1] == "--prune-stale":
+        import pymysql
+        with open("/etc/qojmirror/config.json", encoding="utf-8") as f:
+            cfg = json.load(f)
+        keep_cid = int(cfg.get("cid") or 0)
+        if keep_cid <= 0:
+            raise RuntimeError("settings has no current DOMjudge contest id")
+        conn = pymysql.connect(host="localhost", user="domjudge", password=DB_PASS, database="domjudge")
+        try:
+            removed = prune_old_qoj_contests(conn, keep_cid)
+            conn.commit()
+        finally:
+            conn.close()
+        print("removed %d stale imported QOJ contest(s); kept settings contest %d" % (removed, keep_cid))
+        return 0
     qoj_cid = int(sys.argv[1])
     ws = os.path.join(WSROOT, "c%d" % qoj_cid)
     os.makedirs(ws, exist_ok=True)
