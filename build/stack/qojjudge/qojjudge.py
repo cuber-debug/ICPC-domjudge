@@ -299,7 +299,7 @@ def _recompute(cid):
     try:
         tpl = open("/opt/qojmirror/recompute.sql.tpl", encoding="utf-8").read()
         result = subprocess.run(["sudo", "-n", "/usr/bin/mysql", "domjudge"],
-                                input=tpl.format(cid=int(cid)).encode(),
+                                input=tpl.format(cid=int(cid), penalty=1200).encode(),
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False)
         if result.returncode:
             log("recompute FAILED (%d): %s" %

@@ -103,7 +103,8 @@ def main() -> None:
     judge = text("qojjudge/qojjudge.py")
     require("--defaults-file=/opt/qojjudge/.my.cnf" in mkws, "workspace builder misses DB credentials")
     require('"pid": pid' in mkws and "def qoj_problem_id(probid):" in judge
-            and "qoj_problem_map().get(letter)" in judge and 'DJ_STALE", "3"' in judge,
+            and "qoj_problem_map().get(letter)" in judge and 'DJ_STALE", "3"' in judge
+            and "tpl.format(cid=int(cid), penalty=1200)" in judge,
             "QOJ problem IDs must survive workspace imports and bridge verdicts must not wait fifteen minutes")
     require("submit-all-wave" not in mkws, "unsafe bulk submit task remains")
 
