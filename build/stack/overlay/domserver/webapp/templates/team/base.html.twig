@@ -95,6 +95,7 @@ td.qojmedal-bronze{background:#cd7f32 !important;color:#fff !important;font-weig
 /* Pending verdicts use purple on the scoreboard cell; keep the submission
    result label neutral until the judge returns a final verdict. */
 table.scoreboard .score_pending{background-color:#6f42c1 !important;border-color:#6f42c1 !important;color:#fff !important}
+table.scoreboard td.qoj-pending-cell{background-color:#6f42c1 !important;padding:0 !important}
 table.scoreboard .qoj-pending-link{display:block !important;height:100% !important}
 table.scoreboard .qoj-pending-bridge{display:block !important;width:100% !important;min-height:1.9em;box-sizing:border-box !important}
 </style>
@@ -126,6 +127,7 @@ table.scoreboard .qoj-pending-bridge{display:block !important;width:100% !import
       var index = labelsInHeader.indexOf(label);
       var cell = index >= 0 && scoreCells[index];
       if (!cell) return;
+      cell.classList.add('qoj-pending-cell');
       var box = cell.querySelector('div');
       if (!box) {
         var link = document.createElement('a');

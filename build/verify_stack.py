@@ -177,6 +177,8 @@ def main() -> None:
             and "box.className = 'score_pending qoj-pending-bridge'" in team_base
             and "labelsInHeader.indexOf(label)" in team_base
             and "scoreCells[index]" in team_base
+            and "cell.classList.add('qoj-pending-cell')" in team_base
+            and "td.qoj-pending-cell" in team_base
             and "!box.classList.contains('qoj-pending-bridge')" in team_base
             and "elseif matrixItem.numSubmissionsPending > 0" in scoreboard_table
             and "elseif showPending and matrixItem.numSubmissionsPending > 0" not in scoreboard_table,
