@@ -262,12 +262,17 @@ def run(manifest: dict, bar: ttk.Progressbar, label: tk.Label) -> None:
             log(text)
             root.after(0, lambda: label.config(text=text))
 
-        def prog(done: int, total: int) -> None:
-            def update() -> None:
-                bar["maximum"] = total
-                bar["value"] = done
-                label["text"] = f"Stage 5/8 — downloading and verifying ({done * 100 // max(total, 1)}%)"
-            root.after(0, update)
+        def make_progress(name: str, index: int, count: int):
+            def prog(done: int, total: int) -> None:
+                def update() -> None:
+                    percent = done * 100 // max(total, 1)
+                    bar["maximum"] = total
+                    bar["value"] = done
+                    label["text"] = (
+                        f"Stage 5/8 — {name} ({index}/{count}, {percent}%)"
+                    )
+                root.after(0, update)
+            return prog
 
         stage("Stage 1/8 — downloading and installing QEMU (may request Windows permission)")
         install_qemu(manifest["qemu"])
@@ -278,11 +283,13 @@ def run(manifest: dict, bar: ttk.Progressbar, label: tk.Label) -> None:
         stage("Stage 4/8 — preparing verified release downloads")
         stage("Stage 5/8 — downloading and verifying release files")
 
-        for name, meta in assets.items():
+        asset_items = list(assets.items())
+        for index, (name, meta) in enumerate(asset_items, start=1):
             if not isinstance(meta, dict) or not meta.get("url") or not meta.get("sha256"):
                 raise RuntimeError(f"manifest asset {name} is missing URL or sha256")
-            label["text"] = f"downloading {name}"
-            download(meta["url"], IMAGES / name, meta["sha256"], prog)
+            stage(f"Stage 5/8 — {name} ({index}/{len(asset_items)}, starting)")
+            download(meta["url"], IMAGES / name, meta["sha256"],
+                     make_progress(name, index, len(asset_items)))
 
         stage("Stage 6/8 — assembling verified disk image")
         parts = [IMAGES / n for n in manifest["parts"]]
