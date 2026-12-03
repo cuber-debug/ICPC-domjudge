@@ -589,8 +589,8 @@ def settings():
                 if not start_text:
                     raise ValueError("请填写下一场比赛的开始时间。")
                 st_ts = int(time.mktime(time.strptime(start_text.replace("T", " "), "%Y-%m-%d %H:%M")))
-                if st_ts < time.time() + 5 * 60:
-                    raise ValueError("下一场开始时间必须晚于当前时间 5 分钟以上。")
+                if st_ts < time.time() + 60:
+                    raise ValueError("下一场开始时间必须晚于当前时间 1 分钟以上。")
                 cfg["qoj_cid"] = new_cid
                 cfg["alias"] = "QOJ%d" % new_cid
                 cfg["register_url"] = cfg["register_url"].replace("{qoj_cid}", str(new_cid))
