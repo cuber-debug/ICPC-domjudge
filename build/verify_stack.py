@@ -223,6 +223,8 @@ def main() -> None:
             and "cell.classList.add('qoj-pending-cell')" in team_base
             and "td.qoj-pending-cell" in team_base
             and "!box.classList.contains('qoj-pending-bridge')" in team_base
+            and "box.classList.contains('score_pending')" in team_base
+            and "local fallback must never overwrite it" in team_base
             and "elseif matrixItem.numSubmissionsPending > 0" in scoreboard_table
             and "score_incorrect score_pending" in scoreboard_table
             and "or matrixItem.numSubmissionsPending > 0" in scoreboard_table
