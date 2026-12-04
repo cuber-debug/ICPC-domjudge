@@ -22,6 +22,11 @@ def main():
     for key in ('cid', 'xcp_cid', 'official_url', 'start'):
         if not cfg.get(key):
             raise SystemExit('missing config key: ' + key)
+    # Settings starts a potentially slow QOJ statement import in the background.
+    # Never let the minute timer inject old/new XCPC runs into its placeholder.
+    if int(cfg.get('initialized_for') or 0) != int(cfg.get('qoj_cid') or 0):
+        print('replay waiting: QOJ import is not ready')
+        return
     start = dt.datetime.fromisoformat(cfg['start']).timestamp()
     xcpcio.fetch_both(cfg['official_url'], cfg['xcp_cid'])
     made = xcpcio.push(cfg['xcp_cid'], int(cfg['cid']), due_start=start)

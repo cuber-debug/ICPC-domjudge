@@ -84,11 +84,20 @@ def main() -> None:
             "contest importer must load the generated API secret and dynamically locate Chromium")
     require("DJ_DB_PASS is required in /etc/qojbridge.env" in qojswitch and "swMQPlRu8gA0afLD" not in qojswitch,
             "contest switcher must not ship a fallback database secret")
-    require("def prune_old_qoj_contests(conn, keep_cid):" in qojswitch
+    require("usage: qojswitch.py <qoj_cid> <domjudge_cid>" in qojswitch
+            and "Do not reset the contest here" in qojswitch
+            and "def reset_contest" not in qojswitch
+            and "target contest mismatch" in qojswitch
             and "externalid LIKE 'qoj:%%' AND cid<>%s" in qojswitch
-            and 'sys.argv[1] == "--prune-stale"' in qojswitch
-            and "DELETE FROM contestteam WHERE cid=%s" in qojswitch,
-            "a QOJ switch must remove only stale auto-imported contests from the team menu")
+            and "old imported contests archived" in qojswitch
+            and "DELETE FROM contestteam WHERE cid=%s" not in qojswitch
+            and "SELECT MAX(cid) FROM contest" not in qojswitch
+            and "DJ_CID" not in qojswitch,
+            "a QOJ switch must target its explicit placeholder and archive old imported contests safely")
+    require("initializing_for" in console and "qojswitch.py", "contest settings must mark imports in progress")
+    require("replay waiting: QOJ import is not ready" in replay
+            and "initialized_for" in replay,
+            "replay must wait for statement import before replacing an XCPC board")
     require("DJ_API_PASS" in firstboot and "initial_admin_password.secret" in firstboot,
             "firstboot must make the generated API password available only to bridge services")
     require('install -d -o "$USER_NAME" -g "$USER_NAME" -m 700 "/home/$USER_NAME/.qoj"' in firstboot

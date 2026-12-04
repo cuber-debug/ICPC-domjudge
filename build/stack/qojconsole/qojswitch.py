@@ -18,7 +18,6 @@ import sys
 WSROOT = "/home/accuber/icpc"
 PY = "/home/accuber/.qojenv/.venv/bin/python"
 BRIDGE = "/opt/qojportal"
-DJ_CID = int(os.environ.get("DJ_CID", "2"))
 DB_PASS = os.environ.get("DJ_DB_PASS")
 if not DB_PASS:
     raise RuntimeError("DJ_DB_PASS is required in /etc/qojbridge.env")
@@ -32,52 +31,16 @@ def sh(cmd, timeout=1800):
     return p.returncode
 
 
-def reset_contest(cid):
-    """Drop every submission / score / problem of the contest so nothing from
-    the previous contest leaks into the new one."""
-    sql = """
-SET FOREIGN_KEY_CHECKS=0;
-DELETE jr FROM judging_run jr JOIN judging j ON jr.judgingid=j.judgingid WHERE j.cid={cid};
-DELETE FROM judging WHERE cid={cid};
-DELETE sf FROM submission_file sf JOIN submission s ON sf.submitid=s.submitid WHERE s.cid={cid};
-DELETE FROM submission WHERE cid={cid};
-DELETE FROM scorecache WHERE cid={cid};
-DELETE FROM rankcache WHERE cid={cid};
-DELETE FROM qojmirror_sub WHERE cid={cid};
-DELETE FROM qojmirror_state;
-DELETE FROM contestproblem WHERE cid={cid};
-DELETE FROM problem WHERE probid NOT IN (SELECT probid FROM contestproblem);
-SET FOREIGN_KEY_CHECKS=1;
-""".format(cid=cid)
-    print("--- resetting contest %d ---" % cid, flush=True)
-    p = subprocess.run(["mysql", "domjudge", "-e", sql], capture_output=True, text=True)
-    if p.returncode != 0:
-        p = subprocess.run(["sudo", "-n", "mysql", "domjudge", "-e", sql],
-                           capture_output=True, text=True)
-    print((p.stdout or "") + (p.stderr or ""), flush=True)
-    return p.returncode
-
-
 def main():
-    if len(sys.argv) == 2 and sys.argv[1] == "--prune-stale":
-        import pymysql
-        with open("/etc/qojmirror/config.json", encoding="utf-8") as f:
-            cfg = json.load(f)
-        keep_cid = int(cfg.get("cid") or 0)
-        if keep_cid <= 0:
-            raise RuntimeError("settings has no current DOMjudge contest id")
-        conn = pymysql.connect(host="localhost", user="domjudge", password=DB_PASS, database="domjudge")
-        try:
-            removed = prune_old_qoj_contests(conn, keep_cid)
-            conn.commit()
-        finally:
-            conn.close()
-        print("removed %d stale imported QOJ contest(s); kept settings contest %d" % (removed, keep_cid))
-        return 0
+    if len(sys.argv) != 3:
+        raise SystemExit("usage: qojswitch.py <qoj_cid> <domjudge_cid>")
     qoj_cid = int(sys.argv[1])
+    target_cid = int(sys.argv[2])
     ws = os.path.join(WSROOT, "c%d" % qoj_cid)
     os.makedirs(ws, exist_ok=True)
-    reset_contest(DJ_CID)
+    # Settings already clears only mirrored display rows for this exact
+    # placeholder.  Do not reset the contest here: that would delete local
+    # submissions together with imported data.
     rc = sh([PY, os.path.join(BRIDGE, "qojsync"), "init",
              "https://qoj.ac/contest/%d" % qoj_cid, "--dir", ws])
     if rc != 0:
@@ -91,7 +54,7 @@ def main():
     rc = sh([PY, "-c", code])
     print("IMPORT_RC=%d" % rc, flush=True)
     if rc == 0:
-        cid = fix_times()
+        cid = fix_times(target_cid, qoj_cid)
         print("contest_id=%s" % cid, flush=True)
         subprocess.run(["/usr/bin/python3", "/opt/qojmirror/mkws.py"],
                        capture_output=True, text=True, timeout=300)
@@ -102,35 +65,13 @@ def main():
     return rc
 
 
-def prune_old_qoj_contests(conn, keep_cid):
-    """Remove only stale automatically imported QOJ contests.
 
-    A QOJ switch imports a new contest row. Older versions merely disabled prior
-    `qoj:*` rows, which left them selectable in the team contest menu. Manual
-    contests never carry that external-id prefix and are deliberately untouched.
+def fix_times(target_cid, qoj_cid):
+    """Finalize exactly the Settings placeholder after a successful import.
+
+    Historical QOJ contests are archived rather than deleted, so their data is
+    recoverable and manual contests are never touched.
     """
-    with conn.cursor() as cur:
-        cur.execute("SELECT cid FROM contest WHERE externalid LIKE 'qoj:%%' AND cid<>%s", (keep_cid,))
-        stale = [int(row[0]) for row in cur.fetchall()]
-        for old_cid in stale:
-            print("removing stale imported QOJ contest %d" % old_cid, flush=True)
-            cur.execute("SET FOREIGN_KEY_CHECKS=0")
-            cur.execute("DELETE jr FROM judging_run jr JOIN judging j ON jr.judgingid=j.judgingid WHERE j.cid=%s", (old_cid,))
-            cur.execute("DELETE FROM judging WHERE cid=%s", (old_cid,))
-            cur.execute("DELETE sf FROM submission_file sf JOIN submission s ON sf.submitid=s.submitid WHERE s.cid=%s", (old_cid,))
-            cur.execute("DELETE FROM submission WHERE cid=%s", (old_cid,))
-            cur.execute("DELETE FROM scorecache WHERE cid=%s", (old_cid,))
-            cur.execute("DELETE FROM rankcache WHERE cid=%s", (old_cid,))
-            cur.execute("DELETE FROM qojmirror_sub WHERE cid=%s", (old_cid,))
-            cur.execute("DELETE FROM contestteam WHERE cid=%s", (old_cid,))
-            cur.execute("DELETE FROM contestproblem WHERE cid=%s", (old_cid,))
-            cur.execute("DELETE FROM contest WHERE cid=%s", (old_cid,))
-            cur.execute("SET FOREIGN_KEY_CHECKS=1")
-    return len(stale)
-
-
-def fix_times():
-    """Apply the configured window to the freshly imported contest and repoint config."""
     import time
     import pymysql
     cfg_path = "/etc/qojmirror/config.json"
@@ -139,17 +80,16 @@ def fix_times():
     conn = pymysql.connect(host="localhost", user="domjudge", password=DB_PASS, database="domjudge")
     try:
         with conn.cursor() as cur:
-            cur.execute("SELECT MAX(cid) FROM contest")
-            cid = int(cur.fetchone()[0])
-            # drop the placeholder created when the operator saved the id, so the
-            # imported contest is the only row for this QOJ id
-            try:
-                cur.execute("DELETE FROM contest WHERE externalid=%s AND cid<>%s",
-                            ("qoj:%d" % int(cfg.get("qoj_cid") or 0), cid))
-            except Exception as exc:  # noqa: BLE001
-                print("placeholder cleanup skipped:", exc, flush=True)
-            cur.execute("UPDATE contest SET enabled=0 WHERE cid<>%s", (cid,))
-            cur.execute("UPDATE contest SET public=0 WHERE cid=%s", (cid,))
+            cur.execute("SELECT shortname, externalid FROM contest WHERE cid=%s", (target_cid,))
+            row = cur.fetchone()
+            expected = "qoj%d" % qoj_cid
+            if not row or row[0] != expected or row[1] != "qoj:%d" % qoj_cid:
+                raise RuntimeError("target contest mismatch: expected %s at cid %d" % (expected, target_cid))
+            # Hide only old auto-imported QOJ contests.  Their teams, problems,
+            # submissions and scoreboard records are deliberately retained.
+            cur.execute("UPDATE contest SET enabled=0, deactivatetime=UNIX_TIMESTAMP() "
+                        "WHERE externalid LIKE 'qoj:%%' AND cid<>%s", (target_cid,))
+            cur.execute("UPDATE contest SET enabled=1, public=0 WHERE cid=%s", (target_cid,))
             start = (cfg.get("start") or "").strip()
             dur = int(cfg.get("duration_min") or 300)
             if start:
@@ -160,21 +100,20 @@ def fix_times():
                                activatetime_string='', deactivatetime_string='',
                                starttime_enabled=1 WHERE cid=%s""",
                             (ts, ts + (dur - 60) * 60, ts + dur * 60, ts - 1800,
-                             ts + dur * 60 + 120, cid))
+                             ts + dur * 60 + 120, target_cid))
             else:
-                cur.execute("""UPDATE contest SET activatetime=%s, deactivatetime=NULL
-                               WHERE cid=%s""", (int(time.time()) - 60, cid))
-        removed = prune_old_qoj_contests(conn, cid)
+                cur.execute("UPDATE contest SET activatetime=%s, deactivatetime=NULL "
+                            "WHERE cid=%s", (int(time.time()) - 60, target_cid))
         conn.commit()
     finally:
         conn.close()
-    print("removed %d stale imported QOJ contest(s)" % removed, flush=True)
-    cfg["cid"] = cid
-    cfg["initialized_for"] = cfg.get("qoj_cid")
+    cfg["cid"] = target_cid
+    cfg["initialized_for"] = qoj_cid
+    cfg.pop("initializing_for", None)
     with open(cfg_path, "w", encoding="utf-8") as f:
         json.dump(cfg, f, ensure_ascii=False, indent=2)
-    print("config cid -> %s (qoj %s)" % (cid, cfg.get("qoj_cid")), flush=True)
-    return cid
+    print("config cid -> %s (qoj %s); old imported contests archived" % (target_cid, qoj_cid), flush=True)
+    return target_cid
 
 
 if __name__ == "__main__":

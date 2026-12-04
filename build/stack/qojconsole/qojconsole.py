@@ -628,39 +628,33 @@ def settings():
                 cfg["official_url"] = _ou
                 cfg["source_kind"] = _kind
                 cfg["source_path"] = _path
-                # Saving after the previous contest ended always begins a fresh replay,
-                # even when the upstream QOJ/XCPC source is the same event.
-                need_init = True
-                st, fr, en = apply_times(cfg["cid"], start_text, cfg["duration_min"])
+                # XCPC replay cache must never reuse the previous event's key.
+                # source_path is the stable contest identity from the XCPC URL.
+                cfg["xcp_cid"] = _path if _kind == "xcpcio" else ""
+                # Always initialize a distinct placeholder first.  Applying the new
+                # window to the old active cid made the old scoreboard 'delayed'.
+                # The selected cid is published before the worker starts, so the
+                # DOMjudge router cannot choose an old contest during import.
+                _ph = ensure_placeholder(new_cid, contest_title(new_cid))
+                cfg["cid"] = _ph
+                st, fr, en = apply_times(_ph, start_text, cfg["duration_min"])
                 cfg["start"] = start_text.replace("T", " ")
                 cfg["registered"] = False
+                cfg["initialized_for"] = 0
+                cfg["initializing_for"] = new_cid
                 save_cfg(cfg)
-                if not need_init:
-                    with open(SWITCH_LOG, "a", encoding="utf-8") as f:
-                        f.write("settings updated for QOJ%d; no reinitialization because the upstream contest is unchanged\n" % new_cid)
-                if need_init:
-                    try:
-                        _ph = ensure_placeholder(new_cid, contest_title(new_cid))
-                        cfg["cid"] = _ph
-                        save_cfg(cfg)
-                    except Exception as _exc:  # noqa: BLE001
-                        sys.stderr.write("placeholder failed: %s\n" % _exc)
-                    n = clear_display(cfg["cid"])
-                    try:
-                        subprocess.call([PY, "/opt/qojmirror/xcpcio.py", "reset", "--dj-cid", str(cfg["cid"])])
-                    except Exception as _exc:  # noqa: BLE001
-                        sys.stderr.write("reset scores failed: %s\n" % _exc)
-                    with open(SWITCH_LOG, "w", encoding="utf-8") as f:
-                        f.write("initializing QOJ contest %d (cleared %d mirrored submissions)\n" % (new_cid, n))
-                    subprocess.Popen([PY, "/opt/qojconsole/qojswitch.py", str(new_cid)],
-                                     stdout=open(SWITCH_LOG, "a"), stderr=subprocess.STDOUT,
-                                     start_new_session=True)
-                    cfg["initialized_for"] = new_cid
-                    save_cfg(cfg)
-                    notice = ("已保存：开始 %s / 封榜 %s / 结束 %s。已清空上一场回显（%d 条），正在导入 QOJ%d 的题面与 PDF。"
-                              % (st, fr, en, n, new_cid))
-                else:
-                    notice = "已保存：开始 %s / 封榜 %s / 结束 %s。" % (st, fr, en)
+                # Only mirrored rows/caches are cleared. Local submissions stay
+                # intact; never run xcpcio reset here because it deletes every
+                # submission in the contest.
+                n = clear_display(_ph)
+                with open(SWITCH_LOG, "w", encoding="utf-8") as f:
+                    f.write("initializing QOJ contest %d in DOMjudge contest %d (cleared %d mirrored submissions)\n"
+                            % (new_cid, _ph, n))
+                subprocess.Popen([PY, "/opt/qojconsole/qojswitch.py", str(new_cid), str(_ph)],
+                                 stdout=open(SWITCH_LOG, "a"), stderr=subprocess.STDOUT,
+                                 start_new_session=True)
+                notice = ("已保存：开始 %s / 封榜 %s / 结束 %s。正在导入 QOJ%d 的题面与 PDF；导入完成前榜单不会混入上一场数据。"
+                          % (st, fr, en, new_cid))
         except Exception as exc:  # noqa: BLE001
             notice = "操作失败：%s" % exc
         return redirect(url_for("settings", notice=notice))
