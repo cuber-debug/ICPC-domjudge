@@ -258,6 +258,7 @@ def main() -> None:
             "pending scoreboard cells must retain native geometry and be purple regardless of count visibility")
 
     installer = (ROOT.parent / "installer" / "installer.py").read_text(encoding="utf-8")
+    AUTOFIT_SOURCE = (ROOT.parent / "host" / "autofit.ps1").read_text(encoding="utf-8")
     require("assemble(parts, IMAGES / \"icpc.qcow2\")" in installer, "installer disk must be next to boot assets")
     require("DISK = ROOT" not in installer, "installer retains an unbootable disk location")
     require('not meta.get("url") or not meta.get("sha256")' in installer,
@@ -279,17 +280,28 @@ def main() -> None:
     # frames (measured: dropping zlib cut idle qemu CPU from 152% to 88%).
     require("-PreferredEncoding Tight -AutoSelect=0 -FullColor=1 -QualityLevel=6" in installer
             and "-CustomCompressLevel=1 -CompressLevel=0 -PointerEventInterval=8" in installer
-            and "-AlwaysCursor=1" in installer and "-RemoteResize=1" in installer
+            and "-AlwaysCursor=1" in installer and "-RemoteResize=0" in installer
             # TigerVNC 1.15 on Windows rejects -Scaling outright ("Unrecognized
             # option"), and a rejected option during Start-Process means no window
             # at all, so the launcher must not pass it; F12 menu handles scaling.
             and "-Scaling" not in installer and "-MenuKey F12" in installer
             and "-FullScreen=0 -Maximize=1" in installer,
             "installer must use a sharp responsive VNC view without duplicate cursors or inaccessible fullscreen")
-    require("hostfwd=tcp:127.0.0.1:18080-:80,hostfwd=tcp:127.0.0.1:18022-:22,hostfwd=tcp:127.0.0.1:18090-:8091" in installer,
-            "installer must expose HTTP, SSH and console only on host loopback")
-    require("-cpu qemu64,+ssse3,+sse4.1,+sse4.2,+popcnt -smp 6 -m 8192 -no-reboot" in installer,
-            "installer must expose vectored CPU features WHPX accepts, avoid reset hangs, and allocate 6 vCPU / 8 GB")
+    require("hostfwd=tcp:127.0.0.1:18080-:80,hostfwd=tcp:127.0.0.1:18022-:22,"
+            "hostfwd=tcp:127.0.0.1:18090-:8091,hostfwd=tcp:127.0.0.1:18099-:8099" in installer,
+            "installer must expose HTTP, SSH, console and the screen-fit endpoint only on host loopback")
+    # The guest cannot be resized through VNC on stdvga, so the host measures the
+    # viewer window and asks qoj-fitd for the matching mode instead.
+    require("AUTOFIT_PS1" in installer and "autofit.vbs" in installer
+            and "127.0.0.1:18099/fit?w=$w&h=$hh" in (installer + AUTOFIT_SOURCE),
+            "installer must ship the window-size watcher that keeps the guest screen 1:1")
+    require("qoj-fitd.py" in firstboot and "/usr/local/lib/qoj-fitd.py" in firstboot
+            and "qoj-fitd" in firstboot,
+            "firstboot must install and enable the screen-fit daemon")
+    require("-cpu qemu64,+ssse3,+sse4.1,+sse4.2,+popcnt -smp 6 -m 8192" in installer
+            # -no-reboot made a guest reboot look like a VM crash; it must stay out
+            and "-no-reboot" not in installer,
+            "installer must expose vectored CPU features WHPX accepts, keep guest reboots alive, and allocate 6 vCPU / 8 GB")
     require("def probe_size(url: str)" in installer and "def parallel_download(" in installer
             and "ThreadPoolExecutor" in installer and ".c{index}.part" in installer
             and 'server stopped honouring Range' in installer,

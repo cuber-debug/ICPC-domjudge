@@ -301,6 +301,40 @@ VERDICT = {"ACCEPTED": "correct", "WRONG_ANSWER": "wrong-answer",
            "OUTPUT_LIMIT_EXCEEDED": "output-limit", "PRESENTATION_ERROR": "presentation-error"}
 
 
+def set_contest_window(dj_cid, start_ts, duration_s, frozen_s, practice_s=0):
+    """Move the replay window so a seeded board and its clock agree."""
+    start_ts = float(start_ts)
+    end_ts = start_ts + duration_s
+    freeze = max(start_ts, end_ts - max(0, frozen_s))
+    end_ts = max(end_ts, time.time() + practice_s)
+    c = conn()
+    try:
+        with c.cursor() as cur:
+            cur.execute("SELECT starttime FROM contest WHERE cid=%s", (int(dj_cid),))
+            row = cur.fetchone()
+            old_start = float(row[0]) if row and row[0] is not None else start_ts
+            delta = start_ts - old_start
+            if abs(delta) >= 1:
+                # Keep already-seeded replay rows on the official clock.
+                cur.execute("UPDATE submission SET submittime = submittime + %s "
+                            "WHERE cid=%s AND externalid LIKE 'xcp:%%'",
+                            (delta, int(dj_cid)))
+                cur.execute("UPDATE judging j JOIN submission s ON s.submitid=j.submitid "
+                            "SET j.starttime = j.starttime + %s, j.endtime = j.endtime + %s "
+                            "WHERE s.cid=%s AND s.externalid LIKE 'xcp:%%'",
+                            (delta, delta, int(dj_cid)))
+            cur.execute("UPDATE contest SET starttime=%s, endtime=%s, freezetime=%s, "
+                        "activatetime=%s WHERE cid=%s",
+                        (start_ts, end_ts, freeze, start_ts - 60, int(dj_cid)))
+        c.commit()
+    finally:
+        c.close()
+    print("contest window: start=%s end=%s freeze=%s" %
+          (time.strftime('%F %T', time.localtime(start_ts)),
+           time.strftime('%F %T', time.localtime(end_ts)),
+           time.strftime('%F %T', time.localtime(freeze))))
+
+
 def push(cid, dj_cid, due_start=None, due=True):
     """Turn xcp_run rows into DOMjudge submissions for the given contest."""
     c = conn()

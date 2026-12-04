@@ -372,6 +372,85 @@ def assemble(parts: list[Path], out: Path) -> None:
     tmp.replace(out)
 
 
+AUTOFIT_PS1 = r"""
+# Keep the guest screen the same size as the viewer window.
+#
+# Ask the guest to switch resolution instead of asking the viewer to scale: TigerVNC
+# 1.15 has no scaling option, and QEMU's VNC server cannot push a desktop resize into
+# an Xorg guest on stdvga.  Matching the framebuffer 1:1 keeps text crisp, keeps the
+# pointer honest and costs no interpolation.
+Add-Type @"
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+public class AutofitWin {
+  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+  public delegate bool EnumProc(IntPtr h, IntPtr p);
+  [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc cb, IntPtr p);
+  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, ref RECT r);
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, ref RECT r);
+
+  // FLTK keeps several top-level windows; MainWindowHandle often points at a hidden
+  // helper, so walk the process' windows and take the biggest visible one.
+  public static IntPtr BiggestWindow(uint want) {
+    IntPtr best = IntPtr.Zero; long bestArea = 0;
+    EnumWindows(delegate(IntPtr h, IntPtr p) {
+      uint pid; GetWindowThreadProcessId(h, out pid);
+      if (pid != want || !IsWindowVisible(h)) return true;
+      RECT r = new RECT(); if (!GetWindowRect(h, ref r)) return true;
+      long area = (long)(r.Right - r.Left) * (r.Bottom - r.Top);
+      if (area > bestArea) { bestArea = area; best = h; }
+      return true;
+    }, IntPtr.Zero);
+    return best;
+  }
+
+  public static int[] ClientSize(IntPtr h) {
+    RECT r = new RECT(); if (!GetClientRect(h, ref r)) return new int[] { 0, 0 };
+    return new int[] { r.Right - r.Left, r.Bottom - r.Top };
+  }
+}
+"@
+
+$ErrorActionPreference = "SilentlyContinue"
+$last = ""
+$lastPid = 0
+Write-Host "autofit: watching the ICPC Local viewer"
+
+while ($true) {
+  Start-Sleep -Milliseconds 1500
+  $p = Get-Process vncviewer64 | Select-Object -First 1
+  if (-not $p) { $last = ""; $lastPid = 0; continue }
+  if ($p.Id -ne $lastPid) { $last = ""; $lastPid = $p.Id }   # a fresh viewer must be re-fitted
+
+  $h = [AutofitWin]::BiggestWindow([uint32]$p.Id)
+  if ($h -eq [IntPtr]::Zero) { continue }
+  $size = [AutofitWin]::ClientSize($h)
+  $w = $size[0]
+  $hh = $size[1]
+  if ($w -lt 640 -or $hh -lt 480) { continue }   # being dragged/minimised
+
+  $key = "$w x $hh"
+  if ($key -eq $last) { continue }
+  try {
+    $res = Invoke-WebRequest -Uri "http://127.0.0.1:18099/fit?w=$w&h=$hh" -TimeoutSec 8 -UseBasicParsing
+    Write-Host ("autofit: {0} -> {1}" -f $key, $res.Content)
+    $last = $key
+  } catch {
+    Write-Host ("autofit: {0} failed: {1}" -f $key, $_.Exception.Message)
+  }
+}
+"""
+
+AUTOFIT_VBS = (
+    'Set sh = CreateObject("WScript.Shell")' + NL +
+    'sh.Run "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden '
+    '-File ""%s""", 0, False' + NL
+)
+
+
 def shortcut() -> None:
     bat = IMAGES / "run-me.bat"
     bat.write_text(
@@ -379,24 +458,30 @@ def shortcut() -> None:
         f'set "Q={QEMU_DIR}\\qemu-system-x86_64.exe"\r\n'
         f'set "V={VNC_VIEWER}"\r\n'
         f'set "D={IMAGES}"\r\n'
+        f'set "A={ROOT}\\addons"\r\n'
         # qemu64 alone has no SSE4, which makes the guest desktop feel slow; the
         # extra flags are the widest set WHPX accepts (-cpu host/max abort with
         # "WHPX: Unexpected VP exit code 4").
-        'start "ICPC Local QEMU" /b "%Q%" -machine q35,accel=whpx:tcg -cpu qemu64,+ssse3,+sse4.1,+sse4.2,+popcnt -smp 6 -m 8192 -no-reboot '
+        'start "ICPC Local QEMU" /b "%Q%" -machine q35,accel=whpx:tcg -cpu qemu64,+ssse3,+sse4.1,+sse4.2,+popcnt -smp 6 -m 8192 '
         '-kernel "%D%\\vmlinuz" -initrd "%D%\\initrd.img" '
         '-append "root=/dev/vda rw console=tty0" '
         '-drive file="%D%\\\\icpc.qcow2",if=virtio,format=qcow2,cache=writeback '
         "-device VGA,vgamem_mb=128 -device virtio-tablet-pci -vnc 127.0.0.1:0 "
-        "-netdev user,id=n0,hostfwd=tcp:127.0.0.1:18080-:80,hostfwd=tcp:127.0.0.1:18022-:22,hostfwd=tcp:127.0.0.1:18090-:8091 -device virtio-net-pci,netdev=n0 "
+        "-netdev user,id=n0,hostfwd=tcp:127.0.0.1:18080-:80,hostfwd=tcp:127.0.0.1:18022-:22,hostfwd=tcp:127.0.0.1:18090-:8091,hostfwd=tcp:127.0.0.1:18099-:8099 -device virtio-net-pci,netdev=n0 "
         # mouse=off stops the SPICE agent from registering a second, relative
         # pointer beside virtio-tablet; two pointers make the VNC cursor feel
         # laggy and let the guest jump the cursor back between frames.
         "-device virtio-serial-pci -chardev qemu-vdagent,id=vd0,name=vdagent,clipboard=on,mouse=off "
         "-device virtserialport,chardev=vd0,name=com.redhat.spice.0\r\n"
         "timeout /t 2 /nobreak >nul\r\n"
-        'start "ICPC Local" "%V%" -PreferredEncoding Tight -AutoSelect=0 -FullColor=1 -QualityLevel=6 -CustomCompressLevel=1 -CompressLevel=0 -PointerEventInterval=8 -AlwaysCursor=1 -CursorType System -RemoteResize=1 -MenuKey F12 -FullScreen=0 -Maximize=1 127.0.0.1:5900\r\n',
+        'start "ICPC Local" "%V%" -PreferredEncoding Tight -AutoSelect=0 -FullColor=1 -QualityLevel=6 -CustomCompressLevel=1 -CompressLevel=0 -PointerEventInterval=8 -AlwaysCursor=1 -CursorType System -RemoteResize=0 -MenuKey F12 -FullScreen=0 -Maximize=1 127.0.0.1:5900\r\n'
+        'start "" /b %SystemRoot%\\System32\\wscript.exe //nologo "%A%\\autofit.vbs"\r\n',
         encoding="utf-8",
     )
+    addons = ROOT / "addons"
+    addons.mkdir(parents=True, exist_ok=True)
+    (addons / "autofit.ps1").write_text(AUTOFIT_PS1, encoding="utf-8")
+    (addons / "autofit.vbs").write_text(AUTOFIT_VBS % (addons / "autofit.ps1"), encoding="utf-8")
     link = Path(os.environ.get("USERPROFILE", Path.home())) / "Desktop" / f"{APP}.lnk"
     ps = (
         "$s=(New-Object -COM WScript.Shell).CreateShortcut('%s');"

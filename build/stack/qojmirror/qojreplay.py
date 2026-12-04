@@ -33,6 +33,22 @@ def main():
     # ranking is reference material, so replay_all seeds the whole event at once
     # onto the local contest clock.  Set replay_all=false to grow it live.
     due = not bool(cfg.get('replay_all'))
+    if not due:
+        # The whole ranking is seeded at once, so the local contest has to look
+        # like it just finished: anchoring the replay to "now" puts source
+        # submissions at minutes 200 while the header clock still shows 0:20,
+        # which reads as a broken board.  Back-date the start by one duration
+        # and leave a practice window open after the official end.
+        window = int((cfg.get('duration_min') or 300)) * 60
+        if time.time() - start < window:
+            start = time.time() - window - 60
+            try:
+                xcpcio.set_contest_window(int(cfg['cid']), start, window,
+                                          int(cfg.get('frozen_s') or 3600),
+                                          practice_s=4 * 3600)
+            except Exception as exc:  # noqa: BLE001
+                print('replay: could not move contest window: %s' % exc)
+            print('replay: back-dated contest %s to %s' % (cfg['cid'], time.strftime('%F %T', time.localtime(start))))
     try:
         xcpcio.fetch_both(cfg['official_url'], cfg['xcp_cid'])
     except Exception as exc:  # noqa: BLE001

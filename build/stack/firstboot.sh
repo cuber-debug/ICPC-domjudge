@@ -77,12 +77,15 @@ php bin/console cache:clear --env=prod --no-warmup
 # CLI helpers
 install -m 755 "$HERE/usr/local/bin/submit" /usr/local/bin/submit
 install -m 755 "$HERE/usr/local/bin/qojbackup" /usr/local/bin/qojbackup
+# Screen fitting: the guest cannot be resized through VNC on stdvga, so the
+# host measures the viewer window and asks this daemon for the matching mode.
+install -m 755 "$HERE/qojfitd/qoj-fitd.py" /usr/local/lib/qoj-fitd.py
 
 # Virtual-contest registration is not part of the local contest model. It can
 # change QOJ state but contributes neither submissions nor XCPC.io standings.
 systemctl disable --now qojregister.timer 2>/dev/null || true
 systemctl mask qojregister.service qojregister.timer 2>/dev/null || true
-for u in qojconsole qojjudge qojreplay.timer qojofficial.timer qojbackup.timer; do
+for u in qojconsole qojjudge qoj-fitd qojreplay.timer qojofficial.timer qojbackup.timer; do
   systemctl enable "$u" 2>/dev/null || true
 done
 chown -R "$USER_NAME:$USER_NAME" "/home/$USER_NAME/.qojenv"

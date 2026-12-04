@@ -25,11 +25,31 @@
 
 ## 桌面内
 
-- 点击「使用手册」了解当前比赛、快捷键和输入捕获方式。
-- 用 VS Code 编辑 `~/ICPC` 内的示例或自己的代码。
+- 点击「使用手册」了解工作区、VS Code 扩展、提交方式和输入说明。
+- 比赛工作区是 `~/icpc`：`c<比赛号>/src` 放代码，`c<比赛号>/statements` 放题面 PDF，`contest.json` 是题号对照。桌面的「比赛工作区」快捷方式直接用 VS Code 打开它。
 - 浏览器打开 `http://127.0.0.1/team` 看题、提交和看榜。
 - 设置控制台 `http://127.0.0.1:8091/settings`，登录入口 `http://127.0.0.1/login`。
-- TigerVNC 默认最大化；`Ctrl+Alt+Enter` 切换全屏，`F12` 打开菜单。全屏时 `Alt+Tab` 只在桌面内切换窗口。
+- TigerVNC 默认最大化；`Ctrl+Alt+Enter` 切换全屏，`F12` 打开菜单（全屏、发特殊键、刷新都在里面）。窗口改变大小时客机会自动跟随分辨率，全屏时 `Alt+Tab` 只在桌面内切换窗口。
+
+### VS Code 里已经装好什么
+
+| 扩展 | 用途 |
+| --- | --- |
+| `ms-vscode.cpptools` + 扩展包 | C/C++ 补全、跳转、调试，本机 g++ 直接编译 |
+| `formulahendry.code-runner` | 右上角三角一键编译运行当前文件 |
+| `jamal-alhneidi.cph-jamal` | 把样例贴进去做本地对拍 |
+| `tomoki1207.pdf` | 双击 `statements/` 里的 PDF 直接在编辑器里看题 |
+
+### 提交
+
+先 `cd` 到这场比赛目录，相对路径才对：
+
+```bash
+cd ~/icpc/c2641
+submit --problem A src/A.cpp        # --language py3 之类可覆盖按扩展名的判断
+```
+
+网页也行：`http://127.0.0.1/team/submit` 的「粘贴代码」（自动识别语言）或「上传文件」；题目页与右上角的 Submit 都是这个页面。
 
 宿主机可通过 `http://127.0.0.1:18080` 访问比赛页面，通过 `http://127.0.0.1:18090/settings` 访问控制台。VNC 只监听回环地址，不对局域网开放。
 

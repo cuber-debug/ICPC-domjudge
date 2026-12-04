@@ -86,20 +86,41 @@ install_vscode_extension() {
 install_vscode_extension formulahendry.code-runner
 install_vscode_extension jamal-alhneidi.cph-jamal
 install_vscode_extension ms-vscode.cpptools-extension-pack
+#題面是 PDF，直接双击就能看，不用再切浏览器
+install_vscode_extension tomoki1207.pdf
 # Chromium for /register and contest capture is downloaded by firstboot after
 # its Python Playwright environment is created.
-# Put the contest tools in GNOME's dash before the first login.
-install -d -m 755 /home/accuber/ICPC
-cat > /home/accuber/ICPC/main.cpp <<'CPP'
-#include <bits/stdc++.h>
-using namespace std;
-int main() { ios::sync_with_stdio(false); cin.tie(nullptr); return 0; }
-CPP
-cat > /home/accuber/ICPC/README.txt <<'TXT'
-ICPC 示例目录：把比赛代码、题面和测试数据放在这里。
-TXT
-cat > /home/accuber/ICPC/ICPC-Local-使用说明.html <<'HTML'
-<!doctype html><meta charset="utf-8"><title>ICPC Local 使用说明</title><style>body{font:17px system-ui;max-width:760px;margin:40px auto;line-height:1.65}kbd{background:#eee;border:1px solid #bbb;border-radius:4px;padding:2px 6px}</style><h1>ICPC Local 使用说明</h1><p>比赛入口：<code>http://127.0.0.1/team</code>；控制台：<code>http://127.0.0.1:8091/settings</code>；登录入口：<code>http://127.0.0.1/login</code>。</p><h2>窗口、键盘与鼠标</h2><ul><li>ICPC Local 通过仅限本机回环的 TigerVNC 显示；右 Shift、普通键和鼠标均可直接使用。</li><li>默认最大化并保留标题栏和任务栏，方便点击最小化或关闭；保留一个桌面鼠标指针。<kbd>F12</kbd> 打开 TigerVNC 菜单，可按需切换 Full screen。</li><li>全屏时可用 <kbd>Alt</kbd>+<kbd>Tab</kbd> 在应用间切换。</li><li>窗口会自动缩放以匹配屏幕大小；若尚未调整，可最大化一次或通过 <kbd>F12</kbd> 菜单刷新。</li></ul><p>VNC 仅监听 <code>127.0.0.1:5900</code>，不会暴露到局域网。</p>
+# Contest workspace.  Code, statements and per-contest dirs live under ~/icpc;
+# the desktop shortcut opens this folder, so the image ships no empty sample.
+STACK_DIR="$(cd "$(dirname "$0")" && pwd)/stack"
+install -d -o accuber -g accuber -m 755 /home/accuber/icpc
+install -o accuber -g accuber -m 644 "$STACK_DIR/workspace/README.md" /home/accuber/icpc/README.md
+cat > "/home/accuber/icpc/ICPC-Local-使用说明.html" <<'HTML'
+<!doctype html><meta charset="utf-8"><title>ICPC Local 使用说明</title><style>body{font:17px system-ui;max-width:780px;margin:40px auto;line-height:1.65}kbd{background:#eee;border:1px solid #bbb;border-radius:4px;padding:2px 6px}code{background:#f4f4f4;padding:1px 5px;border-radius:4px}</style>
+<h1>ICPC Local 使用说明</h1>
+<p>比赛入口：<code>http://127.0.0.1/team</code>；题目列表：<code>http://127.0.0.1/team/problems</code>；榜单：<code>http://127.0.0.1/team/scoreboard</code>；设置控制台：<code>http://127.0.0.1:8091/settings</code>；登录：<code>http://127.0.0.1/login</code>。</p>
+<h2>比赛工作区在哪里</h2>
+<p>所有代码、题面和样例都在 <code>~/icpc</code>（文件管理器里就是「主目录 → icpc」）。每导入一场比赛会多一个 <code>c&lt;比赛号&gt;</code> 子目录，里面有 <code>src/</code>（代码）、<code>statements/</code>（题面 PDF）和 <code>contest.json</code>（题号与题名对照）。桌面的「比赛工作区」快捷方式就是用 VS Code 打开这个目录。</p>
+<h2>VS Code 里已经装好的东西</h2>
+<ul>
+<li>C/C++（<code>ms-vscode.cpptools</code> + 扩展包）：补全、跳转、调试，本机 g++ 直接编译。</li>
+<li>Code Runner：右上角三角一键编译运行当前文件。</li>
+<li>CPH：把题目样例贴进去做本地对拍。</li>
+<li><code>vscode-pdf</code>：双击 <code>statements/</code> 里的 PDF 就能在编辑器里看题，不用切浏览器。</li>
+</ul>
+<h2>怎么提交</h2>
+<p>先 <code>cd</code> 到这场比赛目录，再提交（这样 <code>src/A.cpp</code> 这种相对路径才对）：</p>
+<p><code>cd ~/icpc/c2641</code><br><code>submit --problem A src/A.cpp</code></p>
+<p>也可以走网页：<code>http://127.0.0.1/team/submit</code> 里点「粘贴代码」贴代码或「上传文件」选文件，题目右上角的 Submit 也是同一个页面。</p>
+<h2>窗口、键盘与鼠标</h2>
+<ul>
+<li>ICPC Local 通过仅限本机回环的 TigerVNC 显示；右 Shift、普通键和鼠标都能直接用。</li>
+<li>窗口默认最大化并保留标题栏和任务栏，方便最小化或关闭；桌面只保留一个鼠标指针。</li>
+<li><kbd>F12</kbd> 打开 TigerVNC 菜单（里面可切 Full screen、发特殊键）；<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Enter</kbd> 也能直接切换全屏。</li>
+<li>窗口大小改变时客机会自动跟随分辨率；若没跟上，按 <kbd>F12</kbd> 菜单里的 “Refresh” 或重新最大化一次。</li>
+<li>全屏时 <kbd>Alt</kbd>+<kbd>Tab</kbd> 只在客机内部切换窗口，不会跳到宿主机。</li>
+</ul>
+<p>VNC 只监听 <code>127.0.0.1:5900</code>，不会暴露到局域网。</p>
 HTML
 cat > /usr/share/applications/icpc-firefox.desktop <<'DESKTOP'
 [Desktop Entry]
@@ -111,12 +132,12 @@ Icon=firefox
 Terminal=false
 Categories=Network;WebBrowser;
 DESKTOP
-cat > /usr/share/applications/icpc-sample.desktop <<'DESKTOP'
+cat > /usr/share/applications/icpc-workspace.desktop <<'DESKTOP'
 [Desktop Entry]
 Type=Application
-Name=ICPC 示例目录
-Comment=打开比赛代码示例目录
-Exec=nautilus /home/accuber/ICPC
+Name=比赛工作区
+Comment=用 VS Code 打开 ~/icpc
+Exec=code /home/accuber/icpc
 Icon=folder
 Terminal=false
 Categories=Development;Utility;
@@ -125,13 +146,13 @@ cat > /usr/share/applications/icpc-local-help.desktop <<'DESKTOP'
 [Desktop Entry]
 Type=Application
 Name=ICPC Local 使用说明
-Comment=QEMU 输入、全屏、端口与比赛使用说明
-Exec=firefox file:///home/accuber/ICPC/ICPC-Local-使用说明.html
+Comment=工作区、VS Code 扩展、提交方式、窗口与输入说明
+Exec=firefox "file:///home/accuber/icpc/ICPC-Local-使用说明.html"
 Icon=help-browser
 Terminal=false
 Categories=Help;
 DESKTOP
-chown -R accuber:accuber /home/accuber/ICPC
+chown -R accuber:accuber /home/accuber/icpc
 # System dconf defaults work for a clean first-login database; don't rely on a
 # build-time user dconf blob or the PPA's varying Firefox desktop filename.
 install -d -m 755 /etc/dconf/profile /etc/dconf/db/local.d

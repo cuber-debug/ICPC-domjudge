@@ -1,0 +1,12 @@
+[Unit]
+Description=Resize the guest screen to the viewer window
+After=local-fs.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /usr/local/lib/qoj-fitd.py
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
