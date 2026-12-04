@@ -111,6 +111,9 @@ def main() -> None:
             and "qoj_problem_map().get(letter)" in judge and 'DJ_STALE", "3"' in judge
             and "tpl.format(cid=int(cid), penalty=1200)" in judge,
             "QOJ problem IDs must survive workspace imports and bridge verdicts must not wait fifteen minutes")
+    require("sc.pending_public=1, sc.pending_restricted=1" in judge
+            and "UPDATE scorecache sc JOIN submission" in judge,
+            "QOJ judge bridge must mark active submissions pending in both scoreboards")
     require("submit-all-wave" not in mkws, "unsafe bulk submit task remains")
 
     rootfs = (ROOT / "rootfs.sh").read_text(encoding="utf-8")

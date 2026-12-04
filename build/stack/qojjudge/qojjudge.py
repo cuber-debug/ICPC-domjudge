@@ -131,6 +131,12 @@ def claim_job():
     if out:
         jid, submitid, probid, langid = out.split("\t")
         query("UPDATE judging SET starttime=UNIX_TIMESTAMP() WHERE judgingid=%s;" % int(jid))
+        query(
+            "UPDATE scorecache sc JOIN submission s ON s.submitid=%d "
+            "SET sc.pending_public=1, sc.pending_restricted=1 "
+            "WHERE sc.cid=%d AND sc.teamid=s.teamid AND sc.probid=s.probid;"
+            % (int(submitid), DJ_CID)
+        )
         return int(jid), int(submitid), int(probid), langid.strip()
 
     # 2. a submission that has no judging row yet
@@ -148,6 +154,14 @@ def claim_job():
         "VALUES (%d, %d, UNIX_TIMESTAMP(), 1, 0, 0, 0, UUID()); SELECT LAST_INSERT_ID();"
         % (DJ_CID, int(submitid))
     ).strip()
+    # DOMjudge scoreboards read scorecache. Mark both views pending as soon as
+    # the bridge claims the submission; finish() recomputes the final values.
+    query(
+        "UPDATE scorecache sc JOIN submission s ON s.submitid=%d "
+        "SET sc.pending_public=1, sc.pending_restricted=1 "
+        "WHERE sc.cid=%d AND sc.teamid=s.teamid AND sc.probid=s.probid;"
+        % (int(submitid), DJ_CID)
+    )
     return int(new.split("\n")[-1]), int(submitid), int(probid), langid.strip()
 
 
