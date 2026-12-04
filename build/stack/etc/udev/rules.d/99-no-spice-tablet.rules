@@ -1,0 +1,5 @@
+# The contest desktop is driven through VNC + virtio-tablet only.  libinput
+# otherwise adds the SPICE agent tablet and the emulated PS/2 mouse as extra
+# pointers, which makes the VNC cursor jump between devices.
+SUBSYSTEM=="input", ATTRS{name}=="spice vdagent tablet", ENV{LIBINPUT_IGNORE_DEVICE}="1"
+SUBSYSTEM=="input", ATTRS{name}=="ImExPS/2 Generic Explorer Mouse", ENV{LIBINPUT_IGNORE_DEVICE}="1"

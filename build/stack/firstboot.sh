@@ -86,4 +86,30 @@ for u in qojconsole qojjudge qojreplay.timer qojofficial.timer qojbackup.timer; 
   systemctl enable "$u" 2>/dev/null || true
 done
 chown -R "$USER_NAME:$USER_NAME" "/home/$USER_NAME/.qojenv"
+
+# One pointer only: drop the SPICE agent tablet and the emulated PS/2 mouse from
+# libinput, otherwise the VNC cursor jumps between three devices.
+install -m 644 "$HERE/etc/udev/rules.d/99-no-spice-tablet.rules" /etc/udev/rules.d/99-no-spice-tablet.rules
+udevadm control --reload-rules 2>/dev/null || true
+
+# Desktop responsiveness: VNC redraws every frame the compositor produces, so
+# animations and desktop indexing are pure latency here.  These writes are user
+# dconf values and survive the first login.
+gsettings_user() {
+  runuser -l "$USER_NAME" -c "dbus-run-session -- gsettings set $1 $2 $3" >/dev/null 2>&1 || true
+}
+gsettings_user org.gnome.desktop.interface enable-animations false
+gsettings_user org.gnome.desktop.interface clock-show-seconds false
+gsettings_user org.gnome.desktop.session idle-delay 0
+gsettings_user org.gnome.desktop.screensaver idle-activation-enabled false
+gsettings_user org.gnome.desktop.screensaver lock-enabled false
+gsettings_user org.gnome.shell.extensions.dash-to-dock autohide false
+gsettings_user org.gnome.mutter check-alive-timeout 20000
+# Tracker/thumbnail indexing keeps the CPU busy right after boot, exactly when a
+# contestant drags the pointer for the first time.
+for unit in tracker-miner-fs-3 tracker-miner-rss-3 tracker-extract-3 \
+            gnome-software.service packagekit.service unattended-upgrades.service; do
+  systemctl disable --now "$unit" 2>/dev/null || true
+  systemctl mask "$unit" 2>/dev/null || true
+done
 echo "stack installed"
