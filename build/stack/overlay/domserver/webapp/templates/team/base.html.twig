@@ -126,7 +126,10 @@ table.scoreboard .qoj-pending-bridge{min-height:inherit !important;box-sizing:in
     return labels;
   }
   function paintPending() {
-    if (publicRowReady) return;
+    // Team score data is mirrored from /public as one authoritative row.
+    // Never manufacture local pending cells: batched submissions otherwise
+    // alternate between this fallback and the mirrored real attempt counts.
+    return;
     var labels = pendingLabels();
     var table = document.querySelector('table.scoreboard');
     if (!table) return;
