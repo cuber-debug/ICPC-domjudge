@@ -201,7 +201,9 @@
                     <span class="forceWidth">
                         {% if score.team.category is not null %}
                             <span class="badge badge-warning" style="margin-right: 2em; font-weight: normal;">
-                            {% set _cn = score.team.category.name %}{{ _cn == 'official' ? '正式' : (_cn == 'unofficial' ? '打星' : _cn) }}
+                            {% set _cn = score.team.category.name %}
+                            {% set _cid = score.team.category.categoryid %}
+                            {{ _cid == 3 ? '正式' : (_cid == 4 ? '打星' : (_cn == 'official' ? '正式' : (_cn == 'unofficial' ? '打星' : _cn))) }}
                         </span>
                         {% endif %}
                         {{ score.team.effectiveName }}
