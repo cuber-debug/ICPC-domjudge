@@ -126,7 +126,7 @@
         {% if score.team.category.sortorder != previousSortOrder %}
             {% if previousSortOrder != -1 %}
                 {# Output summary of previous sort order #}
-                {% include 'partials/scoreboard_summary.html.twig' with {sortOrder: previousSortOrder} %}
+                {% include 'partials/scoreboard_summary.html.twig' with {sortOrder: previousSortOrder, qojFirstAcTimes: qojFirstAcTimes} %}
             {% endif %}
             {% set classes = classes | merge(['sortorderswitch']) %}
             {% set previousSortOrder = score.team.category.sortorder %}
@@ -294,7 +294,7 @@
                     {% endif %}
 
                     <td class="score_cell">
-                        {% if numSubmissions != '0' %}
+                        {% if numSubmissions != '0' or matrixItem.numSubmissionsPending > 0 %}
                             <a {% if link %}href="{{ link }}"{% endif %}>
                                 <div class="{{ scoreCssClass }}">
                                     {% if matrixItem.isCorrect %}{{ time }}{% else %}&nbsp;{% endif %}
@@ -315,7 +315,7 @@
     {% endfor %}
 
     {# Output summary of last sort order #}
-    {% include 'partials/scoreboard_summary.html.twig' with {sortOrder: previousSortOrder} %}
+    {% include 'partials/scoreboard_summary.html.twig' with {sortOrder: previousSortOrder, qojFirstAcTimes: qojFirstAcTimes} %}
     </tbody>
 </table>
 

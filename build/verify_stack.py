@@ -206,6 +206,8 @@ def main() -> None:
             and "!box.classList.contains('qoj-pending-bridge')" in team_base
             and "elseif matrixItem.numSubmissionsPending > 0" in scoreboard_table
             and "score_incorrect score_pending" in scoreboard_table
+            and "or matrixItem.numSubmissionsPending > 0" in scoreboard_table
+            and "qojFirstAcTimes: qojFirstAcTimes" in scoreboard_table
             and "score_incorrect.score_pending" in scoreboard_page
             and "elseif showPending and matrixItem.numSubmissionsPending > 0" not in scoreboard_table,
             "pending scoreboard cells must retain native geometry and be purple regardless of count visibility")
