@@ -173,13 +173,11 @@ def main() -> None:
     files = [p for p in overlays if p.is_file()]
     require(len(files) == 9, f"expected 9 DOMjudge overlay files, found {len(files)}")
     scoreboard = text("overlay/domserver/webapp/templates/partials/scoreboard_table.html.twig")
-    require("qojMedalMode = app.request.query.get('all') == '0'" in scoreboard
-            and "qojGoldCutoff" in scoreboard and "qojSilverCutoff" in scoreboard
-            and "qojBronzeCutoff" in scoreboard and "qojmedal-gold" in scoreboard
-            and "qojmedal-silver" in scoreboard and "qojmedal-bronze" in scoreboard
-            and "qojOfficialSeen" in scoreboard and "qojOfficialSourceRank" in scoreboard
-            and "qojOfficialRank <= qojGoldCutoff" in scoreboard,
-            "unstarred XCPC standings must apply 10/20/30 rank medal bands")
+    require("qojOfficialScores" not in scoreboard
+            and "qojmedal-gold" not in scoreboard
+            and "qojmedal-silver" not in scoreboard
+            and "qojmedal-bronze" not in scoreboard,
+            "server rendering must not flash speculative medal bands before database lookup")
     require("{{ score.rank }}" in scoreboard and "{{ loop.index }}" not in scoreboard,
             "team scoreboard must use each score's actual rank, not its one-row loop index")
     summary = text("overlay/domserver/webapp/templates/partials/scoreboard_summary.html.twig")
@@ -203,6 +201,7 @@ def main() -> None:
             and "fetch('/qoj-medal-bands.json'" in scoreboard_page
             and "new MutationObserver(schedule)" in scoreboard_page
             and "document.getElementById('team:' + teamid)" in scoreboard_page
+            and "qojOfficialScores" not in scoreboard
             and "def api_medal_bands()" in console
             and "team_category tc" in console
             and "/qoj-medal-bands.json" in nginx_domjudge,

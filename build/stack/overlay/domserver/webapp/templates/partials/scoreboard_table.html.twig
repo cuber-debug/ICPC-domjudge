@@ -19,21 +19,9 @@
 {% set scores = scoreboard.scores | filter(score => limitToTeams is null or score.team.teamid in limitToTeamIds) %}
 {% set problems = scoreboard.problems %}
 {% set medalsEnabled = contest.medalsEnabled %}
-{# XCPC standings: when starred teams are hidden (all=0), award the
-   visible official field 10% gold, next 20% silver, next 30% bronze.
-   Comparing scoreboard rank to the cutoffs deliberately retains every tie
-   at a boundary. Showing stars restores neutral rank cells. #}
-{% set qojMedalMode = app.request.query.get('all') == '0' %}
-{% set qojOfficialScores = scores | filter(score => score.team.category is not null and score.team.category.name == 'official') %}
-{% set qojOfficialCount = qojOfficialScores | length %}
-{% set qojGoldCutoff = (qojOfficialCount * 0.10) | round(0, 'ceil') %}
-{% set qojSilverCutoff = (qojOfficialCount * 0.30) | round(0, 'ceil') %}
-{% set qojBronzeCutoff = (qojOfficialCount * 0.60) | round(0, 'ceil') %}
-{# score.rank can include hidden starred teams. Track the official-only ordinal
-   rank so 10/20/30 medals use the displayed regional field and retain ties. #}
-{% set qojOfficialSeen = 0 %}
-{% set qojOfficialRank = 0 %}
-{% set qojOfficialSourceRank = -1 %}
+{# Medal colors are applied after render by qoj-medal-bands, using the
+   authoritative current-contest database endpoint. Never emit speculative
+   medal classes here, otherwise a refresh flashes a stale color band. #}
 
 {% if maxWidth > 0 %}
     <style>
@@ -128,20 +116,6 @@
         {% endif %}
 
         {% set medalColor = '' %}
-        {% if qojMedalMode and score.team.category is not null and score.team.category.name == 'official' %}
-            {% if score.rank != qojOfficialSourceRank %}
-                {% set qojOfficialRank = qojOfficialSeen + 1 %}
-                {% set qojOfficialSourceRank = score.rank %}
-            {% endif %}
-            {% set qojOfficialSeen = qojOfficialSeen + 1 %}
-            {% if qojOfficialRank <= qojGoldCutoff %}
-                {% set medalColor = 'qojmedal-gold' %}
-            {% elseif qojOfficialRank <= qojSilverCutoff %}
-                {% set medalColor = 'qojmedal-silver' %}
-            {% elseif qojOfficialRank <= qojBronzeCutoff %}
-                {% set medalColor = 'qojmedal-bronze' %}
-            {% endif %}
-        {% endif %}
 
         {# check whether this is us, otherwise use category colour #}
         {% if myTeamId is defined and myTeamId == score.team.teamid %}
