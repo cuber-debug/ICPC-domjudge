@@ -104,6 +104,8 @@ table.scoreboard .qoj-pending-bridge{min-height:inherit !important;box-sizing:in
 </style>
 <script id="qoj-pending-scoreboard-bridge">
 (function () {
+  // Once the authoritative public row is available, local guessing is retired.
+  var publicRowReady = false;
   function pendingLabels() {
     var labels = new Set();
     // AJAX fragments have changed table and state class names across DOMjudge
@@ -124,6 +126,7 @@ table.scoreboard .qoj-pending-bridge{min-height:inherit !important;box-sizing:in
     return labels;
   }
   function paintPending() {
+    if (publicRowReady) return;
     var labels = pendingLabels();
     var table = document.querySelector('table.scoreboard');
     if (!table) return;
@@ -173,6 +176,7 @@ table.scoreboard .qoj-pending-bridge{min-height:inherit !important;box-sizing:in
         if (!publicRow) return;
         // The public board is authoritative for every score, try count and
         // pending state. Mirror the whole local-team row, not one guessed cell.
+        publicRowReady = true;
         if (ownRow.innerHTML !== publicRow.innerHTML) {
           ownRow.className = publicRow.className;
           ownRow.innerHTML = publicRow.innerHTML;

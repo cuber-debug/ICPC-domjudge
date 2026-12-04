@@ -215,6 +215,9 @@ def main() -> None:
             and "'/public/scoreboard'" not in team_base
             and "ownRow.innerHTML = publicRow.innerHTML" in team_base
             and "authoritative for every score" in team_base
+            and "var publicRowReady = false" in team_base
+            and "if (publicRowReady) return;" in team_base
+            and "publicRowReady = true;" in team_base
             and ".score_incorrect.score_pending" in team_base
             and "labelsInHeader.indexOf(label)" in team_base
             and ".sol_pending, .sol_running" in team_base
