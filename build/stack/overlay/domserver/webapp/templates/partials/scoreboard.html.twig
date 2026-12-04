@@ -222,37 +222,28 @@ window.setTimeout(function () { window.location.reload(); }, 5000);
 
 <script id="qoj-medal-bands">
 (function () {
+  var medalBands = null;
+  var loadingBands = false;
+  function loadBands() {
+    if (loadingBands || medalBands !== null) return;
+    loadingBands = true;
+    fetch('/qoj-medal-bands.json', {cache: 'no-store'})
+      .then(function (response) { return response.ok ? response.json() : null; })
+      .then(function (data) { medalBands = data && data.medals ? data.medals : {}; applyMedals(); })
+      .catch(function () { medalBands = {}; })
+      .finally(function () { loadingBands = false; });
+  }
   function applyMedals() {
     var url = new URL(window.location.href);
-    var rows = document.querySelectorAll('table.scoreboard tbody tr');
-    if (!rows.length) return; // AJAX scoreboard has not inserted its rows yet.
     document.querySelectorAll('table.scoreboard td.scorepl').forEach(function (cell) {
       cell.classList.remove('qojmedal-gold', 'qojmedal-silver', 'qojmedal-bronze');
     });
     if (url.searchParams.get('all') !== '0') return;
-
-    var official = Array.prototype.filter.call(rows, function (row) {
-      var team = row.querySelector('td.scoretn');
-      return team && /正式|\bofficial\b/i.test((team.textContent || '').replace(/\s+/g, ' '));
-    });
-    if (!official.length) return; // wait for the AJAX body mutation below.
-
-    var gold = Math.ceil(official.length * 0.10);
-    var silver = Math.ceil(official.length * 0.30);
-    var bronze = Math.ceil(official.length * 0.60);
-    var seen = 0, groupStart = 0, previousRank = null;
-    official.forEach(function (row) {
-      var cell = row.querySelector('td.scorepl');
-      var rank = cell && parseInt((cell.textContent || '').trim(), 10);
-      if (!Number.isFinite(rank)) return;
-      if (rank !== previousRank) {
-        groupStart = seen + 1;
-        previousRank = rank;
-      }
-      seen += 1;
-      if (groupStart <= gold) cell.classList.add('qojmedal-gold');
-      else if (groupStart <= silver) cell.classList.add('qojmedal-silver');
-      else if (groupStart <= bronze) cell.classList.add('qojmedal-bronze');
+    if (medalBands === null) { loadBands(); return; }
+    Object.keys(medalBands).forEach(function (teamid) {
+      var row = document.getElementById('team:' + teamid);
+      var cell = row && row.querySelector('td.scorepl');
+      if (cell) cell.classList.add('qojmedal-' + medalBands[teamid]);
     });
   }
   var queued = false;

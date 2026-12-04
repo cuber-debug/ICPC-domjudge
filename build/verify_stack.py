@@ -200,9 +200,12 @@ def main() -> None:
             and 'url.searchParams.set("all", "0")' in scoreboard_page
             and 'id="qojstar-auto"' not in scoreboard_page
             and 'id="qoj-medal-bands"' in scoreboard_page
-            and "official.length * 0.10" in scoreboard_page
+            and "fetch('/qoj-medal-bands.json'" in scoreboard_page
             and "new MutationObserver(schedule)" in scoreboard_page
-            and "groupStart <= gold" in scoreboard_page,
+            and "document.getElementById('team:' + teamid)" in scoreboard_page
+            and "def api_medal_bands()" in console
+            and "team_category tc" in console
+            and "/qoj-medal-bands.json" in nginx_domjudge,
             "starred-team visibility and official medal bands must persist through navigation and refresh")
     require("td.scorepl.qojmedal-gold" in scoreboard_page and "td.scorepl.qojmedal-silver" in scoreboard_page
             and "td.scorepl.qojmedal-bronze" in scoreboard_page,

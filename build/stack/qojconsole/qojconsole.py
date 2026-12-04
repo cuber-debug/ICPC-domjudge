@@ -759,6 +759,56 @@ def api_first_ac():
     return response
 
 
+@app.route("/api/medal-bands.json")
+def api_medal_bands():
+    """Return dynamic official medal bands from current contestteam/rankcache."""
+    try:
+        cid = int(load_cfg().get("cid") or 0)
+    except (TypeError, ValueError):
+        cid = 0
+    rows = []
+    if cid > 0:
+        conn = db()
+        try:
+            with conn.cursor() as cur:
+                cur.execute("""SELECT ct.teamid, COALESCE(rc.points_public, 0),
+                                      COALESCE(rc.totaltime_public, 0)
+                               FROM contestteam ct
+                               JOIN team t ON t.teamid=ct.teamid
+                               JOIN team_category tc ON tc.categoryid=t.categoryid
+                               LEFT JOIN rankcache rc ON rc.cid=ct.cid AND rc.teamid=ct.teamid
+                               WHERE ct.cid=%s AND tc.name='official'
+                               ORDER BY rc.points_public DESC, rc.totaltime_public ASC, ct.teamid ASC""", (cid,))
+                rows = [(int(teamid), int(points), int(total))
+                        for teamid, points, total in cur.fetchall()]
+        finally:
+            conn.close()
+    total = len(rows)
+    gold = -(-total // 10)
+    silver = -(-(total * 3) // 10)
+    bronze = -(-(total * 6) // 10)
+    medals = {}
+    seen = 0
+    group_start = 0
+    previous_score = None
+    for teamid, points, penalty in rows:
+        score = (points, penalty)
+        if score != previous_score:
+            group_start = seen + 1
+            previous_score = score
+        seen += 1
+        if group_start <= gold:
+            medals[str(teamid)] = "gold"
+        elif group_start <= silver:
+            medals[str(teamid)] = "silver"
+        elif group_start <= bronze:
+            medals[str(teamid)] = "bronze"
+    response = jsonify({"cid": cid, "official_count": total, "cutoffs": {
+        "gold": gold, "silver": silver, "bronze": bronze}, "medals": medals})
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 @app.route("/api/official.js")
 def official_js():
     cfg = load_cfg()

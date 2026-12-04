@@ -21,6 +21,13 @@ server {
         expires off;
     }
 
+    # Dynamic medal bands are calculated from contestteam/rankcache, not Twig rows.
+    location = /qoj-medal-bands.json {
+        proxy_pass http://127.0.0.1:8090/api/medal-bands.json;
+        add_header Cache-Control "no-store, no-cache, must-revalidate" always;
+        expires off;
+    }
+
     location = /qoj-status.js {
         proxy_pass http://127.0.0.1:8090/api/official.js;
         proxy_set_header Host $host;
