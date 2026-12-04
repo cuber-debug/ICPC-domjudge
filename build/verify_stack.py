@@ -266,9 +266,11 @@ def main() -> None:
             "installer must promptly fall back to stalled-transfer-aware curl downloads")
     require("-machine q35,accel=whpx:tcg" in installer and "-accel whpx:tcg" not in installer,
             "installer must emit valid QEMU accelerator fallback syntax")
-    require("-device VGA,vgamem_mb=64 -device virtio-tablet-pci -vnc 127.0.0.1:0" in installer
+    require("-device VGA,vgamem_mb=128 -device virtio-tablet-pci -vnc 127.0.0.1:0" in installer
             and "virtio-vga-gl" not in installer and "-display gtk" not in installer,
             "installer must use a loopback VNC display path with enough framebuffer for dynamic resizing")
+    require("qemu-vdagent,id=vd0,name=vdagent,clipboard=on,mouse=off" in installer,
+            "installer must keep the SPICE agent off the pointer device so VNC sees one cursor")
     require("-PreferredEncoding Tight -AutoSelect=0 -FullColor=1 -QualityLevel=9" in installer
             and "-CustomCompressLevel=1 -CompressLevel=1" in installer
             and "-AlwaysCursor=0" in installer and "-RemoteResize=1" in installer
@@ -277,8 +279,14 @@ def main() -> None:
             "installer must use a sharp responsive VNC view without duplicate cursors or inaccessible fullscreen")
     require("hostfwd=tcp:127.0.0.1:18080-:80,hostfwd=tcp:127.0.0.1:18022-:22,hostfwd=tcp:127.0.0.1:18090-:8091" in installer,
             "installer must expose HTTP, SSH and console only on host loopback")
-    require("-cpu qemu64 -smp 6 -m 8192 -no-reboot" in installer,
-            "installer must use the sustained WHPX-compatible CPU model, avoid reset hangs, and allocate 6 vCPU / 8 GB")
+    require("-cpu qemu64,+ssse3,+sse4.1,+sse4.2,+popcnt -smp 6 -m 8192 -no-reboot" in installer,
+            "installer must expose vectored CPU features WHPX accepts, avoid reset hangs, and allocate 6 vCPU / 8 GB")
+    require("def probe_size(url: str)" in installer and "def parallel_download(" in installer
+            and "ThreadPoolExecutor" in installer and ".c{index}.part" in installer
+            and 'server stopped honouring Range' in installer,
+            "installer must pull large image parts over parallel ranged requests")
+    require('os.environ.get("ICPC_HOME")' in installer,
+            "installer must allow an alternate install root for clean-room testing")
     require("def require_whpx()" in installer and "WHPX hardware acceleration is unavailable" in installer,
             "installer must reject software-emulated QEMU before downloading the image")
     require("Stage 1/8" in installer and "Stage 8/8" in installer and "root.after(0" in installer,

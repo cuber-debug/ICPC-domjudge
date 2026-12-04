@@ -13,18 +13,23 @@ import hashlib
 import json
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
 import threading
 import tkinter as tk
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tkinter import ttk
 from urllib.error import URLError
-from urllib.request import Request, urlopen
+from urllib.request import Request, ProxyHandler, build_opener, urlopen
 
 APP = "ICPC Local"
-ROOT = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData/Local")) / "ICPC-Local"
+# ICPC_HOME overrides the install root so a release can be rehearsed in an empty
+# directory without touching the machine's real contest install.
+ROOT = Path(os.environ.get("ICPC_HOME") or (
+    Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData/Local")) / "ICPC-Local"))
 IMAGES = ROOT / "images"
 QEMU_DIR = ROOT / "qemu"
 VNC_VIEWER = ROOT / "vncviewer64.exe"
@@ -33,6 +38,70 @@ MANIFEST_URL = os.environ.get(
     "https://github.com/cuber-debug/ICPC-domjudge/releases/latest/download/release.json",
 )
 CHUNK = 1 << 20
+# Networks that cannot reach GitHub directly are the norm in contest rooms; the
+# installer therefore follows the Windows proxy settings instead of only the
+# environment, and falls back to a locally running client (Clash/v2ray style).
+PROXY_PORTS = ("127.0.0.1:7890", "127.0.0.1:7897", "127.0.0.1:10809", "127.0.0.1:1080")
+_PROXY: str | None = None
+_PROXY_READY = False
+_OPENER = None
+
+
+def _port_open(address: str) -> bool:
+    host, _, port = address.rpartition(":")
+    try:
+        with socket.create_connection((host, int(port)), timeout=0.4):
+            return True
+    except OSError:
+        return False
+
+
+def system_proxy() -> str | None:
+    """Return the proxy URL the installer should tunnel through, if any."""
+    global _PROXY, _PROXY_READY
+    if _PROXY_READY:
+        return _PROXY
+    _PROXY_READY = True
+    for name in ("HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy"):
+        value = (os.environ.get(name) or "").strip()
+        if value and "socks" not in value:
+            _PROXY = value
+            return _PROXY
+    if os.name == "nt":
+        try:
+            import winreg
+
+            with winreg.OpenKey(
+                    winreg.HKEY_CURRENT_USER,
+                    r"Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings") as key:
+                enabled, _ = winreg.QueryValueEx(key, "ProxyEnable")
+                server, _ = winreg.QueryValueEx(key, "ProxyServer")
+            if enabled and server:
+                server = server.split(";")[0].split("=")[-1].strip()
+                if server and "socks" not in server:
+                    _PROXY = server if "://" in server else "http://" + server
+                    return _PROXY
+        except OSError:
+            pass
+        for candidate in PROXY_PORTS:
+            if _port_open(candidate):
+                _PROXY = "http://" + candidate
+                return _PROXY
+    return None
+
+
+def opener():
+    global _OPENER
+    if _OPENER is None:
+        proxy = system_proxy()
+        if proxy:
+            log(f"using proxy {proxy}")
+        _OPENER = build_opener(ProxyHandler({"http": proxy, "https": proxy} if proxy else {}))
+    return _OPENER
+
+
+def open_url(request, timeout=60):
+    return opener().open(request, timeout=timeout)
 
 
 def log(msg: str) -> None:
@@ -53,12 +122,19 @@ def curl_resume(url: str, part: Path) -> bool:
     if not curl:
         return False
     log(f"{part.name}: switching to curl resumable download")
-    return subprocess.run([
+    cmd = [
         curl, "--fail", "--location", "--continue-at", "-", "--retry", "100",
         "--retry-all-errors", "--retry-delay", "1", "--connect-timeout", "30",
         # Abort a connection that makes no useful progress so curl can resume it.
         "--speed-limit", "1024", "--speed-time", "60", "--output", str(part), url,
-    ], check=False).returncode == 0
+    ]
+    proxy = system_proxy()
+    env = dict(os.environ)
+    if proxy:
+        cmd[-1:-1] = ["--proxy", proxy]
+        env["HTTPS_PROXY"] = env["https_proxy"] = proxy
+        env["HTTP_PROXY"] = env["http_proxy"] = proxy
+    return subprocess.run(cmd, check=False, env=env).returncode == 0
 
 
 def download(url: str, dest: Path, want: str | None, progress=None, _attempt: int = 0) -> Path:
@@ -77,7 +153,7 @@ def download(url: str, dest: Path, want: str | None, progress=None, _attempt: in
     if have:
         req.add_header("Range", f"bytes={have}-")
     try:
-        with urlopen(req, timeout=60) as r:
+        with open_url(req, timeout=60) as r:
             # Some release/CDN redirects ignore Range and return the whole asset.
             # Starting over is safer than appending a complete response to a partial file.
             if have and r.getcode() != 206:
@@ -118,6 +194,96 @@ def download(url: str, dest: Path, want: str | None, progress=None, _attempt: in
             return download(url, dest, want, progress, _attempt + 1)
         raise RuntimeError(f"{dest.name}: sha256 mismatch")
     part.replace(dest)
+    return dest
+
+
+def probe_size(url: str) -> tuple[int, bool]:
+    """Return (total bytes, server honours byte ranges)."""
+    req = Request(url, headers={"User-Agent": "icpc-local-installer", "Range": "bytes=0-0"})
+    try:
+        with open_url(req, timeout=60) as r:
+            content_range = r.headers.get("Content-Range") or ""
+            if "/" in content_range:
+                total = int(content_range.rsplit("/", 1)[-1] or 0)
+            else:
+                total = int(r.headers.get("Content-Length") or 0)
+            return total, r.getcode() == 206 and total > 0
+    except (OSError, URLError):
+        return 0, False
+
+
+def parallel_download(url: str, dest: Path, want: str | None, progress=None,
+                      workers: int = 8) -> Path | None:
+    """Fetch one big release asset over several connections.
+
+    GitHub's CDN throttles a single connection hard, which is what makes the
+    multi-gigabyte disk image crawl from some networks.  Eight ranged
+    connections saturate the link instead, and the assembled file is still
+    hashed before anything trusts it.
+    """
+    total, ranged = probe_size(url)
+    if not ranged or total < (32 << 20):
+        return None
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if dest.exists() and want and sha256(dest) == want:
+        log(f"cached  {dest.name}")
+        return dest
+    step = -(-total // workers)
+    spans = [(i, i * step, min(total, (i + 1) * step) - 1) for i in range(workers)]
+    spans = [s for s in spans if s[1] <= s[2]]
+    lock = threading.Lock()
+    done = [0]
+
+    def chunk_path(index: int) -> Path:
+        return dest.with_suffix(dest.suffix + f".c{index}.part")
+
+    def fetch(span: tuple[int, int, int]) -> None:
+        index, start, end = span
+        chunk = chunk_path(index)
+        need = end - start + 1
+        if chunk.exists() and chunk.stat().st_size == need:
+            with lock:
+                done[0] += need
+            return
+        have = chunk.stat().st_size if chunk.exists() else 0
+        headers = {"User-Agent": "icpc-local-installer",
+                   "Range": f"bytes={start + have}-{end}"}
+        with open_url(Request(url, headers=headers), timeout=60) as r:
+            if r.getcode() != 206:
+                raise OSError("server stopped honouring Range")
+            with chunk.open("ab" if have else "wb") as f:
+                while True:
+                    block = r.read(CHUNK)
+                    if not block:
+                        break
+                    f.write(block)
+                    have += len(block)
+                    with lock:
+                        done[0] += len(block)
+                        if progress:
+                            progress(min(done[0], total), total)
+        if chunk.stat().st_size != need:
+            raise OSError(f"chunk {index} is short")
+
+    try:
+        with ThreadPoolExecutor(max_workers=len(spans)) as pool:
+            list(pool.map(fetch, spans))
+        part = dest.with_suffix(dest.suffix + ".part")
+        with part.open("wb") as out:
+            for span in spans:
+                with chunk_path(span[0]).open("rb") as src:
+                    shutil.copyfileobj(src, out, CHUNK)
+        if want and sha256(part) != want:
+            part.unlink(missing_ok=True)
+            raise OSError("sha256 mismatch after parallel download")
+        part.replace(dest)
+    except Exception as exc:  # noqa: BLE001 - fall back to the single-stream path
+        log(f"{dest.name}: parallel download failed ({exc}); falling back")
+        return None
+    finally:
+        for span in spans:
+            chunk_path(span[0]).unlink(missing_ok=True)
+    log(f"downloaded {dest.name} over {len(spans)} connections")
     return dest
 
 
@@ -213,13 +379,19 @@ def shortcut() -> None:
         f'set "Q={QEMU_DIR}\\qemu-system-x86_64.exe"\r\n'
         f'set "V={VNC_VIEWER}"\r\n'
         f'set "D={IMAGES}"\r\n'
-        'start "ICPC Local QEMU" /b "%Q%" -machine q35,accel=whpx:tcg -cpu qemu64 -smp 6 -m 8192 -no-reboot '
+        # qemu64 alone has no SSE4, which makes the guest desktop feel slow; the
+        # extra flags are the widest set WHPX accepts (-cpu host/max abort with
+        # "WHPX: Unexpected VP exit code 4").
+        'start "ICPC Local QEMU" /b "%Q%" -machine q35,accel=whpx:tcg -cpu qemu64,+ssse3,+sse4.1,+sse4.2,+popcnt -smp 6 -m 8192 -no-reboot '
         '-kernel "%D%\\vmlinuz" -initrd "%D%\\initrd.img" '
         '-append "root=/dev/vda rw console=tty0" '
         '-drive file="%D%\\\\icpc.qcow2",if=virtio,format=qcow2,cache=writeback '
-        "-device VGA,vgamem_mb=64 -device virtio-tablet-pci -vnc 127.0.0.1:0 "
+        "-device VGA,vgamem_mb=128 -device virtio-tablet-pci -vnc 127.0.0.1:0 "
         "-netdev user,id=n0,hostfwd=tcp:127.0.0.1:18080-:80,hostfwd=tcp:127.0.0.1:18022-:22,hostfwd=tcp:127.0.0.1:18090-:8091 -device virtio-net-pci,netdev=n0 "
-        "-device virtio-serial-pci -chardev qemu-vdagent,id=vd0,name=vdagent,clipboard=on "
+        # mouse=off stops the SPICE agent from registering a second, relative
+        # pointer beside virtio-tablet; two pointers make the VNC cursor feel
+        # laggy and let the guest jump the cursor back between frames.
+        "-device virtio-serial-pci -chardev qemu-vdagent,id=vd0,name=vdagent,clipboard=on,mouse=off "
         "-device virtserialport,chardev=vd0,name=com.redhat.spice.0\r\n"
         "timeout /t 2 /nobreak >nul\r\n"
         'start "ICPC Local" "%V%" -PreferredEncoding Tight -AutoSelect=0 -FullColor=1 -QualityLevel=9 -CustomCompressLevel=1 -CompressLevel=1 -PointerEventInterval=0 -AlwaysCursor=0 -CursorType System -RemoteResize=1 -Scaling=Auto -MenuKey F12 -FullScreen=0 -Maximize=1 127.0.0.1:5900\r\n',
@@ -237,17 +409,17 @@ def shortcut() -> None:
 def fetch_manifest() -> dict:
     """Fetch the release manifest, with an API fallback for stale `latest` redirects."""
     try:
-        with urlopen(Request(MANIFEST_URL, headers={"User-Agent": "icpc-local"}), timeout=30) as r:
+        with open_url(Request(MANIFEST_URL, headers={"User-Agent": "icpc-local"}), timeout=30) as r:
             return json.load(r)
     except (OSError, URLError) as primary:
         # GitHub can briefly return 404 for releases/latest/download right after publish.
         # The Releases API names the concrete release asset without relying on that alias.
         api = "https://api.github.com/repos/cuber-debug/ICPC-domjudge/releases/latest"
         try:
-            with urlopen(Request(api, headers={"User-Agent": "icpc-local"}), timeout=30) as r:
+            with open_url(Request(api, headers={"User-Agent": "icpc-local"}), timeout=30) as r:
                 release = json.load(r)
             asset = next(a for a in release.get("assets", []) if a.get("name") == "release.json")
-            with urlopen(Request(asset["browser_download_url"], headers={"User-Agent": "icpc-local"}), timeout=30) as r:
+            with open_url(Request(asset["browser_download_url"], headers={"User-Agent": "icpc-local"}), timeout=30) as r:
                 return json.load(r)
         except (OSError, URLError, StopIteration) as fallback:
             raise RuntimeError(f"manifest unavailable ({primary}; API fallback: {fallback})") from fallback
@@ -288,8 +460,11 @@ def run(manifest: dict, bar: ttk.Progressbar, label: tk.Label) -> None:
             if not isinstance(meta, dict) or not meta.get("url") or not meta.get("sha256"):
                 raise RuntimeError(f"manifest asset {name} is missing URL or sha256")
             stage(f"Stage 5/8 — {name} ({index}/{len(asset_items)}, starting)")
-            download(meta["url"], IMAGES / name, meta["sha256"],
-                     make_progress(name, index, len(asset_items)))
+            parallel_download(meta["url"], IMAGES / name, meta["sha256"],
+                              make_progress(name, index, len(asset_items)))
+            if not (IMAGES / name).exists():
+                download(meta["url"], IMAGES / name, meta["sha256"],
+                         make_progress(name, index, len(asset_items)))
 
         stage("Stage 6/8 — assembling verified disk image")
         parts = [IMAGES / n for n in manifest["parts"]]
