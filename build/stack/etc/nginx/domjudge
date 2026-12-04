@@ -14,6 +14,17 @@ server {
         expires off;
     }
 
+    # Every qoj-*.json endpoint is proxied through one prefix rule.  Exact-name
+    # locations kept being forgotten (a missing one answers with DOMjudge's HTML
+    # 404, which looks like an empty board), and a prefix cannot be shadowed by
+    # `location /`.
+    location ^~ /qoj-json/ {
+        proxy_pass http://127.0.0.1:8090/api/;
+        proxy_set_header Host $host;
+        add_header Cache-Control "no-store, no-cache, must-revalidate" always;
+        expires off;
+    }
+
     # Summary first-AC values come from scorecache, not replay display matrix.
     location = /qoj-first-ac.json {
         proxy_pass http://127.0.0.1:8090/api/first-ac.json;

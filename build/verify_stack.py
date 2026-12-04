@@ -217,13 +217,13 @@ def main() -> None:
             and 'url.searchParams.set("all", "0")' in scoreboard_page
             and 'id="qojstar-auto"' not in scoreboard_page
             and 'id="qoj-medal-bands"' in scoreboard_page
-            and "fetch('/qoj-medal-bands.json'" in scoreboard_page
+            and "fetch('/qoj-json/medal-bands.json'" in scoreboard_page
             and "new MutationObserver(schedule)" in scoreboard_page
             and "document.getElementById('team:' + teamid)" in scoreboard_page
             and "qojOfficialScores" not in scoreboard
             and "def api_medal_bands()" in console
             and "team_category tc" in console
-            and "/qoj-medal-bands.json" in nginx_domjudge,
+            and "/qoj-json/" in nginx_domjudge,
             "starred-team visibility and official medal bands must persist through navigation and refresh")
     require("td.scorepl.qojmedal-gold" in scoreboard_page and "td.scorepl.qojmedal-silver" in scoreboard_page
             and "td.scorepl.qojmedal-bronze" in scoreboard_page,
@@ -232,6 +232,13 @@ def main() -> None:
     require("qoj-submission-auto-refresh" in team_index and "enableRefresh(window.location.pathname" in team_index,
             "team submissions must refresh verdicts automatically")
     team_base = text("overlay/domserver/webapp/templates/team/base.html.twig")
+    nginx_site = text("etc/nginx/domjudge")
+    require("location ^~ /qoj-json/" in nginx_site
+            and "/qoj-json/starred.json" in text("overlay/domserver/webapp/templates/base.html.twig"),
+            "one prefix rule must carry every qoj-* json endpoint")
+    xcpcio = text("qojmirror/xcpcio.py")
+    require("_cat = 4" not in xcpcio and "without a problem" in xcpcio,
+            "seeding must not split the scoreboard or drop runs silently")
     require("filterMenu" not in team_base and "function label()" in team_base
             and team_base.count("})();") >= 2,
             "the scoreboard filter label script must stay syntactically whole")

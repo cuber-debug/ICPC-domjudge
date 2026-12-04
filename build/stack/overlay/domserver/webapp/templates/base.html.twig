@@ -90,7 +90,7 @@
           }
         }
         function load() {
-          fetch('/qoj-starred.json', { credentials: 'same-origin' })
+          fetch('/qoj-json/starred.json', { credentials: 'same-origin' })
             .then(function (r) { return r.ok ? r.json() : {}; })
             .then(function (d) { paint(d.teams || {}); })
             .catch(function () {});

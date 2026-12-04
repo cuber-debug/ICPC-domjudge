@@ -379,13 +379,17 @@ def push(cid, dj_cid, due_start=None, due=True):
                 # group=official is official. Never infer this from the URL,
                 # cached meta, or an old category on the DOMjudge side.
                 _groups = {g.strip().lower() for g in (_grp or "").split(",") if g.strip()}
+                # One scoreboard: DOMjudge draws a separate table, rank column and
+                # SUMMARY per category, so putting stars in category 4 splits the
+                # ranking in two.  Everything goes to the official category and the
+                # starring is rendered as a badge from xcp_team.groups instead.
+                _cat = 3
                 if "unofficial" in _groups:
-                    _cat = 4
-                elif "official" in _groups:
-                    _cat = 3
-                else:
-                    print("team has no recognized XCPC.io group; category unchanged:", _tid, _nm, _grp)
-                    continue
+                    pass                      # starred: badge only, same table
+                elif "official" not in _groups:
+                    # No group in the source is not a reason to drop the team: that
+                    # used to lose the team *and* every run it made, silently.
+                    print("team has no XCPC.io group, treating as official:", _tid, _nm)
                 _ext = "xcp:" + _tid
                 cur.execute("UPDATE team SET name=%s, display_name=%s, categoryid=%s "
                             "WHERE externalid=%s", (_disp, _disp, _cat, _ext))
@@ -449,6 +453,8 @@ def push(cid, dj_cid, due_start=None, due=True):
 
             made = 0
             not_due = 0
+            no_team = 0
+            no_problem = 0
             run_occurrences = {}
             for team_id, problem, status, lang, ms in runs:
                 # A local replay must never reveal source submissions early.
@@ -457,7 +463,14 @@ def push(cid, dj_cid, due_start=None, due=True):
                     continue
                 t = dj_teams.get(str(team_id))
                 probid = probs.get(pmap.get(str(problem), str(problem)))
-                if t is None or probid is None:
+                if t is None:
+                    no_team += 1
+                    continue
+                if probid is None:
+                    # Problem labels come from the source config, the contest's
+                    # problems from the QOJ import; a mismatch here used to drop
+                    # every run on that problem without a word.
+                    no_problem += 1
                     continue
                 langid = langs.get((lang or "C++").upper()[:16]) or next(iter(langs.values()))
                 verdict = VERDICT.get(status, "wrong-answer")
@@ -490,8 +503,9 @@ def push(cid, dj_cid, due_start=None, due=True):
             c.commit()
     finally:
         c.close()
-    print("pushed %d runs into contest %s from xcp %s; %d still scheduled" %
-          (made, dj_cid, cid, not_due))
+    print("pushed %d runs into contest %s from xcp %s; %d still scheduled, "
+          "%d without a team, %d without a problem" %
+          (made, dj_cid, cid, not_due, no_team, no_problem))
     # 直接重算 scorecache/rankcache（DOMjudge 自带的 refresh-cache 在 300+ 队时会截断）
     try:
         tpl = open("/opt/qojmirror/recompute.sql.tpl", encoding="utf-8").read()

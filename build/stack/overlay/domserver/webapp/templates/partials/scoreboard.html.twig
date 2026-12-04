@@ -227,7 +227,7 @@ window.setTimeout(function () { window.location.reload(); }, 5000);
   function loadBands() {
     if (loadingBands || medalBands !== null) return;
     loadingBands = true;
-    fetch('/qoj-medal-bands.json', {cache: 'no-store'})
+    fetch('/qoj-json/medal-bands.json', {cache: 'no-store'})
       .then(function (response) { return response.ok ? response.json() : null; })
       .then(function (data) { medalBands = data && data.medals ? data.medals : {}; applyMedals(); })
       .catch(function () { medalBands = {}; })
