@@ -176,7 +176,9 @@ def main() -> None:
     require("qojMedalMode = app.request.query.get('all') == '0'" in scoreboard
             and "qojGoldCutoff" in scoreboard and "qojSilverCutoff" in scoreboard
             and "qojBronzeCutoff" in scoreboard and "qojmedal-gold" in scoreboard
-            and "qojmedal-silver" in scoreboard and "qojmedal-bronze" in scoreboard,
+            and "qojmedal-silver" in scoreboard and "qojmedal-bronze" in scoreboard
+            and "qojOfficialSeen" in scoreboard and "qojOfficialSourceRank" in scoreboard
+            and "qojOfficialRank <= qojGoldCutoff" in scoreboard,
             "unstarred XCPC standings must apply 10/20/30 rank medal bands")
     require("{{ score.rank }}" in scoreboard and "{{ loop.index }}" not in scoreboard,
             "team scoreboard must use each score's actual rank, not its one-row loop index")

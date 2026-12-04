@@ -29,6 +29,11 @@
 {% set qojGoldCutoff = (qojOfficialCount * 0.10) | round(0, 'ceil') %}
 {% set qojSilverCutoff = (qojOfficialCount * 0.30) | round(0, 'ceil') %}
 {% set qojBronzeCutoff = (qojOfficialCount * 0.60) | round(0, 'ceil') %}
+{# score.rank can include hidden starred teams. Track the official-only ordinal
+   rank so 10/20/30 medals use the displayed regional field and retain ties. #}
+{% set qojOfficialSeen = 0 %}
+{% set qojOfficialRank = 0 %}
+{% set qojOfficialSourceRank = -1 %}
 
 {% if maxWidth > 0 %}
     <style>
@@ -124,11 +129,16 @@
 
         {% set medalColor = '' %}
         {% if qojMedalMode and score.team.category is not null and score.team.category.name == 'official' %}
-            {% if score.rank <= qojGoldCutoff %}
+            {% if score.rank != qojOfficialSourceRank %}
+                {% set qojOfficialRank = qojOfficialSeen + 1 %}
+                {% set qojOfficialSourceRank = score.rank %}
+            {% endif %}
+            {% set qojOfficialSeen = qojOfficialSeen + 1 %}
+            {% if qojOfficialRank <= qojGoldCutoff %}
                 {% set medalColor = 'qojmedal-gold' %}
-            {% elseif score.rank <= qojSilverCutoff %}
+            {% elseif qojOfficialRank <= qojSilverCutoff %}
                 {% set medalColor = 'qojmedal-silver' %}
-            {% elseif score.rank <= qojBronzeCutoff %}
+            {% elseif qojOfficialRank <= qojBronzeCutoff %}
                 {% set medalColor = 'qojmedal-bronze' %}
             {% endif %}
         {% endif %}
