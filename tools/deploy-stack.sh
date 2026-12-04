@@ -114,6 +114,7 @@ https://raw.gitmirror.com/$REPO/$BRANCH"
   pull_from() {                        # $1 = base, mirrors repo layout into $WORK
     local base=$1 f
     for f in $MANIFEST; do
+      mkdir -p "$WORK/$(dirname "$f")" || return 1
       curl -fsS --connect-timeout 10 --max-time 120 "$base/$f" -o "$WORK/$f" 2>/dev/null || return 1
       [ -s "$WORK/$f" ] || return 1
     done
