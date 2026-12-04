@@ -18,19 +18,6 @@
 {% set hasDifferentCategoryColors = scoreboard.categoryColors(limitToTeamIds) %}
 {% set scores = scoreboard.scores | filter(score => limitToTeams is null or score.team.teamid in limitToTeamIds) %}
 {% set problems = scoreboard.problems %}
-{# Keep a contest-wide first-AC time per problem. The stock summary is grouped
-   by category and otherwise prints n/a for a group with no AC. #}
-{% set qojFirstAcTimes = {} %}
-{% for qojScore in scores %}
-    {% for qojProblem in problems %}
-        {% set qojMatrixItem = scoreboard.matrix[qojScore.team.teamid][qojProblem.probid] %}
-        {# Use only an actual solved score with a positive relative solve time.
-           This avoids inventing first-AC values from pending/incorrect matrix rows. #}
-        {% if qojMatrixItem.isCorrect == 1 and qojMatrixItem.time > 0 and (qojFirstAcTimes[qojProblem.probid] is not defined or qojMatrixItem.time < qojFirstAcTimes[qojProblem.probid]) %}
-            {% set qojFirstAcTimes = qojFirstAcTimes | merge({(qojProblem.probid): qojMatrixItem.time}) %}
-        {% endif %}
-    {% endfor %}
-{% endfor %}
 {% set medalsEnabled = contest.medalsEnabled %}
 {# XCPC standings: when starred teams are hidden (all=0), award the
    visible official field 10% gold, next 20% silver, next 30% bronze.
@@ -128,7 +115,7 @@
         {% if score.team.category.sortorder != previousSortOrder %}
             {% if previousSortOrder != -1 %}
                 {# Output summary of previous sort order #}
-                {% include 'partials/scoreboard_summary.html.twig' with {sortOrder: previousSortOrder, qojFirstAcTimes: qojFirstAcTimes} %}
+                {% include 'partials/scoreboard_summary.html.twig' with {sortOrder: previousSortOrder} %}
             {% endif %}
             {% set classes = classes | merge(['sortorderswitch']) %}
             {% set previousSortOrder = score.team.category.sortorder %}
@@ -317,7 +304,7 @@
     {% endfor %}
 
     {# Output summary of last sort order #}
-    {% include 'partials/scoreboard_summary.html.twig' with {sortOrder: previousSortOrder, qojFirstAcTimes: qojFirstAcTimes} %}
+    {% include 'partials/scoreboard_summary.html.twig' with {sortOrder: previousSortOrder} %}
     </tbody>
 </table>
 

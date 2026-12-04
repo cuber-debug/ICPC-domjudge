@@ -35,20 +35,28 @@
                             {{ summary.numSubmissionsPending[sortOrder] ?? 0 }}
                         </span><br/>
                         <i class="fas fa-clock fa-fw"></i>
-                        <span style="font-size:90%;" title="first solved">
-                            {% set qojFirstAcMinutes = summary.bestTimeInMinutes(sortOrder) %}
-                            {% if qojFirstAcMinutes is not null %}
-                                {{ qojFirstAcMinutes }}min
-                            {% elseif qojFirstAcTimes[problem.probid] is defined %}
-                                {# Matrix time is seconds; scoreTime formats it for scoreboard display. #}
-                                {{ qojFirstAcTimes[problem.probid] | scoreTime }}
-                            {% else %}
-                                n/a
-                            {% endif %}
-                        </span>
+                        <span class="qoj-first-ac" data-probid="{{ problem.probid }}" style="font-size:90%;" title="first solved">n/a</span>
                     </a>
                 </td>
             {% endfor %}
         </tr>
+        <script>
+        (function () {
+            function renderFirstAc() {
+                fetch('/qoj-first-ac.json', {credentials: 'same-origin', cache: 'no-store'})
+                    .then(function (r) { return r.ok ? r.json() : null; })
+                    .then(function (data) {
+                        if (!data || !data.first_ac_seconds) return;
+                        document.querySelectorAll('.qoj-first-ac[data-probid]').forEach(function (node) {
+                            var seconds = data.first_ac_seconds[String(node.dataset.probid)];
+                            // DOMjudge summary's native convention is whole contest minutes.
+                            node.textContent = (Number.isFinite(seconds) && seconds > 0)
+                                ? Math.floor(seconds / 60) + 'min' : 'n/a';
+                        });
+                    }).catch(function () { /* n/a is the truthful fallback */ });
+            }
+            renderFirstAc();
+        })();
+        </script>
     {% endif %}
 {% endif %}

@@ -734,6 +734,31 @@ def settings():
     return page("比赛设置", body)
 
 
+@app.route("/api/first-ac.json")
+def api_first_ac():
+    """Return authoritative first-AC seconds from the active score cache."""
+    try:
+        cid = int(load_cfg().get("cid") or 0)
+    except (TypeError, ValueError):
+        cid = 0
+    times = {}
+    if cid > 0:
+        conn = db()
+        try:
+            with conn.cursor() as cur:
+                cur.execute("""SELECT probid, MIN(solvetime_public)
+                               FROM scorecache
+                               WHERE cid=%s AND is_correct_public=1
+                                 AND solvetime_public>0
+                               GROUP BY probid""", (cid,))
+                times = {str(probid): int(seconds) for probid, seconds in cur.fetchall()}
+        finally:
+            conn.close()
+    response = jsonify({"cid": cid, "first_ac_seconds": times})
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 @app.route("/api/official.js")
 def official_js():
     cfg = load_cfg()

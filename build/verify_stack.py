@@ -181,9 +181,16 @@ def main() -> None:
     require("{{ score.rank }}" in scoreboard and "{{ loop.index }}" not in scoreboard,
             "team scoreboard must use each score's actual rank, not its one-row loop index")
     summary = text("overlay/domserver/webapp/templates/partials/scoreboard_summary.html.twig")
-    require("qojFirstAcTimes[problem.probid]" in summary and "| scoreTime" in summary
-            and "qojFirstAcMinutes" in summary and "{{ qojFirstAcMinutes }}min" in summary,
-            "scoreboard summary must format matrix seconds separately from real minute values")
+    require("qoj-first-ac.json" in summary and "qoj-first-ac" in summary
+            and "Math.floor(seconds / 60) + 'min'" in summary
+            and "n/a is the truthful fallback" in summary,
+            "scoreboard summary must render only authoritative scorecache first-AC minutes")
+    console = text("qojconsole/qojconsole.py")
+    nginx_domjudge = text("etc/nginx/domjudge")
+    require('def api_first_ac()' in console and 'MIN(solvetime_public)' in console
+            and 'is_correct_public=1' in console and 'first_ac_seconds' in console
+            and '/qoj-first-ac.json' in nginx_domjudge and '/api/first-ac.json' in nginx_domjudge,
+            "scorecache first-AC API must be exposed through DOMjudge nginx")
     scoreboard_page = text("overlay/domserver/webapp/templates/partials/scoreboard.html.twig")
     require('id="qojscoreboard-refresh"' in scoreboard_page and "window.location.reload()" in scoreboard_page,
             "public scoreboard must refresh after asynchronous replay and rankcache updates")
@@ -218,8 +225,7 @@ def main() -> None:
             and "elseif matrixItem.numSubmissionsPending > 0" in scoreboard_table
             and "score_incorrect score_pending" in scoreboard_table
             and "or matrixItem.numSubmissionsPending > 0" in scoreboard_table
-            and "qojFirstAcTimes: qojFirstAcTimes" in scoreboard_table
-            and "qojMatrixItem.isCorrect == 1 and qojMatrixItem.time > 0" in scoreboard_table
+            and "qojFirstAcTimes" not in scoreboard_table
             and "score_incorrect.score_pending" in scoreboard_page
             and "elseif showPending and matrixItem.numSubmissionsPending > 0" not in scoreboard_table,
             "pending scoreboard cells must retain native geometry and be purple regardless of count visibility")
