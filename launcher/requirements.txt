@@ -1,2 +1,0 @@
-# 仅标准库 + pyinstaller（tkinter 随 Python 提供）
-pyinstaller>=6.6
