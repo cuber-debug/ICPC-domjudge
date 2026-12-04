@@ -275,10 +275,13 @@ def main() -> None:
             "installer must use a loopback VNC display path with enough framebuffer for dynamic resizing")
     require("qemu-vdagent,id=vd0,name=vdagent,clipboard=on,mouse=off" in installer,
             "installer must keep the SPICE agent off the pointer device so VNC sees one cursor")
-    require("-PreferredEncoding Tight -AutoSelect=0 -FullColor=1 -QualityLevel=9" in installer
-            and "-CustomCompressLevel=1 -CompressLevel=1" in installer
+    require("-PreferredEncoding Tight -AutoSelect=0 -FullColor=1 -QualityLevel=7" in installer
+            and "-CustomCompressLevel=0 -CompressLevel=2 -PointerEventInterval=15" in installer
             and "-AlwaysCursor=1" in installer and "-RemoteResize=1" in installer
-            and "-Scaling=Auto" in installer and "-MenuKey F12" in installer
+            # TigerVNC 1.15 on Windows rejects -Scaling outright ("Unrecognized
+            # option"), and a rejected option during Start-Process means no window
+            # at all, so the launcher must not pass it; F12 menu handles scaling.
+            and "-Scaling" not in installer and "-MenuKey F12" in installer
             and "-FullScreen=0 -Maximize=1" in installer,
             "installer must use a sharp responsive VNC view without duplicate cursors or inaccessible fullscreen")
     require("hostfwd=tcp:127.0.0.1:18080-:80,hostfwd=tcp:127.0.0.1:18022-:22,hostfwd=tcp:127.0.0.1:18090-:8091" in installer,

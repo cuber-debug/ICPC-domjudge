@@ -327,6 +327,14 @@ def main():
         migrate()
         return
     once = "--once" in sys.argv
+    # DOMjudge refuses a submission for a problem without test data ("No testcases
+    # set for problem N"), and the imported QOJ problems have none: judging happens
+    # on qoj.ac, so a placeholder row is enough.  Migrating on every start keeps a
+    # freshly imported contest submittable without a manual step.
+    try:
+        migrate()
+    except Exception as exc:  # noqa: BLE001
+        log("migrate failed: %s" % exc)
     log("qojjudge started: domjudge contest %d -> qoj contest %d" % (DJ_CID, QOJ_CID))
     while True:
         try:

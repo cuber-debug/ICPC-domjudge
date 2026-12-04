@@ -170,6 +170,33 @@ def _team_id():
         conn.close()
 
 
+def activate_contest(cid):
+    """Make `cid` the only contest a team can see.
+
+    DOMjudge resolves "the current contest" as the first enabled contest whose
+    window contains now, so a running demo contest shadows the imported one and
+    the submit page lists the wrong problem set.  A single-contest machine keeps
+    exactly one enabled contest.
+    """
+    try:
+        cid = int(cid)
+    except (TypeError, ValueError):
+        return 0
+    if cid <= 0:
+        return 0
+    conn = db()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("UPDATE contest SET enabled=0 WHERE cid<>%s", (cid,))
+            cur.execute("UPDATE contest SET enabled=1 WHERE cid=%s", (cid,))
+            disabled = cur.rowcount
+        conn.commit()
+    finally:
+        conn.close()
+    print("activate_contest: enabled cid=%d (touched %d rows)" % (cid, disabled))
+    return cid
+
+
 def enroll_team_in_current_contest(teamid, cid=None):
     """Ensure the bound local team is visible and scored in the current contest."""
     if cid is None:
@@ -647,6 +674,7 @@ def settings():
                 # intact; never run xcpcio reset here because it deletes every
                 # submission in the contest.
                 n = clear_display(_ph)
+                activate_contest(_ph)
                 with open(SWITCH_LOG, "w", encoding="utf-8") as f:
                     f.write("initializing QOJ contest %d in DOMjudge contest %d (cleared %d mirrored submissions)\n"
                             % (new_cid, _ph, n))
