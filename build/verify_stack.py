@@ -179,6 +179,10 @@ def main() -> None:
     scoreboard_page = text("overlay/domserver/webapp/templates/partials/scoreboard.html.twig")
     require('id="qojscoreboard-refresh"' in scoreboard_page and "window.location.reload()" in scoreboard_page,
             "public scoreboard must refresh after asynchronous replay and rankcache updates")
+    require('id="qojstar-persist"' in scoreboard_page and "qoj-scoreboard-stars" in scoreboard_page
+            and 'url.searchParams.set("all", "0")' in scoreboard_page
+            and 'id="qojstar-auto"' not in scoreboard_page,
+            "starred-team visibility must persist through navigation and refresh")
     require("td.scorepl.qojmedal-gold" in scoreboard_page and "td.scorepl.qojmedal-silver" in scoreboard_page
             and "td.scorepl.qojmedal-bronze" in scoreboard_page,
             "public scoreboard must style all three unstarred medal bands")

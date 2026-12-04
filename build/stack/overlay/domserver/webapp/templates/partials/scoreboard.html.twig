@@ -100,7 +100,7 @@
             (filterValues.affiliations | length > 1 or
              filterValues.countries | length > 1 or
              filterValues.categories | length > 1) %}
-{% set qojShowingStarred = scoreFilter.categories is empty or 4 in scoreFilter.categories %}
+{% set qojShowingStarred = app.request.query.get('all') != '0' %}
 <div class="form-group">
 <label class="qojstar-label" for="qojstar">
   <input type="checkbox" id="qojstar" {% if qojShowingStarred %}checked{% endif %}>
@@ -153,7 +153,9 @@
     var url = new URL(location.href);
     // Keep the active affiliation/country/category filters while switching
     // whether starred XCPC.io teams are included.
-    url.searchParams.set("all", box.checked ? "1" : "0");
+    var state = box.checked ? "1" : "0";
+    window.localStorage.setItem("qoj-scoreboard-stars", state);
+    url.searchParams.set("all", state);
     location.href = url.toString();
   });
 })();
@@ -200,19 +202,18 @@ window.setTimeout(function () { window.location.reload(); }, 5000);
 </script>
 {% endif %}
 
-<script id="qojstar-auto">
+<script id="qojstar-persist">
 (function () {
-  var box = document.getElementById("qojstar");
-  if (!box || box.checked) { return; }
-  if (document.querySelectorAll("tr[data-teamid]").length > 0) { return; }
-  var has = false;
-  document.querySelectorAll("td.scoretn .badge, td.scoretn span").forEach(function (el) {
-    if ((el.textContent || "").trim() === "正式") { has = true; }
-  });
-  if (has) { return; }
-  var u = new URL(window.location.href);
-  u.search = "";
-  u.searchParams.set("all", "1");
-  window.location.replace(u.toString());
+  var url = new URL(window.location.href);
+  var explicit = url.searchParams.get("all");
+  var remembered = window.localStorage.getItem("qoj-scoreboard-stars");
+  if (explicit === null && remembered === "0") {
+    url.searchParams.set("all", "0");
+    window.location.replace(url.toString());
+    return;
+  }
+  if (explicit === "0" || explicit === "1") {
+    window.localStorage.setItem("qoj-scoreboard-stars", explicit);
+  }
 })();
 </script>
