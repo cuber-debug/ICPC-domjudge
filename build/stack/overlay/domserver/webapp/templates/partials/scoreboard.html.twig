@@ -192,6 +192,8 @@ table.scoreboard td.score_correct, table.scoreboard td.score_incorrect { width:5
 table.scoreboard td.scorepl.qojmedal-gold { background:#ffd700 !important; color:#4a3900; font-weight:bold; }
 table.scoreboard td.scorepl.qojmedal-silver { background:#c0c0c0 !important; color:#303030; font-weight:bold; }
 table.scoreboard td.scorepl.qojmedal-bronze { background:#cd7f32 !important; color:#fff; font-weight:bold; }
+/* Pending uses the same DOMjudge incorrect-cell geometry as AC/WA; only the colour differs. */
+table.scoreboard .score_incorrect.score_pending { background:#6f42c1 !important; border-color:#6f42c1 !important; color:#fff !important; }
 </style>
 
 {% if not static and not jury and (ajax is not defined or not ajax) %}

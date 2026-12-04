@@ -43,7 +43,8 @@ rm -f /etc/nginx/sites-enabled/default
 # config template (host name / QOJ contest are filled in by the user in the console)
 mkdir -p /etc/qojmirror
 [ -f /etc/qojmirror/config.json ] || cp "$HERE/config.sample.json" /etc/qojmirror/config.json
-# qojconsole and qojregister run as accuber and atomically update this config.
+# qojconsole owns this configuration. QOJ virtual registration is intentionally retired:
+# submissions are judged through qojjudge and standings through qojreplay/XCPC.io.
 chown "$USER_NAME:$USER_NAME" /etc/qojmirror /etc/qojmirror/config.json
 chmod 750 /etc/qojmirror
 chmod 600 /etc/qojmirror/config.json
@@ -68,7 +69,8 @@ cp -a "$HERE/overlay/." /opt/domjudge/
 cd /opt/domjudge/domserver/webapp
 php bin/console lint:twig templates/team/base.html.twig templates/team/submit.html.twig \
   templates/team/partials/submit_scripts.html.twig templates/partials/scoreboard.html.twig \
-  templates/partials/scoreboard_table.html.twig templates/partials/menu_countdown.html.twig
+  templates/partials/scoreboard_table.html.twig templates/partials/scoreboard_summary.html.twig \
+  templates/partials/menu_countdown.html.twig
 php -l src/Form/Type/SubmitProblemType.php
 php bin/console cache:clear --env=prod --no-warmup
 
@@ -76,7 +78,11 @@ php bin/console cache:clear --env=prod --no-warmup
 install -m 755 "$HERE/usr/local/bin/submit" /usr/local/bin/submit
 install -m 755 "$HERE/usr/local/bin/qojbackup" /usr/local/bin/qojbackup
 
-for u in qojconsole qojjudge qojreplay.timer qojregister.timer qojofficial.timer qojbackup.timer; do
+# Virtual-contest registration is not part of the local contest model. It can
+# change QOJ state but contributes neither submissions nor XCPC.io standings.
+systemctl disable --now qojregister.timer 2>/dev/null || true
+systemctl mask qojregister.service qojregister.timer 2>/dev/null || true
+for u in qojconsole qojjudge qojreplay.timer qojofficial.timer qojbackup.timer; do
   systemctl enable "$u" 2>/dev/null || true
 done
 chown -R "$USER_NAME:$USER_NAME" "/home/$USER_NAME/.qojenv"

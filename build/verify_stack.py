@@ -28,7 +28,8 @@ def main() -> None:
 
     firstboot = text("firstboot.sh")
     require("VENV=/home/$USER_NAME/.qojenv/.venv" in firstboot, "venv path must match services")
-    require("qojreplay.timer qojregister.timer" in firstboot, "replay/register timers missing")
+    require("qojreplay.timer" in firstboot and "systemctl mask qojregister.service qojregister.timer" in firstboot,
+            "replay must run while obsolete virtual registration stays disabled")
     require("qojmirror" not in firstboot.split("for u in", 1)[1], "legacy mirror must not be enabled")
     require('chown "$USER_NAME:$USER_NAME" /etc/qojmirror /etc/qojmirror/config.json' in firstboot,
             "config writers need ownership of config and its directory")
@@ -167,7 +168,7 @@ def main() -> None:
 
     overlays = sorted((STACK / "overlay" / "domserver" / "webapp").rglob("*"))
     files = [p for p in overlays if p.is_file()]
-    require(len(files) == 8, f"expected 8 DOMjudge overlay files, found {len(files)}")
+    require(len(files) == 9, f"expected 9 DOMjudge overlay files, found {len(files)}")
     scoreboard = text("overlay/domserver/webapp/templates/partials/scoreboard_table.html.twig")
     require("qojMedalMode = app.request.query.get('all') == '0'" in scoreboard
             and "qojGoldCutoff" in scoreboard and "qojSilverCutoff" in scoreboard
@@ -176,6 +177,9 @@ def main() -> None:
             "unstarred XCPC standings must apply 10/20/30 rank medal bands")
     require("{{ score.rank }}" in scoreboard and "{{ loop.index }}" not in scoreboard,
             "team scoreboard must use each score's actual rank, not its one-row loop index")
+    summary = text("overlay/domserver/webapp/templates/partials/scoreboard_summary.html.twig")
+    require("qojFirstAcTimes[problem.probid]" in summary and "| scoreTime" in summary,
+            "scoreboard summary must fall back to the contest-wide first AC time")
     scoreboard_page = text("overlay/domserver/webapp/templates/partials/scoreboard.html.twig")
     require('id="qojscoreboard-refresh"' in scoreboard_page and "window.location.reload()" in scoreboard_page,
             "public scoreboard must refresh after asynchronous replay and rankcache updates")
@@ -201,8 +205,10 @@ def main() -> None:
             and "td.qoj-pending-cell" in team_base
             and "!box.classList.contains('qoj-pending-bridge')" in team_base
             and "elseif matrixItem.numSubmissionsPending > 0" in scoreboard_table
+            and "score_incorrect score_pending" in scoreboard_table
+            and "score_incorrect.score_pending" in scoreboard_page
             and "elseif showPending and matrixItem.numSubmissionsPending > 0" not in scoreboard_table,
-            "pending scoreboard cells must be purple regardless of count visibility")
+            "pending scoreboard cells must retain native geometry and be purple regardless of count visibility")
 
     installer = (ROOT.parent / "installer" / "installer.py").read_text(encoding="utf-8")
     require("assemble(parts, IMAGES / \"icpc.qcow2\")" in installer, "installer disk must be next to boot assets")
