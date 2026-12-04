@@ -873,8 +873,8 @@ JS_CAPTURE = """
 <div id="capwin" class="hint" style="margin-top:4px;display:none">
 <button class="red small" onclick="closeWin()">关闭窗口</button></div>
 <script>
-var LONG_TIP = '登录完成后请点下面的红色【关闭窗口】按钮（不要自己关窗口），点完这里会自动写入并显示结果；窗口可能在当前浏览器背后。';
-var FAIL_TIP = '窗口已关闭, 绑定失败，请重新登录（tips:先退出QOJ登录再重新登录）';
+var LONG_TIP = '登录完成后会自动完成绑定，窗口会被自动关掉（不用手动关，也不用再点按钮）；窗口可能在当前浏览器背后。';
+var FAIL_TIP = '没有完成绑定：窗口被关掉前没捕获到登录，请再点一次按钮重试。';
 async function startSwitch(){
   var st = document.getElementById('capstatus');
   try { sessionStorage.removeItem('qojbindmsg'); } catch(e){}
@@ -925,7 +925,7 @@ async function closeWin(){
 async function countdown(rid){
   var st = document.getElementById('capstatus');
   st.innerHTML = '<b>窗口已打开，请在窗口里登录。</b><br>'
-    + '登录完成后请点下面的红色【关闭窗口】按钮（不要自己关窗口），点完这里会自动写入并显示结果；<br>'
+    + '输入 QOJ 账号密码并点 Submit 后会自动完成绑定（窗口会被自动关掉，不用手动关、也不用再点按钮）；<br>'
     + '窗口可能在当前浏览器背后。';
   document.getElementById('capwin').style.display = 'block';
   pollCap(rid);
@@ -1117,6 +1117,21 @@ def _open_capture():
             return None
     except OSError:
         return None
+    # A capture whose process died (crash, browser killed, OOM) must not block the
+    # button for the rest of the window: check the pid before believing the flag.
+    try:
+        pid = int(open(CAPDIR + "/pid.%s" % rid, encoding="utf-8").read().strip())
+    except (OSError, ValueError):
+        pid = 0
+    if pid:
+        try:
+            os.kill(pid, 0)
+        except OSError:
+            try:
+                os.remove(CAP_OPEN)
+            except OSError:
+                pass
+            return None
     return rid
 
 

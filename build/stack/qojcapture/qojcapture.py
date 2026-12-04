@@ -186,6 +186,7 @@ async def capture(rid):
 
         deadline = time.time() + 900  # 15 minutes to log out + log in
         creds = None
+        typed = None      # last thing seen in the login form, survives navigation
         closed = False
         while time.time() < deadline:
             await asyncio.sleep(1.5)
@@ -206,27 +207,53 @@ async def capture(rid):
                     creds = None
                 if creds:
                     break
+            # Fallback for pages that submit without a submit event (JS fetch, an
+            # injected button, a QOJ template change): remember whatever the user
+            # has typed into the login form.  The value is kept even after the page
+            # navigates away, so a rejected login still yields a usable answer
+            # ("account or password is wrong") instead of "did not capture anything".
+            try:
+                seen = await page.evaluate(
+                    "(() => {const u=document.querySelector('input[name=username]');"
+                    "const p=document.querySelector('input[name=password]');"
+                    "return (u&&p&&u.value&&p.value)?JSON.stringify({u:u.value,p:p.value}):null;})()")
+            except Exception:  # noqa: BLE001
+                seen = None
+            if seen:
+                try:
+                    typed = json.loads(seen)
+                except Exception:  # noqa: BLE001
+                    typed = None
 
+        if not creds and typed:
+            creds = typed
         if not creds:
             return {"ok": False, "status": "closed" if closed else "timeout",
-                    "had_session": had_session}
+                    "had_session": had_session,
+                    "error": ("登录窗口被关掉了，没有捕获到登录。再点一次按钮，"
+                              "在窗口里输入账号密码并点 Submit 即可。")}
 
-        # the submit navigates away; give the page time to settle
-        for _ in range(30):
-            await asyncio.sleep(1)
+        # The Submit navigates away from /login the moment QOJ accepts the form, so
+        # there is no reason to sit here for half a minute; closing the window right
+        # after logging in is a normal thing to do and must not lose the capture.
+        for _ in range(8):
+            await asyncio.sleep(0.5)
             try:
                 if "/login" not in page.url:
                     break
-            except Exception:  # noqa: BLE001
-                pass
+            except Exception:  # noqa: BLE001  (window closed immediately after login)
+                break
 
         try:
             url = page.url
         except Exception:  # noqa: BLE001
-            url = ""
+            url = "https://qoj.ac/"
 
         ok = "/login" not in url
         res = {"ok": ok, "username": creds.get("u", ""), "password": creds.get("p", ""), "url": url}
+        if not ok:
+            res["error"] = ("QOJ 拒绝了这次登录（账号或密码不对，或需要先过 Cloudflare 验证）。"
+                            "已捕获到你输入的账号，改好密码后再点一次按钮。")
         if ok:
             # the freshly logged-in session becomes the one every service uses
             try:
@@ -257,6 +284,14 @@ async def capture(rid):
             await page.evaluate("localStorage.removeItem('__qojcap')")
         except Exception:  # noqa: BLE001
             pass
+        # Finish the handshake by ourselves: the console reloads the moment res.json
+        # appears, so leaving the login tab behind would only confuse the next bind.
+        try:
+            if created or "qoj.ac" in url:
+                await page.close()
+        except Exception:  # noqa: BLE001
+            pass
+        res["auto"] = True
         return res
 
 
