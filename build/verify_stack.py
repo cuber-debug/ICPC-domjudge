@@ -247,6 +247,18 @@ def main() -> None:
     _fs = ROOT.parent / "tools" / "fix-sichuan.sh"
     fix_sichuan = _fs.read_text(encoding="utf-8") if _fs.exists() else ""
     if fix_sichuan:
+        _fetch_at = fix_sichuan.find("xcpcio.fetch_both")
+        _wipe_at = fix_sichuan.find("DELETE FROM submission  WHERE cid")
+        require(0 <= _fetch_at < _wipe_at,
+                "the source must be cached before the board is wiped; otherwise a "
+                "failed pull leaves a contest with no runs at all")
+        require("update team set categoryid=4 where externalid not like 'xcp:%'" in fix_sichuan,
+                "our own team plays as a starred entry, not as an official team")
+    replay = text("qojmirror/qojreplay.py")
+    require("no cached runs" in replay,
+            "a replay that releases nothing must exit loudly instead of leaving an "
+            "empty board")
+    if fix_sichuan:
         require("DELETE FROM submission  WHERE cid = $CUR" in fix_sichuan,
                 "switching the source must clear every submission of the contest, "
                 "including a team's own attempts")

@@ -56,6 +56,22 @@ def main():
               (type(exc).__name__, exc))
     made = xcpcio.push(cfg['xcp_cid'], int(cfg['cid']), due_start=start, due=due)
     print('replay complete: inserted=%d now=%s' % (made, time.strftime('%F %T')))
+    # Nothing released is a real failure: either the timer ran before the source
+    # was cached, or the cache was emptied while board-data was unreachable.
+    # Saying so loudly beats leaving a contest with an empty scoreboard.
+    if made == 0:
+        cached = 0
+        try:
+            con = xcpcio.conn()
+            with con.cursor() as cur:
+                cur.execute('SELECT COUNT(*) FROM xcp_run WHERE cid=%s', (cfg['xcp_cid'],))
+                cached = int(cur.fetchone()[0])
+            con.close()
+        except Exception as exc:  # noqa: BLE001
+            print('replay: could not read the run cache: %s' % exc)
+        if cached == 0:
+            raise SystemExit('replay failed: no cached runs for %s - pull the source first'
+                             % cfg['xcp_cid'])
 
 if __name__ == '__main__':
     main()

@@ -21,6 +21,9 @@ SOURCE=provincial-contest/2025/sichuan
 URL=https://board.xcpcio.com/$SOURCE
 STAMP=$(date +%Y%m%d-%H%M%S)
 MYSQL="mysql -N -B domjudge"
+# The stack runs inside a venv; the system python3 has no pymysql.
+PY=/home/accuber/.qojenv/.venv/bin/python
+[ -x "$PY" ] || PY=python3
 
 say()  { printf '[sc] %s\n' "$*"; }
 warn() { printf '[sc] !! %s\n' "$*"; }
@@ -57,6 +60,40 @@ cfg.pop("source_disabled_reason", None)
 io.open(path, "w", encoding="utf-8").write(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
 print("[sc] config -> %s (qoj 2152, replay_all)" % source)
 PY
+
+# ------------------------------------- 1b. pull the source BEFORE dropping anything
+# The wipe below removes xcp_run/xcp_team/xcp_meta as well, so a fetch that only
+# happens later leaves an empty board whenever board-data is unreachable: the
+# replay would then have neither a source nor a cache to fall back on.  Fetch
+# first, keep the rows, and abort without touching the board if the source
+# cannot be reached.
+set -a
+# shellcheck disable=SC1091
+. /etc/qojbridge.env
+set +a
+RUNS=0
+for attempt in 1 2 3; do
+    if "$PY" - "$SOURCE" "$URL" <<'FETCHPY'
+import sys
+sys.path.insert(0, "/opt/qojmirror")
+import xcpcio
+source, url = sys.argv[1:3]
+xcpcio.ensure_tables()
+xcpcio.fetch_both(url, source)
+print("[sc] fetched %s" % source)
+FETCHPY
+    then
+        RUNS=$( $MYSQL -e "select coalesce(max(runs),0) from xcp_meta" 2>/dev/null | head -1 | tr -dc '0-9' )
+        [ "${RUNS:-0}" -gt 100 ] && break
+    fi
+    say "source pull attempt $attempt did not return runs"
+    sleep 4
+done
+if [ "${RUNS:-0}" -lt 100 ]; then
+    warn "could not pull $SOURCE (runs=${RUNS:-0}); nothing was deleted, board left as it was"
+    exit 1
+fi
+say "source ready: $RUNS runs cached"
 
 # --------------------------------------------------- 2. drop the old replay/board
 # Every submission of this contest goes, not only the replayed ones: a team that
@@ -99,6 +136,13 @@ for _ in 1 2 3 4 5 6 7 8; do
 done
 say "seeded: $( $MYSQL -e "select count(*) from submission where cid=$CUR and externalid like 'xcp:%'" 2>/dev/null ) replayed submissions"
 say "source: $( $MYSQL -e "select concat_ws('/', path, name, concat('teams=', teams), concat('runs=', runs)) from xcp_meta order by fetched_at desc limit 1" 2>/dev/null )"
+# The local team (registered through /register; its externalid is its own name,
+# not an xcp: one) plays as a starred entry: it is not one of the official
+# XCPC.io teams of this contest.  Source teams keep the category xcpcio.push()
+# assigned from their group.
+$MYSQL -e "update team set categoryid=4 where externalid not like 'xcp:%'" 2>/dev/null
+say "local team category: $( $MYSQL -e "select group_concat(concat(name,'=',categoryid)) from team where externalid not like 'xcp:%'" 2>/dev/null )"
+
 say "sample teams: $( $MYSQL -e "select group_concat(name separator ' | ') from (select name from team where externalid like 'xcp:%' order by teamid limit 3) x" 2>/dev/null )"
 
 # ------------------------------------------- 5. slide the finished window forward
