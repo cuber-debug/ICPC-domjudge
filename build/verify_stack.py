@@ -188,6 +188,8 @@ def main() -> None:
     countdown = text("overlay/domserver/webapp/templates/partials/menu_countdown.html.twig")
     require("qoj-countdown-int" in countdown and "countdownString" not in countdown,
             "the navbar countdown must print whole seconds; Utils::printtimediff leaks a float")
+    require("window.updateClock = tick" in countdown and 'id="timeleft"' in countdown,
+            "the countdown must run its own whole-second ticker; a stock domjudge.js paints fractions back")
     clock_js = text("overlay/domserver/webapp/public/js/domjudge.js")
     require("left = Math.round(left)" in clock_js and "timeleft.innerHTML" not in clock_js,
             "updateClock must round its remaining seconds and stop dereferencing an undeclared timeleft")

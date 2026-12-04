@@ -7,36 +7,67 @@
         {%- if contest is null -%}
           no contest
         {%- else -%}
-            {# qoj-countdown-int: whole seconds only; Utils::printtimediff leaks the
-               fractional part and the ticker used to die before overwriting it. #}
-            {%- if contest is not null -%}
-              {%- set _end = (contest.endtime|default(0))|round(0, 'floor') -%}
-              {%- set _now = (now|default(0))|round(0, 'floor') -%}
-              {%- set _left = _end - _now -%}
-              {%- if _left > 0 -%}
+            {# qoj-countdown-int: whole seconds only.  The stock partial printed
+               Utils::printtimediff(endtime - now), which carries the fractional
+               part of the decimal(32,9) endtime; the DOMjudge ticker only papered
+               over it when its updateClock() worked. #}
+            {%- set _end = (contest.endtime|default(0))|round(0, 'floor') -%}
+            {%- set _now = (now|default(0))|round(0, 'floor') -%}
+            {%- set _left = _end - _now -%}
+            {%- if _left > 0 -%}
                 {%- set _h = (_left // 3600) -%}
                 {%- set _m = ((_left % 3600) // 60) -%}
                 {%- set _sec = (_left % 60) -%}
                 {{- _h > 0 ? _h ~ ':' : '' -}}{{- _m < 10 ? '0' ~ _m : _m -}}:{{- _sec < 10 ? '0' ~ _sec : _sec -}}
-              {%- else -%}
+            {%- else -%}
                 contest over
-              {%- endif -%}
             {%- endif -%}
         {%- endif -%}
     </span>
 </div>
 
 <script>
+    // qoj-countdown-int: the clock owns its own ticker.  domjudge.js may be the
+    // stock version (fractional seconds, undeclared `timeleft`) or missing
+    // entirely; either way this keeps the string at h:mm:ss.
     var initial = {{ now }};
     var localInitial = new Date().getTime();
-    var activatetime = {{ contest.activatetime|default(-1) }};
-    var starttime = {{ contest.starttime|default(-1) }};
-    var endtime = {{ contest.endtime|default(-1) }};
+    var activatetime = {{ contest is null ? -1 : contest.activatetime|default(-1) }};
+    var starttime = {{ contest is null ? -1 : contest.starttime|default(-1) }};
+    var endtime = {{ contest is null ? -1 : contest.endtime|default(-1) }};
     var clientOffset = localInitial - new Date(initial * 1000).getTime();
     var timeleftelt = document.getElementById("timeleft");
 
-    setInterval(function () {
-        updateClock();
-    }, 1000);
-    updateClock();
+    (function () {
+        function pad(n) { return n < 10 ? "0" + n : "" + n; }
+        function fmt(left) {
+            left = Math.round(left);
+            if (left < 0) { left = 0; }
+            var out = "";
+            var h = Math.floor(left / 3600);
+            var m = Math.floor((left % 3600) / 60);
+            var s = left % 60;
+            if (h > 0) { out += h + ":"; }
+            out += pad(m) + ":" + pad(s);
+            return out;
+        }
+        function tick() {
+            var el = document.getElementById("timeleft");
+            if (!el) { return; }
+            var nowSec = Math.round((new Date().getTime() - clientOffset) / 1000);
+            if (endtime < 0) { return; }
+            if (nowSec < starttime) {
+                var toStart = starttime - nowSec;
+                el.innerHTML = toStart > 0 ? "time to start: " + fmt(toStart) : "starting";
+            } else if (nowSec < endtime) {
+                el.innerHTML = fmt(endtime - nowSec);
+            } else {
+                el.innerHTML = "contest over";
+            }
+        }
+        // Take the name over so a stock domjudge.js cannot paint fractions back.
+        window.updateClock = tick;
+        tick();
+        setInterval(function () { window.updateClock = tick; tick(); }, 500);
+    })();
 </script>
