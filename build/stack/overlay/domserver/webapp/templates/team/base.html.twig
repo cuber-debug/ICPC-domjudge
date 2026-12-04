@@ -159,7 +159,7 @@ table.scoreboard .qoj-pending-bridge{min-height:inherit !important;box-sizing:in
     var ownRow = document.querySelector('table.scoreboard tbody tr[id^="team:"]');
     if (!ownRow) return;
     var ownId = ownRow.id;
-    fetch('/public/scoreboard', {credentials: 'same-origin', cache: 'no-store'})
+    fetch('/public', {credentials: 'same-origin', cache: 'no-store'})
       .then(function (r) { return r.ok ? r.text() : ''; })
       .then(function (html) {
         if (!html) return;
