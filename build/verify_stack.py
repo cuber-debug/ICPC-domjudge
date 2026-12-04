@@ -181,10 +181,16 @@ def main() -> None:
     overlays = sorted((STACK / "overlay" / "domserver" / "webapp").rglob("*"))
     files = [p for p in overlays if p.is_file()]
     names = {p.name for p in files}
-    require(len(files) >= 9, f"expected at least 9 DOMjudge overlay files, found {len(files)}")
+    require(len(files) >= 11, f"expected at least 11 DOMjudge overlay files, found {len(files)}")
     require({"SubmitProblemType.php", "submit.html.twig", "SubmissionController.php"} <= names,
             "the submit page overlay must ship the form type, the paste-enabled template and the "
             "controller whose /team/submit route tolerates a missing problem segment")
+    countdown = text("overlay/domserver/webapp/templates/partials/menu_countdown.html.twig")
+    require("qoj-countdown-int" in countdown and "countdownString" not in countdown,
+            "the navbar countdown must print whole seconds; Utils::printtimediff leaks a float")
+    clock_js = text("overlay/domserver/webapp/public/js/domjudge.js")
+    require("left = Math.round(left)" in clock_js and "timeleft.innerHTML" not in clock_js,
+            "updateClock must round its remaining seconds and stop dereferencing an undeclared timeleft")
     scoreboard = text("overlay/domserver/webapp/templates/partials/scoreboard_table.html.twig")
     require("qojOfficialScores" not in scoreboard
             and "qojmedal-gold" not in scoreboard
@@ -226,6 +232,9 @@ def main() -> None:
     require("qoj-submission-auto-refresh" in team_index and "enableRefresh(window.location.pathname" in team_index,
             "team submissions must refresh verdicts automatically")
     team_base = text("overlay/domserver/webapp/templates/team/base.html.twig")
+    require("filterMenu" not in team_base and "function label()" in team_base
+            and team_base.count("})();") >= 2,
+            "the scoreboard filter label script must stay syntactically whole")
     scoreboard_table = text("overlay/domserver/webapp/templates/partials/scoreboard_table.html.twig")
     require("table.scoreboard .score_pending" in team_base and "#6f42c1" in team_base
             and "qoj-pending-scoreboard-bridge" in team_base

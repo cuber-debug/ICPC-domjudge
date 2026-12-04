@@ -7,7 +7,21 @@
         {%- if contest is null -%}
           no contest
         {%- else -%}
-            {{ contest.countdownString }}
+            {# qoj-countdown-int: whole seconds only; Utils::printtimediff leaks the
+               fractional part and the ticker used to die before overwriting it. #}
+            {%- if contest is not null -%}
+              {%- set _end = (contest.endtime|default(0))|round(0, 'floor') -%}
+              {%- set _now = (now|default(0))|round(0, 'floor') -%}
+              {%- set _left = _end - _now -%}
+              {%- if _left > 0 -%}
+                {%- set _h = (_left // 3600) -%}
+                {%- set _m = ((_left % 3600) // 60) -%}
+                {%- set _sec = (_left % 60) -%}
+                {{- _h > 0 ? _h ~ ':' : '' -}}{{- _m < 10 ? '0' ~ _m : _m -}}:{{- _sec < 10 ? '0' ~ _sec : _sec -}}
+              {%- else -%}
+                contest over
+              {%- endif -%}
+            {%- endif -%}
         {%- endif -%}
     </span>
 </div>

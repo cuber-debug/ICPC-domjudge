@@ -784,6 +784,28 @@ def api_first_ac():
     return response
 
 
+@app.route("/api/starred.json")
+def api_starred():
+    """Team ids whose XCPC group marks them unofficial, for the 打星 badge."""
+    teams = {}
+    try:
+        conn = db()
+        try:
+            with conn.cursor() as cur:
+                cur.execute("SELECT teamid, externalid FROM team WHERE externalid LIKE 'xcp:%%'")
+                rows = cur.fetchall()
+                cur.execute("SELECT team_id FROM xcp_team WHERE groups LIKE '%%unofficial%%'")
+                unof = set(str(r[0]) for r in cur.fetchall())
+                for teamid, ext in rows:
+                    if ext and str(ext)[4:] in unof:
+                        teams[str(teamid)] = 1
+        finally:
+            conn.close()
+    except Exception as exc:  # noqa: BLE001
+        print("starred: %s" % exc)
+    return jsonify({"teams": teams})
+
+
 @app.route("/api/medal-bands.json")
 def api_medal_bands():
     """Return dynamic official medal bands from current contestteam/rankcache."""

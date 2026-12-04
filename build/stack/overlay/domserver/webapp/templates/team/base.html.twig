@@ -61,32 +61,40 @@
       (function () {
         if (window.__qojSourceSwitcher) { return; }
         window.__qojSourceSwitcher = true;
-        var built = null;   // the menu element we already rewrote
 
-        function filterMenu() {
-          if (location.pathname !== '/team/scoreboard') { return null; }
+        // The local scoreboard renders its category filter as an unlabeled
+        // dropdown (DOMjudge 8.2), so name the current choice instead of
+        // leaving an empty button in the menu bar.
+        function label() {
+          if (location.pathname !== '/team/scoreboard') { return; }
           var drops = document.querySelectorAll('.dropdown');
           for (var i = 0; i < drops.length; i++) {
             var btn = drops[i].querySelector('button, .dropdown-toggle');
             if (!btn) { continue; }
             if (!/filter/i.test(btn.textContent || '')) { continue; }
             var q = location.search;
-    var m = null;
-    var k = q.indexOf('categories[]=');
-    if (k !== -1) {
-      var tail = q.slice(k + 13);
-      var num = tail.split(/[^0-9]/)[0];
-      if (num) { m = [null, num]; }
-    }
-    var map = { '2': 'all', '3': 'official', '4': 'unofficial' };
-    var name = (m && map[m[1]]) ? ('Filtered (' + map[m[1]] + ')') : 'Filter';
-    if (btn.textContent !== name) { btn.textContent = name; }
-  }
-  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', label); } else { label(); }
-  setTimeout(label, 600);
-  setTimeout(label, 1500);
-})();
-</script>
+            var m = null;
+            var k = q.indexOf('categories[]=');
+            if (k !== -1) {
+              var tail = q.slice(k + 13);
+              var num = tail.split(/[^0-9]/)[0];
+              if (num) { m = [null, num]; }
+            }
+            var map = { '2': 'all', '3': 'official', '4': 'unofficial' };
+            var name = (m && map[m[1]]) ? ('Filtered (' + map[m[1]] + ')') : 'Filter';
+            if (btn.textContent !== name) { btn.textContent = name; }
+          }
+        }
+
+        if (document.readyState === 'loading') {
+          document.addEventListener('DOMContentLoaded', label);
+        } else {
+          label();
+        }
+        setTimeout(label, 600);
+        setTimeout(label, 1500);
+      })();
+    </script>
 
 <style id="qojmedal-style">
 td.qojmedal-gold{background:#f5c518 !important;color:#1a1a1a !important;font-weight:700;text-align:center}
