@@ -180,7 +180,11 @@ def main() -> None:
 
     overlays = sorted((STACK / "overlay" / "domserver" / "webapp").rglob("*"))
     files = [p for p in overlays if p.is_file()]
-    require(len(files) == 9, f"expected 9 DOMjudge overlay files, found {len(files)}")
+    names = {p.name for p in files}
+    require(len(files) >= 9, f"expected at least 9 DOMjudge overlay files, found {len(files)}")
+    require({"SubmitProblemType.php", "submit.html.twig", "SubmissionController.php"} <= names,
+            "the submit page overlay must ship the form type, the paste-enabled template and the "
+            "controller whose /team/submit route tolerates a missing problem segment")
     scoreboard = text("overlay/domserver/webapp/templates/partials/scoreboard_table.html.twig")
     require("qojOfficialScores" not in scoreboard
             and "qojmedal-gold" not in scoreboard
@@ -273,7 +277,7 @@ def main() -> None:
             "installer must keep the SPICE agent off the pointer device so VNC sees one cursor")
     require("-PreferredEncoding Tight -AutoSelect=0 -FullColor=1 -QualityLevel=9" in installer
             and "-CustomCompressLevel=1 -CompressLevel=1" in installer
-            and "-AlwaysCursor=0" in installer and "-RemoteResize=1" in installer
+            and "-AlwaysCursor=1" in installer and "-RemoteResize=1" in installer
             and "-Scaling=Auto" in installer and "-MenuKey F12" in installer
             and "-FullScreen=0 -Maximize=1" in installer,
             "installer must use a sharp responsive VNC view without duplicate cursors or inaccessible fullscreen")

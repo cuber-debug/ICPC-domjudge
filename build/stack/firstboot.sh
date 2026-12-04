@@ -105,6 +105,27 @@ gsettings_user org.gnome.desktop.screensaver idle-activation-enabled false
 gsettings_user org.gnome.desktop.screensaver lock-enabled false
 gsettings_user org.gnome.shell.extensions.dash-to-dock autohide false
 gsettings_user org.gnome.mutter check-alive-timeout 20000
+
+# DOMjudge ships generic category names; the contest UI talks about official and
+# starred (unofficial) teams, so name the two buckets the way XCPC does.
+mysql domjudge <<'SQL' || true
+UPDATE team_category SET name='official'   WHERE categoryid=3;
+UPDATE team_category SET name='unofficial' WHERE categoryid=4;
+SQL
+
+# The VNC framebuffer boots at 1280x800; on a 1080p host that leaves black bars in
+# fullscreen.  Pin a 1080p mode for the session (VGA has no guest-driven resize).
+install -d -o accuber -g accuber /home/accuber/.config/autostart
+cat > /home/accuber/.config/autostart/qoj-display.desktop <<'DESKTOP'
+[Desktop Entry]
+Type=Application
+Name=QOJ display mode
+Comment=Switch the virtual display to 1920x1080 so the VNC window fills the screen
+Exec=sh -c "sleep 3; xrandr --output Virtual-1 --mode 1920x1080 || xrandr --output Virtual-1 --mode 1920x1200"
+X-GNOME-Autostart-enabled=true
+NoDisplay=true
+DESKTOP
+chown accuber:accuber /home/accuber/.config/autostart/qoj-display.desktop
 # Tracker/thumbnail indexing keeps the CPU busy right after boot, exactly when a
 # contestant drags the pointer for the first time.
 for unit in tracker-miner-fs-3 tracker-miner-rss-3 tracker-extract-3 \

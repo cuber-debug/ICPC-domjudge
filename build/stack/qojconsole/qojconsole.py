@@ -771,7 +771,8 @@ def api_medal_bands():
                                JOIN team t ON t.teamid=ct.teamid
                                JOIN team_category tc ON tc.categoryid=t.categoryid
                                LEFT JOIN rankcache rc ON rc.cid=ct.cid AND rc.teamid=ct.teamid
-                               WHERE ct.cid=%s AND tc.name='official'
+                               WHERE ct.cid=%s
+                                 AND (t.categoryid=3 OR tc.name IN ('official','Participants'))
                                ORDER BY rc.points_public DESC, rc.totaltime_public ASC, ct.teamid ASC""", (cid,))
                 rows = [(int(teamid), int(points), int(total))
                         for teamid, points, total in cur.fetchall()]
@@ -1458,8 +1459,10 @@ def cli_submit():
     cid = int(cfg["cid"])
     teamid = _team_id()
     enroll_team_in_current_contest(teamid, cid)
-    sql = ("SELECT cp.probid FROM contestproblem cp WHERE cp.cid=%d AND cp.shortname=%s LIMIT 1;"
-           % (cid, _sql_text(letter)))
+    # compare as bytes: the column collation (utf8mb4_unicode_ci) and the literal
+    # collation (utf8mb4_general_ci) differ, and MySQL 8 refuses the mix with 1267.
+    sql = ("SELECT cp.probid FROM contestproblem cp WHERE cp.cid=%d AND cp.shortname=BINARY UNHEX('%s') LIMIT 1;"
+           % (cid, letter.encode("utf-8").hex()))
     out = subprocess.run(["mysql", "-N", "-B", "domjudge", "-e", sql],
                          capture_output=True, text=True, env=_dj_env())
     probid = (out.stdout or "").strip()

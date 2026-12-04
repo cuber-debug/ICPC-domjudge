@@ -28,6 +28,7 @@ def main():
         print('replay waiting: QOJ import is not ready')
         return
     start = dt.datetime.fromisoformat(cfg['start']).timestamp()
+    xcpcio.ensure_tables()
     xcpcio.fetch_both(cfg['official_url'], cfg['xcp_cid'])
     made = xcpcio.push(cfg['xcp_cid'], int(cfg['cid']), due_start=start)
     print('replay complete: inserted=%d now=%s' % (made, time.strftime('%F %T')))

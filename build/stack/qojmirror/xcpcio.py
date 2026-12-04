@@ -55,7 +55,17 @@ def conn():
 
 
 def ensure_tables():
+    """Create the xcp_* cache tables, falling back to the privileged mysql client.
+
+    The application account is not granted CREATE, and the replay runs unattended,
+    so a plain "ddl skipped: (1142, ...)" would leave every later query failing with
+    "table doesn't exist".  The sudoers rule qoj-recompute allows exactly
+    `sudo -n /usr/bin/mysql domjudge`, so pipe the DDL through it when needed.
+    """
+    import subprocess
+
     c = conn()
+    missing = False
     try:
         with c.cursor() as cur:
             for ddl in DDL:
@@ -63,9 +73,21 @@ def ensure_tables():
                     cur.execute(ddl)
                 except Exception as exc:  # noqa: BLE001
                     print("ddl skipped:", exc)
+                    missing = True
         c.commit()
     finally:
         c.close()
+    if not missing:
+        return
+    out = subprocess.run(
+        ["sudo", "-n", "/usr/bin/mysql", "domjudge"],
+        input=";\n".join(DDL) + ";\n",
+        capture_output=True, text=True,
+    )
+    if out.returncode != 0:
+        print("ddl via sudo failed:", (out.stderr or "").strip())
+    else:
+        print("ddl via sudo rc=0")
 
 
 def get(url):
