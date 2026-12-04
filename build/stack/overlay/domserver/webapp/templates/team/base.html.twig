@@ -155,7 +155,40 @@ table.scoreboard .qoj-pending-bridge{min-height:inherit !important;box-sizing:in
       }
     });
   }
-  function schedule() { window.setTimeout(paintPending, 0); }
+  function copyOwnPendingFromPublic() {
+    var ownRow = document.querySelector('table.scoreboard tbody tr[id^="team:"]');
+    if (!ownRow) return;
+    var ownId = ownRow.id;
+    fetch('/public/scoreboard', {credentials: 'same-origin', cache: 'no-store'})
+      .then(function (r) { return r.ok ? r.text() : ''; })
+      .then(function (html) {
+        if (!html) return;
+        var doc = new DOMParser().parseFromString(html, 'text/html');
+        var publicRow = doc.getElementById(ownId);
+        if (!publicRow) return;
+        var sourceCells = publicRow.querySelectorAll('td.score_cell');
+        var targetCells = ownRow.querySelectorAll('td.score_cell');
+        for (var i = 0; i < Math.min(sourceCells.length, targetCells.length); i++) {
+          var sourceBox = sourceCells[i].querySelector('.score_pending');
+          if (!sourceBox) continue;
+          // The public row owns the authoritative pending count (e.g. 2 + 1).
+          // Clone its native DOM rather than manufacturing a local try count.
+          if (targetCells[i].innerHTML !== sourceCells[i].innerHTML) {
+            targetCells[i].innerHTML = sourceCells[i].innerHTML;
+            targetCells[i].classList.add('qoj-pending-cell');
+          }
+        }
+      }).catch(function () { /* paintPending remains the offline fallback */ });
+  }
+  var syncTimer = null;
+  function schedule() {
+    if (syncTimer !== null) window.clearTimeout(syncTimer);
+    syncTimer = window.setTimeout(function () {
+      syncTimer = null;
+      paintPending();
+      copyOwnPendingFromPublic();
+    }, 80);
+  }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', schedule);
   else schedule();
   new MutationObserver(schedule).observe(document.documentElement, {childList: true, subtree: true});
