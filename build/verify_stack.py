@@ -201,6 +201,7 @@ def main() -> None:
             and 'id="qojstar-auto"' not in scoreboard_page
             and 'id="qoj-medal-bands"' in scoreboard_page
             and "official.length * 0.10" in scoreboard_page
+            and "new MutationObserver(schedule)" in scoreboard_page
             and "groupStart <= gold" in scoreboard_page,
             "starred-team visibility and official medal bands must persist through navigation and refresh")
     require("td.scorepl.qojmedal-gold" in scoreboard_page and "td.scorepl.qojmedal-silver" in scoreboard_page

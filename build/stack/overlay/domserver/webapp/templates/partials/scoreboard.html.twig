@@ -222,36 +222,46 @@ window.setTimeout(function () { window.location.reload(); }, 5000);
 
 <script id="qoj-medal-bands">
 (function () {
-  var url = new URL(window.location.href);
-  document.querySelectorAll('table.scoreboard td.scorepl').forEach(function (cell) {
-    cell.classList.remove('qojmedal-gold', 'qojmedal-silver', 'qojmedal-bronze');
-  });
-  if (url.searchParams.get('all') !== '0') return;
+  function applyMedals() {
+    var url = new URL(window.location.href);
+    var rows = document.querySelectorAll('table.scoreboard tbody tr');
+    if (!rows.length) return; // AJAX scoreboard has not inserted its rows yet.
+    document.querySelectorAll('table.scoreboard td.scorepl').forEach(function (cell) {
+      cell.classList.remove('qojmedal-gold', 'qojmedal-silver', 'qojmedal-bronze');
+    });
+    if (url.searchParams.get('all') !== '0') return;
 
-  var official = Array.prototype.filter.call(
-    document.querySelectorAll('table.scoreboard tbody tr'),
-    function (row) {
-      var badge = row.querySelector('td.scoretn .badge');
-      return badge && /^(正式|official)$/i.test((badge.textContent || '').trim());
-    }
-  );
-  var gold = Math.ceil(official.length * 0.10);
-  var silver = Math.ceil(official.length * 0.30);
-  var bronze = Math.ceil(official.length * 0.60);
-  var seen = 0, groupStart = 0, previousRank = null;
+    var official = Array.prototype.filter.call(rows, function (row) {
+      var team = row.querySelector('td.scoretn');
+      return team && /正式|\bofficial\b/i.test((team.textContent || '').replace(/\s+/g, ' '));
+    });
+    if (!official.length) return; // wait for the AJAX body mutation below.
 
-  official.forEach(function (row) {
-    var cell = row.querySelector('td.scorepl');
-    var rank = cell && parseInt((cell.textContent || '').trim(), 10);
-    if (!Number.isFinite(rank)) return;
-    if (rank !== previousRank) {
-      groupStart = seen + 1;
-      previousRank = rank;
-    }
-    seen += 1;
-    if (groupStart <= gold) cell.classList.add('qojmedal-gold');
-    else if (groupStart <= silver) cell.classList.add('qojmedal-silver');
-    else if (groupStart <= bronze) cell.classList.add('qojmedal-bronze');
-  });
+    var gold = Math.ceil(official.length * 0.10);
+    var silver = Math.ceil(official.length * 0.30);
+    var bronze = Math.ceil(official.length * 0.60);
+    var seen = 0, groupStart = 0, previousRank = null;
+    official.forEach(function (row) {
+      var cell = row.querySelector('td.scorepl');
+      var rank = cell && parseInt((cell.textContent || '').trim(), 10);
+      if (!Number.isFinite(rank)) return;
+      if (rank !== previousRank) {
+        groupStart = seen + 1;
+        previousRank = rank;
+      }
+      seen += 1;
+      if (groupStart <= gold) cell.classList.add('qojmedal-gold');
+      else if (groupStart <= silver) cell.classList.add('qojmedal-silver');
+      else if (groupStart <= bronze) cell.classList.add('qojmedal-bronze');
+    });
+  }
+  var queued = false;
+  function schedule() {
+    if (queued) return;
+    queued = true;
+    window.setTimeout(function () { queued = false; applyMedals(); }, 0);
+  }
+  applyMedals();
+  new MutationObserver(schedule).observe(document.documentElement, {childList: true, subtree: true});
 })();
 </script>
