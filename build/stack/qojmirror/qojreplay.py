@@ -29,8 +29,16 @@ def main():
         return
     start = dt.datetime.fromisoformat(cfg['start']).timestamp()
     xcpcio.ensure_tables()
-    xcpcio.fetch_both(cfg['official_url'], cfg['xcp_cid'])
-    made = xcpcio.push(cfg['xcp_cid'], int(cfg['cid']), due_start=start)
+    # A board that only shows the first ten minutes looks broken: the official
+    # ranking is reference material, so replay_all seeds the whole event at once
+    # onto the local contest clock.  Set replay_all=false to grow it live.
+    due = not bool(cfg.get('replay_all'))
+    try:
+        xcpcio.fetch_both(cfg['official_url'], cfg['xcp_cid'])
+    except Exception as exc:  # noqa: BLE001
+        print('replay: registry unreachable (%s: %s); using stored runs' %
+              (type(exc).__name__, exc))
+    made = xcpcio.push(cfg['xcp_cid'], int(cfg['cid']), due_start=start, due=due)
     print('replay complete: inserted=%d now=%s' % (made, time.strftime('%F %T')))
 
 if __name__ == '__main__':

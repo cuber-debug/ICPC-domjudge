@@ -90,9 +90,23 @@ def ensure_tables():
         print("ddl via sudo rc=0")
 
 
-def get(url):
-    with urllib.request.urlopen(url, timeout=60) as r:
-        return json.loads(r.read().decode("utf-8"))
+def get(url, attempts=3):
+    """Fetch a board-data document, tolerating the flaky TLS in front of it.
+
+    board-data.xcpcio.com sits behind a cache that intermittently answers with
+    "tlsv1 alert internal error"; a single failed attempt used to kill the whole
+    minute timer, so the board stopped updating.  Retry briefly, then let the
+    caller fall back to the rows already stored in xcp_*.
+    """
+    last = None
+    for attempt in range(attempts):
+        try:
+            with urllib.request.urlopen(url, timeout=60) as r:
+                return json.loads(r.read().decode("utf-8"))
+        except Exception as exc:  # noqa: BLE001 - URLError, HTTPError, ssl, timeouts
+            last = exc
+            time.sleep(1.5 * (attempt + 1))
+    raise last
 
 
 def local_text(value):
@@ -287,7 +301,7 @@ VERDICT = {"ACCEPTED": "correct", "WRONG_ANSWER": "wrong-answer",
            "OUTPUT_LIMIT_EXCEEDED": "output-limit", "PRESENTATION_ERROR": "presentation-error"}
 
 
-def push(cid, dj_cid, due_start=None):
+def push(cid, dj_cid, due_start=None, due=True):
     """Turn xcp_run rows into DOMjudge submissions for the given contest."""
     c = conn()
     try:
@@ -397,7 +411,7 @@ def push(cid, dj_cid, due_start=None):
             run_occurrences = {}
             for team_id, problem, status, lang, ms in runs:
                 # A local replay must never reveal source submissions early.
-                if due_start is not None and time.time() < due_start + int(ms) // 1000:
+                if due and due_start is not None and time.time() < due_start + int(ms) // 1000:
                     not_due += 1
                     continue
                 t = dj_teams.get(str(team_id))

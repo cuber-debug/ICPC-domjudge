@@ -658,6 +658,9 @@ def settings():
                 # XCPC replay cache must never reuse the previous event's key.
                 # source_path is the stable contest identity from the XCPC URL.
                 cfg["xcp_cid"] = _path if _kind == "xcpcio" else ""
+                # Seed the whole official ranking instead of one minute at a
+                # time; a half-empty board reads as "not imported" to a team.
+                cfg.setdefault("replay_all", True)
                 # Always initialize a distinct placeholder first.  Applying the new
                 # window to the old active cid made the old scoreboard 'delayed'.
                 # The selected cid is published before the worker starts, so the
