@@ -52,12 +52,14 @@ journalctl -u qojreplay -n 6 --no-pager 2>/dev/null | sed 's/^/        /'
 
 # 6. the web side
 # /team/scoreboard needs a session; /public is the anonymous view of the same board.
-say "web: login=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1/login) public=$(curl -s -o /dev/null -w '%{http_code}' --max-time 8 http://127.0.0.1/public) publicrows=$(curl -s --max-time 10 http://127.0.0.1/public | grep -c 'id="team:') badges=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1/qoj-json/starred.json)"
+# /public redirects to /login when the guest keeps the public board closed, so
+# it is a reachability probe only - the row counts above are the real answer.
+say "web: login=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1/login) public=$(curl -s -o /dev/null -w '%{http_code}' --max-time 8 http://127.0.0.1/public) badges=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1/qoj-json/starred.json)"
 say "nginx: $(grep -c 'qoj-json/' "$NGINX_SITE" 2>/dev/null) qoj-json rule(s) in $NGINX_SITE"
 say "twig: $(ls /opt/domjudge/domserver/webapp/var/cache/prod 2>/dev/null | wc -l) cache entries (non-zero is fine)"
 
 say "hint: teams=0 with xcp_run>0 means the replay never inserted (check its log above);"
 say "      teams>0 but submissions=0 means the replay released no run for this window;"
-say "      publicrows=0 while submissions>0 means the server renders no cells (window/freeze);"
+say "      public=302 only means the anonymous board is closed; log in to see the ranking;"
 say "      submissions>0 but cells blank usually means the contest window is in the future"
 say "      or frozen - compare 'now=' with the window above."
