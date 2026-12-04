@@ -275,8 +275,10 @@ def main() -> None:
             "installer must use a loopback VNC display path with enough framebuffer for dynamic resizing")
     require("qemu-vdagent,id=vd0,name=vdagent,clipboard=on,mouse=off" in installer,
             "installer must keep the SPICE agent off the pointer device so VNC sees one cursor")
-    require("-PreferredEncoding Tight -AutoSelect=0 -FullColor=1 -QualityLevel=7" in installer
-            and "-CustomCompressLevel=0 -CompressLevel=2 -PointerEventInterval=15" in installer
+    # Pure loopback: bandwidth is free, CPU is not, so trade compression for
+    # frames (measured: dropping zlib cut idle qemu CPU from 152% to 88%).
+    require("-PreferredEncoding Tight -AutoSelect=0 -FullColor=1 -QualityLevel=6" in installer
+            and "-CustomCompressLevel=1 -CompressLevel=0 -PointerEventInterval=8" in installer
             and "-AlwaysCursor=1" in installer and "-RemoteResize=1" in installer
             # TigerVNC 1.15 on Windows rejects -Scaling outright ("Unrecognized
             # option"), and a rejected option during Start-Process means no window
