@@ -169,13 +169,19 @@ def main() -> None:
     files = [p for p in overlays if p.is_file()]
     require(len(files) == 8, f"expected 8 DOMjudge overlay files, found {len(files)}")
     scoreboard = text("overlay/domserver/webapp/templates/partials/scoreboard_table.html.twig")
-    require("XCPC.io controls award colouring" in scoreboard and "qojGoldLimit" not in scoreboard,
-            "XCPC.io scoreboard colours must not invent percentage medal bands")
+    require("qojMedalMode = app.request.query.get('all') == '0'" in scoreboard
+            and "qojGoldCutoff" in scoreboard and "qojSilverCutoff" in scoreboard
+            and "qojBronzeCutoff" in scoreboard and "qojmedal-gold" in scoreboard
+            and "qojmedal-silver" in scoreboard and "qojmedal-bronze" in scoreboard,
+            "unstarred XCPC standings must apply 10/20/30 rank medal bands")
     require("{{ score.rank }}" in scoreboard and "{{ loop.index }}" not in scoreboard,
             "team scoreboard must use each score's actual rank, not its one-row loop index")
     scoreboard_page = text("overlay/domserver/webapp/templates/partials/scoreboard.html.twig")
     require('id="qojscoreboard-refresh"' in scoreboard_page and "window.location.reload()" in scoreboard_page,
             "public scoreboard must refresh after asynchronous replay and rankcache updates")
+    require("td.scorepl.qojmedal-gold" in scoreboard_page and "td.scorepl.qojmedal-silver" in scoreboard_page
+            and "td.scorepl.qojmedal-bronze" in scoreboard_page,
+            "public scoreboard must style all three unstarred medal bands")
     team_index = text("overlay/domserver/webapp/templates/team/partials/index_content.html.twig")
     require("qoj-submission-auto-refresh" in team_index and "enableRefresh(window.location.pathname" in team_index,
             "team submissions must refresh verdicts automatically")

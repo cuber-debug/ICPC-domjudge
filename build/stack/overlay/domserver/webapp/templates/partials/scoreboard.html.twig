@@ -186,6 +186,10 @@ table.scoreboard th.scorepl, table.scoreboard td.scorepl { width:31px; }
 table.scoreboard th.scorenc, table.scoreboard td.scorenc,
 table.scoreboard th.scorett, table.scoreboard td.scorett { width:62px; }
 table.scoreboard td.score_correct, table.scoreboard td.score_incorrect { width:58px; }
+/* Medal bands are deliberately active only when all=0; see scoreboard_table. */
+table.scoreboard td.scorepl.qojmedal-gold { background:#ffd700 !important; color:#4a3900; font-weight:bold; }
+table.scoreboard td.scorepl.qojmedal-silver { background:#c0c0c0 !important; color:#303030; font-weight:bold; }
+table.scoreboard td.scorepl.qojmedal-bronze { background:#cd7f32 !important; color:#fff; font-weight:bold; }
 </style>
 
 {% if not static and not jury and (ajax is not defined or not ajax) %}

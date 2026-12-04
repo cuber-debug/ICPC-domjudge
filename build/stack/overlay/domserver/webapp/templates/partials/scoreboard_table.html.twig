@@ -19,6 +19,16 @@
 {% set scores = scoreboard.scores | filter(score => limitToTeams is null or score.team.teamid in limitToTeamIds) %}
 {% set problems = scoreboard.problems %}
 {% set medalsEnabled = contest.medalsEnabled %}
+{# XCPC standings: when starred teams are hidden (all=0), award the
+   visible official field 10% gold, next 20% silver, next 30% bronze.
+   Comparing scoreboard rank to the cutoffs deliberately retains every tie
+   at a boundary. Showing stars restores neutral rank cells. #}
+{% set qojMedalMode = app.request.query.get('all') == '0' %}
+{% set qojOfficialScores = scores | filter(score => score.team.category is not null and score.team.category.name == 'official') %}
+{% set qojOfficialCount = qojOfficialScores | length %}
+{% set qojGoldCutoff = (qojOfficialCount * 0.10) | round(0, 'ceil') %}
+{% set qojSilverCutoff = (qojOfficialCount * 0.30) | round(0, 'ceil') %}
+{% set qojBronzeCutoff = (qojOfficialCount * 0.60) | round(0, 'ceil') %}
 
 {% if maxWidth > 0 %}
     <style>
@@ -112,11 +122,16 @@
             {% set previousTeam = null %}
         {% endif %}
 
-        {# XCPC.io controls award colouring in its source data. The Sichuan
-           provincial board has an empty `medal` map, so its official board
-           deliberately has no gold/silver/bronze rank background. Do not
-           invent percentage medal bands in the DOMjudge replay. #}
         {% set medalColor = '' %}
+        {% if qojMedalMode and score.team.category is not null and score.team.category.name == 'official' %}
+            {% if score.rank <= qojGoldCutoff %}
+                {% set medalColor = 'qojmedal-gold' %}
+            {% elseif score.rank <= qojSilverCutoff %}
+                {% set medalColor = 'qojmedal-silver' %}
+            {% elseif score.rank <= qojBronzeCutoff %}
+                {% set medalColor = 'qojmedal-bronze' %}
+            {% endif %}
+        {% endif %}
 
         {# check whether this is us, otherwise use category colour #}
         {% if myTeamId is defined and myTeamId == score.team.teamid %}
