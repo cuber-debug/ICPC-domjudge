@@ -181,8 +181,9 @@ def main() -> None:
     require("{{ score.rank }}" in scoreboard and "{{ loop.index }}" not in scoreboard,
             "team scoreboard must use each score's actual rank, not its one-row loop index")
     summary = text("overlay/domserver/webapp/templates/partials/scoreboard_summary.html.twig")
-    require("qojFirstAcTimes[problem.probid]" in summary and "| scoreTime" in summary,
-            "scoreboard summary must fall back to the contest-wide first AC time")
+    require("qojFirstAcTimes[problem.probid]" in summary and "| scoreTime" in summary
+            and "qojFirstAcMinutes" in summary and "{{ qojFirstAcMinutes }}min" in summary,
+            "scoreboard summary must format matrix seconds separately from real minute values")
     scoreboard_page = text("overlay/domserver/webapp/templates/partials/scoreboard.html.twig")
     require('id="qojscoreboard-refresh"' in scoreboard_page and "window.location.reload()" in scoreboard_page,
             "public scoreboard must refresh after asynchronous replay and rankcache updates")
@@ -203,6 +204,8 @@ def main() -> None:
             and "box.className = 'score_incorrect score_pending qoj-pending-bridge'" in team_base
             and ".score_incorrect.score_pending" in team_base
             and "labelsInHeader.indexOf(label)" in team_base
+            and ".sol_pending, .sol_running" in team_base
+            and "PENDING|QUEUED|RUNNING|JUDGING" in team_base
             and "scoreCells[index]" in team_base
             and "cell.classList.add('qoj-pending-cell')" in team_base
             and "td.qoj-pending-cell" in team_base

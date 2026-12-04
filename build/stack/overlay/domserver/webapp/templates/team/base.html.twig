@@ -106,12 +106,20 @@ table.scoreboard .qoj-pending-bridge{min-height:inherit !important;box-sizing:in
 (function () {
   function pendingLabels() {
     var labels = new Set();
-    document.querySelectorAll('table.submissions-table tbody tr').forEach(function (row) {
-      var queued = row.querySelector('.sol_queued');
-      if (!queued && !/\bPENDING\b/i.test(row.textContent || '')) return;
-      var cell = row.querySelector('td.problem') || row.querySelector('td:nth-child(2)');
-      var label = (cell && cell.textContent || '').trim();
-      if (/^[A-Z]$/.test(label)) labels.add(label);
+    // AJAX fragments have changed table and state class names across DOMjudge
+    // releases. Detect the actual queued/running wording, then find the one
+    // single-letter problem cell rather than assuming a fixed column index.
+    document.querySelectorAll('table tbody tr').forEach(function (row) {
+      var text = (row.textContent || '').trim();
+      var state = row.querySelector('.sol_queued, .sol_pending, .sol_running, [class*="queued"], [class*="pending"]');
+      if (!state && !/\b(?:PENDING|QUEUED|RUNNING|JUDGING)\b/i.test(text)) return;
+      var label = '';
+      Array.prototype.slice.call(row.querySelectorAll('td')).some(function (cell) {
+        var candidate = (cell.textContent || '').trim();
+        if (/^[A-Z]$/.test(candidate)) { label = candidate; return true; }
+        return false;
+      });
+      if (label) labels.add(label);
     });
     return labels;
   }

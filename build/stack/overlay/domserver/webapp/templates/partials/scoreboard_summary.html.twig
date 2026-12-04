@@ -36,12 +36,12 @@
                         </span><br/>
                         <i class="fas fa-clock fa-fw"></i>
                         <span style="font-size:90%;" title="first solved">
-                            {% set qojFirstAcTime = summary.bestTimeInMinutes(sortOrder) %}
-                            {% if qojFirstAcTime is null and qojFirstAcTimes[problem.probid] is defined %}
-                                {% set qojFirstAcTime = qojFirstAcTimes[problem.probid] | scoreTime %}
-                            {% endif %}
-                            {% if qojFirstAcTime is not null %}
-                                {{ qojFirstAcTime }}min
+                            {% set qojFirstAcMinutes = summary.bestTimeInMinutes(sortOrder) %}
+                            {% if qojFirstAcMinutes is not null %}
+                                {{ qojFirstAcMinutes }}min
+                            {% elseif qojFirstAcTimes[problem.probid] is defined %}
+                                {# Matrix time is seconds; scoreTime formats it for scoreboard display. #}
+                                {{ qojFirstAcTimes[problem.probid] | scoreTime }}
                             {% else %}
                                 n/a
                             {% endif %}
