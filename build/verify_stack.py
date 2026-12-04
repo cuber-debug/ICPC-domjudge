@@ -203,9 +203,10 @@ def main() -> None:
             and "qoj-pending-scoreboard-bridge" in team_base
             and "box.className = 'score_incorrect score_pending qoj-pending-bridge'" in team_base
             and "box.innerHTML = '&nbsp;<span>1 try</span>';" in team_base
-            and "function copyOwnPendingFromPublic()" in team_base
+            and "function copyOwnRowFromPublic()" in team_base
             and "fetch('/public/scoreboard'" in team_base
-            and "authoritative pending count" in team_base
+            and "ownRow.innerHTML = publicRow.innerHTML" in team_base
+            and "authoritative for every score" in team_base
             and ".score_incorrect.score_pending" in team_base
             and "labelsInHeader.indexOf(label)" in team_base
             and ".sol_pending, .sol_running" in team_base

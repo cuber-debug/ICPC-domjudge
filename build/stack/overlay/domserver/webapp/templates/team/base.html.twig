@@ -155,7 +155,7 @@ table.scoreboard .qoj-pending-bridge{min-height:inherit !important;box-sizing:in
       }
     });
   }
-  function copyOwnPendingFromPublic() {
+  function copyOwnRowFromPublic() {
     var ownRow = document.querySelector('table.scoreboard tbody tr[id^="team:"]');
     if (!ownRow) return;
     var ownId = ownRow.id;
@@ -166,17 +166,11 @@ table.scoreboard .qoj-pending-bridge{min-height:inherit !important;box-sizing:in
         var doc = new DOMParser().parseFromString(html, 'text/html');
         var publicRow = doc.getElementById(ownId);
         if (!publicRow) return;
-        var sourceCells = publicRow.querySelectorAll('td.score_cell');
-        var targetCells = ownRow.querySelectorAll('td.score_cell');
-        for (var i = 0; i < Math.min(sourceCells.length, targetCells.length); i++) {
-          var sourceBox = sourceCells[i].querySelector('.score_pending');
-          if (!sourceBox) continue;
-          // The public row owns the authoritative pending count (e.g. 2 + 1).
-          // Clone its native DOM rather than manufacturing a local try count.
-          if (targetCells[i].innerHTML !== sourceCells[i].innerHTML) {
-            targetCells[i].innerHTML = sourceCells[i].innerHTML;
-            targetCells[i].classList.add('qoj-pending-cell');
-          }
+        // The public board is authoritative for every score, try count and
+        // pending state. Mirror the whole local-team row, not one guessed cell.
+        if (ownRow.innerHTML !== publicRow.innerHTML) {
+          ownRow.className = publicRow.className;
+          ownRow.innerHTML = publicRow.innerHTML;
         }
       }).catch(function () { /* paintPending remains the offline fallback */ });
   }
@@ -186,7 +180,7 @@ table.scoreboard .qoj-pending-bridge{min-height:inherit !important;box-sizing:in
     syncTimer = window.setTimeout(function () {
       syncTimer = null;
       paintPending();
-      copyOwnPendingFromPublic();
+      copyOwnRowFromPublic();
     }, 80);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', schedule);
