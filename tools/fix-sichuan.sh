@@ -59,12 +59,17 @@ print("[sc] config -> %s (qoj 2152, replay_all)" % source)
 PY
 
 # --------------------------------------------------- 2. drop the old replay/board
-say "old replay: $( $MYSQL -e "select count(*) from submission where cid=$CUR and externalid like 'xcp:%'" 2>/dev/null ) submissions, $( $MYSQL -e "select count(*) from team where externalid like 'xcp:%'" 2>/dev/null ) teams"
+# Every submission of this contest goes, not only the replayed ones: a team that
+# already solved something here keeps its own rows otherwise, and "same contest,
+# new source" then shows a board stitched from two events.
+say "old submissions: $( $MYSQL -e "select count(*) from submission where cid=$CUR" 2>/dev/null ) (replayed $( $MYSQL -e "select count(*) from submission where cid=$CUR and externalid like 'xcp:%'" 2>/dev/null )), $( $MYSQL -e "select count(*) from team where externalid like 'xcp:%'" 2>/dev/null ) teams"
 $MYSQL <<SQL 2>/dev/null
 DELETE j FROM judging j JOIN submission s ON s.submitid = j.submitid
- WHERE s.cid = $CUR AND s.externalid LIKE 'xcp:%';
-DELETE FROM submission  WHERE cid = $CUR AND externalid LIKE 'xcp:%';
+ WHERE s.cid = $CUR;
+DELETE FROM submission  WHERE cid = $CUR;
 DELETE FROM scorecache   WHERE cid = $CUR;
+DELETE FROM event        WHERE cid = $CUR;
+DELETE FROM clarification WHERE cid = $CUR;
 DELETE FROM team         WHERE externalid LIKE 'xcp:%';
 DELETE FROM xcp_run;
 DELETE FROM xcp_team;

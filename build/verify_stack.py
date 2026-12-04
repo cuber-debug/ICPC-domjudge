@@ -239,8 +239,17 @@ def main() -> None:
             and "/qoj-json/starred.json" in text("overlay/domserver/webapp/templates/base.html.twig"),
             "one prefix rule must carry every qoj-* json endpoint")
     xcpcio = text("qojmirror/xcpcio.py")
-    require("_cat = 4" not in xcpcio and "without a problem" in xcpcio,
-            "seeding must not split the scoreboard or drop runs silently")
+    require("_cat = 4" in xcpcio and "UPDATE team_category SET sortorder=0" in xcpcio,
+            "starred teams keep category 4 and both categories share one sortorder, "
+            "so the board is one table that still distinguishes official from starred")
+    require("without a problem" in xcpcio,
+            "runs that cannot be mapped must be counted and reported, never dropped silently")
+    _fs = ROOT.parent / "tools" / "fix-sichuan.sh"
+    fix_sichuan = _fs.read_text(encoding="utf-8") if _fs.exists() else ""
+    if fix_sichuan:
+        require("DELETE FROM submission  WHERE cid = $CUR" in fix_sichuan,
+                "switching the source must clear every submission of the contest, "
+                "including a team's own attempts")
     require("filterMenu" not in team_base and "function label()" in team_base
             and team_base.count("})();") >= 2,
             "the scoreboard filter label script must stay syntactically whole")

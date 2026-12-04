@@ -369,6 +369,13 @@ def push(cid, dj_cid, due_start=None, due=True):
                         "WHERE rc.cid=%s AND t.externalid LIKE 'xcp:%%' AND xt.team_id IS NULL", (cid, dj_cid))
             cur.execute("SELECT cp.probid, cp.shortname FROM contestproblem cp WHERE cp.cid=%s", (dj_cid,))
             probs = {sn: pid for pid, sn in cur.fetchall()}
+            # DOMjudge groups the scoreboard by team_category.sortorder and resets
+            # the rank per group ("$rank = $better + 1" with a sortorder
+            # predicate), so two categories with different sortorders are drawn as
+            # two tables, two rank columns and two SUMMARY rows.  Equal sortorders
+            # keep 正式/打星 as distinct categories (badges, filters, legend) while
+            # ranking them as one contest.
+            cur.execute("UPDATE team_category SET sortorder=0 WHERE categoryid IN (3,4)")
             cur.execute("SELECT teamid, name FROM team")
             # CREATE_MISSING: xcp teams that domjudge has never seen are created here
             cur.execute("SELECT team_id, name, org, groups FROM xcp_team WHERE cid=%s", (cid,))
@@ -379,17 +386,19 @@ def push(cid, dj_cid, due_start=None, due=True):
                 # group=official is official. Never infer this from the URL,
                 # cached meta, or an old category on the DOMjudge side.
                 _groups = {g.strip().lower() for g in (_grp or "").split(",") if g.strip()}
-                # One scoreboard: DOMjudge draws a separate table, rank column and
-                # SUMMARY per category, so putting stars in category 4 splits the
-                # ranking in two.  Everything goes to the official category and the
-                # starring is rendered as a badge from xcp_team.groups instead.
-                _cat = 3
+                # Keep the category the source implies (3 official / 4 starred) -
+                # the category *is* the 正式/打星 distinction and it is what the
+                # template prints per row.  The single table comes from giving
+                # both categories the same sortorder (see ensure_single_table),
+                # not from flattening the category away.
                 if "unofficial" in _groups:
-                    pass                      # starred: badge only, same table
-                elif "official" not in _groups:
-                    # No group in the source is not a reason to drop the team: that
-                    # used to lose the team *and* every run it made, silently.
-                    print("team has no XCPC.io group, treating as official:", _tid, _nm)
+                    _cat = 4
+                else:
+                    _cat = 3
+                    if "official" not in _groups:
+                        # No group in the source is not a reason to drop the team:
+                        # that used to lose the team *and* every run it made.
+                        print("team has no XCPC.io group, treating as official:", _tid, _nm)
                 _ext = "xcp:" + _tid
                 cur.execute("UPDATE team SET name=%s, display_name=%s, categoryid=%s "
                             "WHERE externalid=%s", (_disp, _disp, _cat, _ext))
