@@ -24,7 +24,9 @@
 {% for qojScore in scores %}
     {% for qojProblem in problems %}
         {% set qojMatrixItem = scoreboard.matrix[qojScore.team.teamid][qojProblem.probid] %}
-        {% if qojMatrixItem.isCorrect and (qojFirstAcTimes[qojProblem.probid] is not defined or qojMatrixItem.time < qojFirstAcTimes[qojProblem.probid]) %}
+        {# Use only an actual solved score with a positive relative solve time.
+           This avoids inventing first-AC values from pending/incorrect matrix rows. #}
+        {% if qojMatrixItem.isCorrect == 1 and qojMatrixItem.time > 0 and (qojFirstAcTimes[qojProblem.probid] is not defined or qojMatrixItem.time < qojFirstAcTimes[qojProblem.probid]) %}
             {% set qojFirstAcTimes = qojFirstAcTimes | merge({(qojProblem.probid): qojMatrixItem.time}) %}
         {% endif %}
     {% endfor %}

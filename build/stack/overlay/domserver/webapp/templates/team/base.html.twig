@@ -149,7 +149,9 @@ table.scoreboard .qoj-pending-bridge{min-height:inherit !important;box-sizing:in
       }
       if (!box.classList.contains('qoj-pending-bridge')) {
         box.className = 'score_incorrect score_pending qoj-pending-bridge';
-        box.innerHTML = '&nbsp;<span></span>';
+        // Match the native incorrect-result DOM shape: content plus a try line
+        // gives the box the same height as WA/AC rather than a thin swatch.
+        box.innerHTML = '&nbsp;<span>1 try</span>';
       }
     });
   }

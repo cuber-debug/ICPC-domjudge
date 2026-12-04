@@ -202,6 +202,7 @@ def main() -> None:
     require("table.scoreboard .score_pending" in team_base and "#6f42c1" in team_base
             and "qoj-pending-scoreboard-bridge" in team_base
             and "box.className = 'score_incorrect score_pending qoj-pending-bridge'" in team_base
+            and "box.innerHTML = '&nbsp;<span>1 try</span>';" in team_base
             and ".score_incorrect.score_pending" in team_base
             and "labelsInHeader.indexOf(label)" in team_base
             and ".sol_pending, .sol_running" in team_base
@@ -214,6 +215,7 @@ def main() -> None:
             and "score_incorrect score_pending" in scoreboard_table
             and "or matrixItem.numSubmissionsPending > 0" in scoreboard_table
             and "qojFirstAcTimes: qojFirstAcTimes" in scoreboard_table
+            and "qojMatrixItem.isCorrect == 1 and qojMatrixItem.time > 0" in scoreboard_table
             and "score_incorrect.score_pending" in scoreboard_page
             and "elseif showPending and matrixItem.numSubmissionsPending > 0" not in scoreboard_table,
             "pending scoreboard cells must retain native geometry and be purple regardless of count visibility")
