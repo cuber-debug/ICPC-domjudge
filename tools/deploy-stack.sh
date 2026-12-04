@@ -9,14 +9,21 @@
 # applied, which is why the scoreboard kept disagreeing with the source.
 # This script installs the current code, then re-seeds the Sichuan contest.
 #
+# github.com itself is often unreachable from a guest (curl 28 / 56), so the
+# files are pulled one by one from the first source that answers: a jsDelivr
+# mirror of the repository, raw.githubusercontent, two pull-through proxies,
+# and only then the git archive tarball.  Point ICPC_RAW_BASE at your own
+# mirror, or ICPC_SRC_DIR at a directory that already holds build/stack, to
+# work with no network at all.
+#
 # Backs up /opt/qoj* and the webapp overlay before touching them.
 
 set -uo pipefail
 
 REPO=cuber-debug/ICPC-domjudge
 BRANCH=main
-TGZ=https://github.com/$REPO/archive/refs/heads/$BRANCH.tar.gz
 RAW=https://raw.githubusercontent.com/$REPO/$BRANCH
+TGZ=https://github.com/$REPO/archive/refs/heads/$BRANCH.tar.gz
 WEBAPP=/opt/domjudge/domserver/webapp
 STAMP=$(date +%Y%m%d-%H%M%S)
 WORK=$(mktemp -d /tmp/icpc-src.XXXXXX)
@@ -28,27 +35,129 @@ die()  { printf '[deploy] !! %s\n' "$*" >&2; exit 1; }
 [ "$(id -u)" = 0 ] || die "run me with sudo"
 command -v curl >/dev/null || die "curl is missing"
 
+# Every file the install below reads, so a mirror can be used without a tarball.
+MANIFEST="
+build/stack/config.sample.json
+build/stack/etc/nginx/conf.d/upload.conf
+build/stack/etc/nginx/domjudge
+build/stack/etc/systemd/system/qoj-fitd.service
+build/stack/etc/systemd/system/qojbackup.service
+build/stack/etc/systemd/system/qojbackup.timer
+build/stack/etc/systemd/system/qojconsole.service
+build/stack/etc/systemd/system/qojjudge.service
+build/stack/etc/systemd/system/qojofficial.service
+build/stack/etc/systemd/system/qojofficial.timer
+build/stack/etc/systemd/system/qojportal.service
+build/stack/etc/systemd/system/qojregister.service
+build/stack/etc/systemd/system/qojregister.timer
+build/stack/etc/systemd/system/qojreplay.service
+build/stack/etc/systemd/system/qojreplay.timer
+build/stack/etc/udev/rules.d/99-no-spice-tablet.rules
+build/stack/firstboot.sh
+build/stack/overlay/domserver/webapp/public/js/domjudge.js
+build/stack/overlay/domserver/webapp/src/Controller/Team/SubmissionController.php
+build/stack/overlay/domserver/webapp/src/Form/Type/SubmitProblemType.php
+build/stack/overlay/domserver/webapp/templates/base.html.twig
+build/stack/overlay/domserver/webapp/templates/partials/menu_countdown.html.twig
+build/stack/overlay/domserver/webapp/templates/partials/scoreboard.html.twig
+build/stack/overlay/domserver/webapp/templates/partials/scoreboard_summary.html.twig
+build/stack/overlay/domserver/webapp/templates/partials/scoreboard_table.html.twig
+build/stack/overlay/domserver/webapp/templates/team/base.html.twig
+build/stack/overlay/domserver/webapp/templates/team/partials/index_content.html.twig
+build/stack/overlay/domserver/webapp/templates/team/partials/submit_scripts.html.twig
+build/stack/overlay/domserver/webapp/templates/team/submit.html.twig
+build/stack/qojcapture/qojcapture.py
+build/stack/qojconsole/fetch_official.py
+build/stack/qojconsole/qojconsole.py
+build/stack/qojconsole/qojswitch.py
+build/stack/qojfitd/qoj-fitd.py
+build/stack/qojjudge/qojjudge.py
+build/stack/qojmirror/mkws.py
+build/stack/qojmirror/qojmirror.py
+build/stack/qojmirror/qojregister.py
+build/stack/qojmirror/qojreplay.py
+build/stack/qojmirror/qojstand.py
+build/stack/qojmirror/recompute.sql.tpl
+build/stack/qojmirror/xcpcio.py
+build/stack/qojportal/djimport.py
+build/stack/qojportal/qojapi.py
+build/stack/qojportal/qojportal.py
+build/stack/qojportal/qojsync
+build/stack/usr/local/bin/qojbackup
+build/stack/usr/local/bin/submit
+build/stack/workspace/README.md
+tools/fix-sichuan.sh
+"
+
 # ------------------------------------------------------------------ 1. download
-say "fetching $REPO@$BRANCH"
-fetch() {                             # tarball, then codeload, both with retries
-  local url
-  for url in "$1" "https://codeload.github.com/$REPO/tar.gz/refs/heads/$BRANCH"; do
-    for attempt in 1 2 3 4 5; do
-      if curl -fsSL --retry 3 --retry-all-errors --retry-delay 2 \
-              --connect-timeout 20 --max-time 300 -o "$WORK/src.tgz" "$url"; then
-        [ -s "$WORK/src.tgz" ] && return 0
-      fi
-      say "  attempt $attempt on $url failed, retrying"
-      sleep $attempt
+SRC=""
+FIX_SICHUAN=""
+if [ -n "${ICPC_SRC_DIR:-}" ]; then
+  [ -d "$ICPC_SRC_DIR/build/stack" ] || die "ICPC_SRC_DIR=$ICPC_SRC_DIR has no build/stack"
+  SRC=$ICPC_SRC_DIR/build/stack
+  FIX_SICHUAN=$ICPC_SRC_DIR/tools/fix-sichuan.sh
+  [ -f "$FIX_SICHUAN" ] || FIX_SICHUAN=$SRC/tools/fix-sichuan.sh
+  say "source: $ICPC_SRC_DIR (local, no download)"
+else
+  BASES=""
+  [ -n "${ICPC_RAW_BASE:-}" ] && BASES="$ICPC_RAW_BASE"
+  BASES="$BASES
+https://cdn.jsdelivr.net/gh/$REPO@$BRANCH
+$RAW
+https://gh-proxy.com/https://raw.githubusercontent.com/$REPO/$BRANCH
+https://ghfast.top/https://raw.githubusercontent.com/$REPO/$BRANCH
+https://raw.gitmirror.com/$REPO/$BRANCH"
+
+  probe() {                            # can this base serve one manifest file?
+    curl -fsS --connect-timeout 8 --max-time 25 -o /dev/null "$1/build/stack/qojmirror/xcpcio.py" 2>/dev/null
+  }
+  pull_from() {                        # $1 = base, mirrors repo layout into $WORK
+    local base=$1 f
+    for f in $MANIFEST; do
+      curl -fsS --connect-timeout 10 --max-time 120 "$base/$f" -o "$WORK/$f" 2>/dev/null || return 1
+      [ -s "$WORK/$f" ] || return 1
     done
+    return 0
+  }
+
+  say "fetching $REPO@$BRANCH (file by file)"
+  for base in $(printf '%s\n' "$BASES" | sed '/^$/d'); do
+    if probe "$base"; then
+      say "  source reachable: $base"
+      if pull_from "$base"; then
+        SRC=$WORK/build/stack
+        FIX_SICHUAN=$WORK/tools/fix-sichuan.sh
+        say "  pulled $(printf '%s\n' $MANIFEST | wc -l) files"
+        break
+      fi
+      warn "  $base answered but did not serve every file"
+    else
+      say "  unreachable: $base"
+    fi
   done
-  return 1
-}
-fetch "$TGZ" || die "download failed (github unreachable from this guest)"
-tar -xzf "$WORK/src.tgz" -C "$WORK" || die "unpack failed"
-SRC=$(find "$WORK" -maxdepth 4 -type d -path "*/build/stack" | head -1)
-[ -n "$SRC" ] || die "no build/stack in the archive"
-say "source: $SRC"
+
+  if [ -z "$SRC" ]; then                      # last resort: the git archive
+    for url in "$TGZ" "https://codeload.github.com/$REPO/tar.gz/refs/heads/$BRANCH"; do
+      for attempt in 1 2 3; do
+        if curl -fsSL --retry 2 --retry-all-errors --retry-delay 2 \
+                --connect-timeout 20 --max-time 300 -o "$WORK/src.tgz" "$url" && \
+           [ -s "$WORK/src.tgz" ]; then
+          tar -xzf "$WORK/src.tgz" -C "$WORK" || break
+          SRC=$(find "$WORK" -maxdepth 4 -type d -path "*/build/stack" | head -1)
+          FIX_SICHUAN=$(find "$WORK" -maxdepth 4 -name fix-sichuan.sh | head -1)
+          break 2
+        fi
+        say "  tarball attempt $attempt on $url failed, retrying"
+        sleep "$attempt"
+      done
+    done
+  fi
+
+  [ -n "$SRC" ] && [ -d "$SRC" ] || die "could not fetch the stack (no mirror answered and github is unreachable)"
+  [ -f "$FIX_SICHUAN" ] || FIX_SICHUAN=$(find "$WORK" -maxdepth 4 -name fix-sichuan.sh | head -1)
+  [ -f "$FIX_SICHUAN" ] || die "could not fetch tools/fix-sichuan.sh"
+  say "source: $SRC"
+fi
 
 # -------------------------------------------------------------------- 2. backup
 B=/root/icpc-stack-backup-$STAMP
@@ -103,9 +212,8 @@ if nginx -t >/dev/null 2>&1; then systemctl reload nginx && say "nginx reloaded"
 sudo -u www-data /usr/bin/php8.2 "$WEBAPP/bin/console" cache:clear >/dev/null 2>&1 && say "twig cache cleared"
 
 # ------------------------------------------------------------------- 5. re-seed
-curl -fsSL --max-time 120 "$RAW/tools/fix-sichuan.sh" -o "$WORK/fix-sichuan.sh" || die "cannot fetch fix-sichuan.sh"
 say "re-seeding the Sichuan contest with the new code"
-bash "$WORK/fix-sichuan.sh"
+bash "$FIX_SICHUAN"
 
 rm -rf "$WORK"
 say "done -- reload the scoreboard"
