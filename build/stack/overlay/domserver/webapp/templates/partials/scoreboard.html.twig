@@ -219,3 +219,39 @@ window.setTimeout(function () { window.location.reload(); }, 5000);
   }
 })();
 </script>
+
+<script id="qoj-medal-bands">
+(function () {
+  var url = new URL(window.location.href);
+  document.querySelectorAll('table.scoreboard td.scorepl').forEach(function (cell) {
+    cell.classList.remove('qojmedal-gold', 'qojmedal-silver', 'qojmedal-bronze');
+  });
+  if (url.searchParams.get('all') !== '0') return;
+
+  var official = Array.prototype.filter.call(
+    document.querySelectorAll('table.scoreboard tbody tr'),
+    function (row) {
+      var badge = row.querySelector('td.scoretn .badge');
+      return badge && /^(正式|official)$/i.test((badge.textContent || '').trim());
+    }
+  );
+  var gold = Math.ceil(official.length * 0.10);
+  var silver = Math.ceil(official.length * 0.30);
+  var bronze = Math.ceil(official.length * 0.60);
+  var seen = 0, groupStart = 0, previousRank = null;
+
+  official.forEach(function (row) {
+    var cell = row.querySelector('td.scorepl');
+    var rank = cell && parseInt((cell.textContent || '').trim(), 10);
+    if (!Number.isFinite(rank)) return;
+    if (rank !== previousRank) {
+      groupStart = seen + 1;
+      previousRank = rank;
+    }
+    seen += 1;
+    if (groupStart <= gold) cell.classList.add('qojmedal-gold');
+    else if (groupStart <= silver) cell.classList.add('qojmedal-silver');
+    else if (groupStart <= bronze) cell.classList.add('qojmedal-bronze');
+  });
+})();
+</script>
