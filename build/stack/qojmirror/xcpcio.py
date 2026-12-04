@@ -304,9 +304,16 @@ VERDICT = {"ACCEPTED": "correct", "WRONG_ANSWER": "wrong-answer",
 def set_contest_window(dj_cid, start_ts, duration_s, frozen_s, practice_s=0):
     """Move the replay window so a seeded board and its clock agree."""
     start_ts = float(start_ts)
+    if not (30 * 60 <= duration_s <= 6 * 3600):
+        # xcp_meta has carried a bogus duration (observed: 300000 "minutes"), which
+        # stretched the contest to nine hours and left the clock disagreeing with
+        # every cell on the board.  A practice seeding always gets a sane window.
+        duration_s = 5 * 3600
     end_ts = start_ts + duration_s
-    freeze = max(start_ts, end_ts - max(0, frozen_s))
     end_ts = max(end_ts, time.time() + practice_s)
+    # The whole ranking is seeded in the past, so a freeze would only paint the
+    # last hour of the official board as "pending".  Freeze at the end instead.
+    freeze = end_ts
     c = conn()
     try:
         with c.cursor() as cur:
