@@ -244,9 +244,12 @@ def main() -> None:
             "so the board is one table that still distinguishes official from starred")
     require("without a problem" in xcpcio,
             "runs that cannot be mapped must be counted and reported, never dropped silently")
-    _fs = ROOT.parent / "tools" / "fix-sichuan.sh"
+    _fs = ROOT.parent / "tools" / "reseed-board.sh"
     fix_sichuan = _fs.read_text(encoding="utf-8") if _fs.exists() else ""
+    require(bool(fix_sichuan), "tools/reseed-board.sh must ship: it is what refills a board")
     if fix_sichuan:
+        require("cfg.get(\"xcp_cid\")" in fix_sichuan and "sichuan" not in fix_sichuan.lower(),
+                "the re-seed must follow the source in Settings, never a hard-coded event")
         _fetch_at = fix_sichuan.find("xcpcio.fetch_both")
         _wipe_at = fix_sichuan.find("DELETE FROM submission  WHERE cid")
         require(0 <= _fetch_at < _wipe_at,

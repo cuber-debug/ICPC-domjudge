@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# board-doctor.sh -- say why the board has (or has not) rows.
+#
+#   sudo bash board-doctor.sh
+#
+# Read-only: it answers the questions that decide whether a scoreboard can show
+# an official ranking, in the order the stack resolves them -
+# configured source -> cached runs -> contest window -> replay -> teams ->
+# scorecache -> server-rendered cells -> badges route.
+
+set -uo pipefail
+
+CONFIG=/etc/qojmirror/config.json
+MYSQL="mysql -N -B domjudge"
+NGINX_SITE=/etc/nginx/sites-available/domjudge
+
+say()  { printf '[doc] %s\n' "$*"; }
+
+[ "$(id -u)" = 0 ] || { echo "board-doctor.sh: run me with sudo" >&2; exit 1; }
+
+# 1. what the user configured
+say "config: $(python3 - "$CONFIG" <<'PY'
+import io, json, sys
+try:
+    cfg = json.load(io.open(sys.argv[1], encoding="utf-8"))
+except Exception as exc:                    # noqa: BLE001
+    print("unreadable (%s)" % exc); raise SystemExit
+keys = ("source_kind", "xcp_cid", "official_url", "cid", "qoj_cid", "start",
+        "duration_min", "replay_all", "source_disabled_reason")
+print(" ".join("%s=%r" % (k, cfg.get(k)) for k in keys if k in cfg))
+PY
+)"
+
+# 2. cached source rows
+say "cached: $( $MYSQL -e "select coalesce(group_concat(concat(path,' runs=',runs,' teams=',teams)),'(none)') from xcp_meta" 2>/dev/null )"
+say "        xcp_run=$( $MYSQL -e 'select count(*) from xcp_run' 2>/dev/null ) xcp_team=$( $MYSQL -e 'select count(*) from xcp_team' 2>/dev/null )"
+
+# 3. contests and their windows
+NOW=$(date +%s)
+say "contests:"
+$MYSQL -e "select concat('        cid=',cid,' enabled=',enabled,' start=',from_unixtime(cast(starttime as signed)),' end=',from_unixtime(cast(endtime as signed)),' freeze=',from_unixtime(cast(freezetime as signed)),' ',name) from contest order by cid" 2>/dev/null
+$MYSQL -e "select concat('        now=',from_unixtime($NOW),' -> contest ',cid,' is ',if($NOW between cast(starttime as signed) and cast(endtime as signed),'running','outside its window')) from contest where enabled=1 order by cid desc limit 1" 2>/dev/null
+
+# 4. rows per contest
+say "rows:"
+$MYSQL -e "select concat('        cid=',cid,' teams=',(select count(*) from contestteam ct where ct.cid=c.cid),' submissions=',(select count(*) from submission s where s.cid=c.cid),' xcp=',(select count(*) from submission s where s.cid=c.cid and s.externalid like 'xcp:%'),' scorecells=',(select count(*) from scorecache sc where sc.cid=c.cid)) from contest c order by cid" 2>/dev/null
+
+# 5. replay state
+say "replay: $(systemctl is-active qojreplay.timer 2>/dev/null)/$(systemctl is-active qojreplay.service 2>/dev/null) (timer/service)"
+say "last replay log:"
+journalctl -u qojreplay -n 6 --no-pager 2>/dev/null | sed 's/^/        /'
+
+# 6. the web side
+say "web: login=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1/login) scoreboard=$(curl -s --max-time 8 http://127.0.0.1/team/scoreboard | grep -c 'id="team:') teamrows  badges=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1/qoj-json/starred.json)"
+say "nginx: $(grep -c 'qoj-json/' "$NGINX_SITE" 2>/dev/null) qoj-json rule(s) in $NGINX_SITE"
+say "twig: $(ls /opt/domjudge/domserver/webapp/var/cache/prod 2>/dev/null | wc -l) cache entries (non-zero is fine)"
+
+say "hint: teams>0 but submissions=0 means the replay never released a run;"
+say "      submissions>0 but cells blank usually means the contest window is in the future"
+say "      or frozen - compare 'now=' with the window above."

@@ -86,17 +86,21 @@ build/stack/qojportal/qojsync
 build/stack/usr/local/bin/qojbackup
 build/stack/usr/local/bin/submit
 build/stack/workspace/README.md
-tools/fix-sichuan.sh
+tools/reseed-board.sh
+tools/board-doctor.sh
 "
 
 # ------------------------------------------------------------------ 1. download
 SRC=""
-FIX_SICHUAN=""
+RESEED=""
+DOCTOR=""
 if [ -n "${ICPC_SRC_DIR:-}" ]; then
   [ -d "$ICPC_SRC_DIR/build/stack" ] || die "ICPC_SRC_DIR=$ICPC_SRC_DIR has no build/stack"
   SRC=$ICPC_SRC_DIR/build/stack
-  FIX_SICHUAN=$ICPC_SRC_DIR/tools/fix-sichuan.sh
-  [ -f "$FIX_SICHUAN" ] || FIX_SICHUAN=$SRC/tools/fix-sichuan.sh
+  RESEED=$ICPC_SRC_DIR/tools/reseed-board.sh
+  DOCTOR=$ICPC_SRC_DIR/tools/board-doctor.sh
+  [ -f "$RESEED" ] || RESEED=$SRC/tools/reseed-board.sh
+  [ -f "$DOCTOR" ] || DOCTOR=$SRC/tools/board-doctor.sh
   say "source: $ICPC_SRC_DIR (local, no download)"
 else
   BASES=""
@@ -127,7 +131,8 @@ https://raw.gitmirror.com/$REPO/$BRANCH"
       say "  source reachable: $base"
       if pull_from "$base"; then
         SRC=$WORK/build/stack
-        FIX_SICHUAN=$WORK/tools/fix-sichuan.sh
+        RESEED=$WORK/tools/reseed-board.sh
+        DOCTOR=$WORK/tools/board-doctor.sh
         say "  pulled $(printf '%s\n' $MANIFEST | wc -l) files"
         break
       fi
@@ -145,7 +150,8 @@ https://raw.gitmirror.com/$REPO/$BRANCH"
            [ -s "$WORK/src.tgz" ]; then
           tar -xzf "$WORK/src.tgz" -C "$WORK" || break
           SRC=$(find "$WORK" -maxdepth 4 -type d -path "*/build/stack" | head -1)
-          FIX_SICHUAN=$(find "$WORK" -maxdepth 4 -name fix-sichuan.sh | head -1)
+          RESEED=$(find "$WORK" -maxdepth 4 -name reseed-board.sh | head -1)
+          DOCTOR=$(find "$WORK" -maxdepth 4 -name board-doctor.sh | head -1)
           break 2
         fi
         say "  tarball attempt $attempt on $url failed, retrying"
@@ -155,8 +161,8 @@ https://raw.gitmirror.com/$REPO/$BRANCH"
   fi
 
   [ -n "$SRC" ] && [ -d "$SRC" ] || die "could not fetch the stack (no mirror answered and github is unreachable)"
-  [ -f "$FIX_SICHUAN" ] || FIX_SICHUAN=$(find "$WORK" -maxdepth 4 -name fix-sichuan.sh | head -1)
-  [ -f "$FIX_SICHUAN" ] || die "could not fetch tools/fix-sichuan.sh"
+  [ -f "$RESEED" ] || RESEED=$(find "$WORK" -maxdepth 4 -name reseed-board.sh | head -1)
+  [ -f "$RESEED" ] || die "could not fetch tools/reseed-board.sh"
   say "source: $SRC"
 fi
 
@@ -213,8 +219,18 @@ if nginx -t >/dev/null 2>&1; then systemctl reload nginx && say "nginx reloaded"
 sudo -u www-data /usr/bin/php8.2 "$WEBAPP/bin/console" cache:clear >/dev/null 2>&1 && say "twig cache cleared"
 
 # ------------------------------------------------------------------- 5. re-seed
-say "re-seeding the Sichuan contest with the new code"
-bash "$FIX_SICHUAN"
+# The source comes from Settings (/etc/qojmirror/config.json), never from this
+# script: whatever board the guest is configured with is the one that gets
+# filled.
+say "re-seeding the configured source with the new code"
+bash "$RESEED"
+seeded=$?
+
+if [ -f "$DOCTOR" ]; then
+  say "diagnosis"
+  bash "$DOCTOR"
+fi
 
 rm -rf "$WORK"
+[ "$seeded" = 0 ] || die "re-seed failed - the board was left as it was (see [sc] above)"
 say "done -- reload the scoreboard"
