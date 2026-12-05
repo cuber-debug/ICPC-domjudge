@@ -468,7 +468,7 @@ def shortcut() -> None:
         '-kernel "%D%\\vmlinuz" -initrd "%D%\\initrd.img" '
         '-append "root=/dev/vda rw console=tty0" '
         '-drive file="%D%\\\\icpc.qcow2",if=virtio,format=qcow2,cache=writeback '
-        "-device VGA,vgamem_mb=128 -device virtio-tablet-pci -vnc 127.0.0.1:0 "
+        "-device virtio-vga -device virtio-tablet-pci -vnc 127.0.0.1:0 "
         "-netdev user,id=n0,hostfwd=tcp:127.0.0.1:18080-:80,hostfwd=tcp:127.0.0.1:18022-:22,hostfwd=tcp:127.0.0.1:18090-:8091,hostfwd=tcp:127.0.0.1:18099-:8099 -device virtio-net-pci,netdev=n0 "
         # mouse=off stops the SPICE agent from registering a second, relative
         # pointer beside virtio-tablet; two pointers make the VNC cursor feel
@@ -547,11 +547,19 @@ def run(manifest: dict, bar: ttk.Progressbar, label: tk.Label) -> None:
             if not isinstance(meta, dict) or not meta.get("url") or not meta.get("sha256"):
                 raise RuntimeError(f"manifest asset {name} is missing URL or sha256")
             stage(f"Stage 5/8 — {name} ({index}/{len(asset_items)}, starting)")
-            parallel_download(meta["url"], IMAGES / name, meta["sha256"],
+            target = IMAGES / name
+            # A file from an older release must never survive: the kernel has to
+            # match the modules inside the image it boots.
+            if target.exists() and sha256(target) != meta["sha256"]:
+                log(f"  {name}: replacing an outdated copy")
+                target.unlink()
+            parallel_download(meta["url"], target, meta["sha256"],
                               make_progress(name, index, len(asset_items)))
-            if not (IMAGES / name).exists():
-                download(meta["url"], IMAGES / name, meta["sha256"],
+            if not target.exists() or sha256(target) != meta["sha256"]:
+                download(meta["url"], target, meta["sha256"],
                          make_progress(name, index, len(asset_items)))
+            if not target.exists() or sha256(target) != meta["sha256"]:
+                raise RuntimeError(f"{name}: checksum still wrong after two attempts")
 
         stage("Stage 6/8 — assembling verified disk image")
         parts = [IMAGES / n for n in manifest["parts"]]

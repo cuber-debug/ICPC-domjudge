@@ -363,6 +363,14 @@ def main() -> None:
             "pending scoreboard cells must retain native geometry and be purple regardless of count visibility")
 
     installer = (ROOT.parent / "installer" / "installer.py").read_text(encoding="utf-8")
+    # an old kernel from a previous release boots against this image's modules
+    require("installer replaces an outdated asset",
+            "replacing an outdated copy" in installer
+            and "checksum still wrong after two attempts" in installer,
+            )
+    require("rootfs refuses a kernel that does not match its modules",
+            "does not match modules" in rootfs,
+            )
     AUTOFIT_SOURCE = (ROOT.parent / "host" / "autofit.ps1").read_text(encoding="utf-8")
     require("assemble(parts, IMAGES / \"icpc.qcow2\")" in installer, "installer disk must be next to boot assets")
     require("DISK = ROOT" not in installer, "installer retains an unbootable disk location")
@@ -380,7 +388,7 @@ def main() -> None:
     # it did anything; the generated helpers must keep defining that constant.
     require('NL = "\\r\\n"' in installer and "AUTOFIT_VBS" in installer,
             "installer must define the NL constant its autofit helpers use")
-    require("-device VGA,vgamem_mb=128 -device virtio-tablet-pci -vnc 127.0.0.1:0" in installer
+    require("-device virtio-vga -device virtio-tablet-pci -vnc 127.0.0.1:0" in installer
             and "virtio-vga-gl" not in installer and "-display gtk" not in installer,
             "installer must use a loopback VNC display path with enough framebuffer for dynamic resizing")
     require("qemu-vdagent,id=vd0,name=vdagent,clipboard=on,mouse=off" in installer,

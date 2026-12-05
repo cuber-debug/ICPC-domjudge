@@ -18,7 +18,24 @@ ENV = {
     "XAUTHORITY": "/run/user/1000/gdm/Xauthority",
     "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
 }
-OUTPUT = "Virtual-1"
+DEFAULT_OUTPUT = "Virtual-1"
+
+
+def output_name():
+    """Whatever xrandr calls the screen: Virtual-1 on VMware, "default" on vesa."""
+    out = xrr("--query").stdout or ""
+    primary = None
+    first = None
+    for line in out.splitlines():
+        m = re.match(r"^(\S+) connected\b(.*)$", line)
+        if not m:
+            continue
+        if first is None:
+            first = m.group(1)
+        if " primary" in m.group(2):
+            primary = m.group(1)
+            break
+    return primary or first or DEFAULT_OUTPUT
 
 
 def xrr(*args):
@@ -45,7 +62,7 @@ def mode_name(w, h, rate=60):
         return None, "gtf could not describe %dx%d" % (w, h)
     name, params = m.group(1), m.group(2)
     xrr("--newmode", name, *params.split())
-    xrr("--addmode", OUTPUT, name)
+    xrr("--addmode", output_name(), name)
     return name, ""
 
 
@@ -59,15 +76,17 @@ def fit(w, h):
         name, why = mode_name(w, h, rate)
         if not name:
             continue
-        res = xrr("--output", OUTPUT, "--mode", name)
+        res = xrr("--output", output_name(), "--mode", name)
         if res.returncode != 0:
             why = (res.stderr or res.stdout).strip()[:200]
             continue
         # mutter re-applies its own monitor config after a moment; only believe the
-        # screen when it actually reports the new size.
+        # screen when it actually reports the new size.  gtf rounds the width to a
+        # multiple of 8, so accept a couple of pixels of slack.
         for _ in range(6):
-            if current() == (w, h):
-                return "fitted %dx%d" % (w, h), 200
+            got = current()
+            if got == (w, h) or (abs(got[0] - w) <= 4 and abs(got[1] - h) <= 4):
+                return "fitted %dx%d" % got, 200
             time.sleep(0.3)
         why = "mode %s did not stick (screen is %dx%d)" % (name, *current())
     return why or "could not fit %dx%d" % (w, h), 500

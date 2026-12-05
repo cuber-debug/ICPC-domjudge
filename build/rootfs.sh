@@ -269,6 +269,15 @@ rm -f build/rootfs.img build/vmlinuz build/initrd.img
 K=$(ls -1 build/rootfs/boot/vmlinuz-* | sort -V | tail -1)
 I=$(ls -1 build/rootfs/boot/initrd.img-* | sort -V | tail -1)
 cp "$K" build/vmlinuz && cp "$I" build/initrd.img
+# The launcher boots build/vmlinuz against the modules baked into the image; a
+# mismatch costs every driver (no /dev/dri, no virtio-gpu, Xorg falls back to a
+# 1990s VESA screen) so refuse to publish it.
+KVML=$(grep -aoE '[0-9]+\.[0-9]+\.[0-9]+-[0-9]+-generic' build/vmlinuz | head -1)
+KMOD=$(ls -1 build/rootfs/lib/modules | head -1)
+if [ -z "$KVML" ] || [ "$KVML" != "$KMOD" ]; then
+  echo "shipped kernel '$KVML' does not match modules '$KMOD'" >&2
+  exit 1
+fi
 # The rootfs build runs with sudo; the following split/upload Actions run as
 # the normal runner user and must be able to read every release asset.
 chmod a+r "$IMG" build/vmlinuz build/initrd.img
