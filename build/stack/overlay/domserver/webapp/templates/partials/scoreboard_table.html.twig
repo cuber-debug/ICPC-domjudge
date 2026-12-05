@@ -201,7 +201,11 @@
                     <span class="forceWidth">
                         {# Inline, not stacked: the badge sits in front of the name on the
                            same line, so 正式/打星 never pushes the team name down. #}
-                        <span class="badge badge-warning qojcat" style="margin-right:.4rem;vertical-align:baseline;white-space:nowrap">{{ score.team.category.categoryid == 4 ? '打星' : '正式' }}</span>
+                        {% if score.team.category.categoryid == 4 %}
+                        <span class="badge badge-info qojcat" style="margin-right:.4rem;vertical-align:baseline;white-space:nowrap">打星</span>
+                    {% else %}
+                        <span class="badge badge-warning qojcat" style="margin-right:.4rem;vertical-align:baseline;white-space:nowrap">正式</span>
+                    {% endif %}
                         {{ score.team.effectiveName }}
                     </span>
                     {% if showAffiliations %}
