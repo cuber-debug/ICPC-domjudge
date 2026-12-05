@@ -265,28 +265,32 @@ table.scoreboard .score_incorrect.score_pending { background:#6f42c1 !important;
 
 <script id="qoj-medal-bands">
 (function () {
-  var medalBands = null;
-  var loadingBands = false;
-  function loadBands() {
-    if (loadingBands || medalBands !== null) return;
-    loadingBands = true;
-    window.qojJson('medal-bands.json')
-      .then(function (data) { medalBands = data && data.medals ? data.medals : {}; applyMedals(); })
-      .catch(function () { medalBands = {}; })
-      .finally(function () { loadingBands = false; });
+  // The bands are positional, so they have to be cut from the rows the visitor
+  // is looking at - the server cannot know that order (its ties break
+  // differently).  Starred teams are skipped, and a team that never submitted
+  // does not count towards the 10/20/30% denominator.
+  function playing(row) {
+    if (/打星/.test((row.querySelector('.qojcat') || {}).textContent || '')) return false;
+    return /\d+\s*(try|tries|pending)/i.test(row.textContent);
   }
   function applyMedals() {
-    var url = new URL(window.location.href);
-    document.querySelectorAll('table.scoreboard td.scorepl').forEach(function (cell) {
-      cell.classList.remove('qojmedal-gold', 'qojmedal-silver', 'qojmedal-bronze');
+    var rows = [].slice.call(document.querySelectorAll('table.scoreboard tr[id^="team:"]'));
+    rows.forEach(function (row) {
+      var cell = row.querySelector('td.scorepl');
+      if (cell) cell.classList.remove('qojmedal-gold', 'qojmedal-silver', 'qojmedal-bronze');
     });
-    // The bands describe the official ranking, so a starred row simply has no
-    // teamid in them; the medal stays visible whatever view is open.
-    if (medalBands === null) { loadBands(); return; }
-    Object.keys(medalBands).forEach(function (teamid) {
-      var row = document.getElementById('team:' + teamid);
-      var cell = row && row.querySelector('td.scorepl');
-      if (cell) cell.classList.add('qojmedal-' + medalBands[teamid]);
+    var field = rows.filter(playing);
+    var total = field.length;
+    if (!total) return;
+    var gold = Math.ceil(total * 0.1);
+    var silver = Math.ceil(total * 0.3);
+    var bronze = Math.ceil(total * 0.6);
+    field.forEach(function (row, index) {
+      var place = index + 1;
+      var medal = place <= gold ? 'gold' : place <= silver ? 'silver' : place <= bronze ? 'bronze' : null;
+      if (!medal) return;
+      var cell = row.querySelector('td.scorepl');
+      if (cell) cell.classList.add('qojmedal-' + medal);
     });
   }
   var queued = false;

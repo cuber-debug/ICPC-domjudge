@@ -236,9 +236,10 @@ def main() -> None:
             and 'url.searchParams.set("all", "0")' in scoreboard_page
             and 'id="qojstar-auto"' not in scoreboard_page
             and 'id="qoj-medal-bands"' in scoreboard_page
-            and "window.qojJson('medal-bands.json')" in scoreboard_page
+            and "Math.ceil(total * 0.1)" in scoreboard_page
+            and "function playing(row)" in scoreboard_page
             and "new MutationObserver(schedule)" in scoreboard_page
-            and "document.getElementById('team:' + teamid)" in scoreboard_page
+            and 'tr[id^="team:"]' in scoreboard_page
             and "qojOfficialScores" not in scoreboard
             and "def api_medal_bands()" in console
             and "team_category tc" in console
