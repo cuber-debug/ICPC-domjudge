@@ -236,7 +236,14 @@ say "nginx site + units installed"
 systemctl daemon-reload
 systemctl restart qojconsole 2>/dev/null && say "qojconsole restarted"
 systemctl restart qojjudge   2>/dev/null && say "qojjudge restarted"
-if nginx -t >/dev/null 2>&1; then systemctl reload nginx && say "nginx reloaded"; else warn "nginx -t failed, site file kept"; fi
+# a .bak-* left in sites-enabled is loaded too, and the duplicate 'upstream
+# domjudge' makes nginx -t fail on a stack that is perfectly fine.
+for f in /etc/nginx/sites-enabled/*; do
+  case "$(basename "$f")" in
+    *.bak*|*.old|*.orig|*.save|*~) mkdir -p /root/nginx-backups/deploy && mv "$f" /root/nginx-backups/deploy/ && warn "moved a stray backup out of sites-enabled: $(basename "$f")" ;;
+  esac
+done
+if nginx -t >/tmp/nginx-t.err 2>&1; then systemctl reload nginx && say "nginx reloaded"; else warn "nginx -t failed: $(tail -1 /tmp/nginx-t.err)"; fi
 sudo -u www-data /usr/bin/php8.2 "$WEBAPP/bin/console" cache:clear >/dev/null 2>&1 && say "twig cache cleared"
 
 # The badge route lives in the console; a console that came back on old code (or
