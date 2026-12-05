@@ -26,12 +26,38 @@ done
 VENV=/home/$USER_NAME/.qojenv/.venv
 if [ ! -x "$VENV/bin/python" ]; then
   python3 -m venv "$VENV"
-  "$VENV/bin/pip" install -q --index-url https://pypi.tuna.tsinghua.edu.cn/simple \
-    flask pymysql requests beautifulsoup4 lxml pyyaml curl_cffi playwright
+  # The image is baked inside a chroot that borrows the runner's network; a
+  # single blip there used to cost a whole 40 minute build.
+  ok=0
+  for attempt in 1 2 3; do
+    if "$VENV/bin/pip" install -q --retries 10 --timeout 60 \
+        --index-url https://pypi.tuna.tsinghua.edu.cn/simple \
+        flask pymysql requests beautifulsoup4 lxml pyyaml curl_cffi playwright; then
+      ok=1
+      break
+    fi
+    echo "python packages: attempt $attempt failed, retrying" >&2
+    sleep 10
+  done
+  if [ "$ok" -ne 1 ]; then
+    echo "python packages could not be installed (network?)" >&2
+    exit 1
+  fi
 fi
 # Preload Playwright Chromium for /register binding, QOJ capture and PDF import.
 # Keep it in accuber's normal cache so every service uses the same offline browser.
-runuser -l "$USER_NAME" -c "HOME=/home/$USER_NAME PLAYWRIGHT_BROWSERS_PATH=/home/$USER_NAME/.cache/ms-playwright $VENV/bin/python -m playwright install chromium"
+PW_OK=0
+for attempt in 1 2 3; do
+  if runuser -l "$USER_NAME" -c "HOME=/home/$USER_NAME PLAYWRIGHT_BROWSERS_PATH=/home/$USER_NAME/.cache/ms-playwright $VENV/bin/python -m playwright install chromium"; then
+    PW_OK=1
+    break
+  fi
+  echo "playwright chromium: attempt $attempt failed, retrying" >&2
+  sleep 10
+done
+if [ "$PW_OK" -ne 1 ]; then
+  echo "WARNING: playwright chromium missing; QOJ binding needs it" >&2
+fi
 chown -R "$USER_NAME:$USER_NAME" "/home/$USER_NAME/.cache"
 # qojcapture runs as accuber; pre-create its private state so a root-run
 # console cannot leave cookies.json unwritable after the first bind.

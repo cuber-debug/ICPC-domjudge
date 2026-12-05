@@ -243,6 +243,9 @@ php-fpm8.2 -t
 # DOMjudge's nginx upstream needs the pool socket immediately after first boot.
 systemctl enable php8.2-fpm
 DJ
+# Every chroot step that touches the network (apt, pip, playwright) inherits
+# whatever resolv.conf debootstrap copied; refresh it from the runner each time.
+cp -f /etc/resolv.conf "$ROOT/etc/resolv.conf" 2>/dev/null || true
 chroot "$ROOT" /bin/bash /tmp/domjudge.sh
 
 # setup.sh installs the contest manual out of /tmp/stack, so the stack has to
@@ -250,10 +253,12 @@ chroot "$ROOT" /bin/bash /tmp/domjudge.sh
 # build since the manual moved into build/stack/workspace/.
 rm -rf "$ROOT/tmp/stack"
 if [ -d build/stack ]; then cp -a build/stack "$ROOT/tmp/stack"; fi
+cp -f /etc/resolv.conf "$ROOT/etc/resolv.conf" 2>/dev/null || true
 chroot "$ROOT" /bin/bash /tmp/setup.sh
 # The stack is already inside the image (copied before setup.sh); firstboot.sh
 # installs the services, templates and units from it.
 if [ -d "$ROOT/tmp/stack" ]; then
+    cp -f /etc/resolv.conf "$ROOT/etc/resolv.conf" 2>/dev/null || true
   chroot "$ROOT" /bin/bash /tmp/stack/firstboot.sh
 fi
 if mountpoint -q "$ROOT/proc"; then
