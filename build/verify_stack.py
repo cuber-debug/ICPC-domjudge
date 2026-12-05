@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -18,7 +19,34 @@ def require(condition: bool, message: str) -> None:
         raise SystemExit(f"stack verification failed: {message}")
 
 
+def check_line_endings() -> None:
+    """Only lf endings.
+
+    These files are written on Windows and read by bash inside the guest; a
+    stray carriage return turns "set -o pipefail" into an invalid option and
+    takes the whole tool down.
+    """
+    bad = []
+    for root in ("tools", "build/stack"):
+        for dirpath, dirnames, files in os.walk(root):
+            dirnames[:] = [d for d in dirnames if d != "__pycache__"]
+            for name in files:
+                candidate = os.path.join(dirpath, name)
+                with open(candidate, "rb") as fh:
+                    if b"\r\n" in fh.read():
+                        bad.append(candidate)
+    require(not bad, "tools and stack files only use lf endings: %r" % (bad[:3],))
+
+
 def main() -> None:
+    hide_unit = (STACK / "etc/systemd/system/qoj-hide-samples.service").read_text(encoding="utf-8")
+    require("ExecStart=/usr/local/bin/qoj-hide-samples" in hide_unit,
+            "the sample teams are hidden by a boot unit")
+    require("Example teamname" in (STACK / "usr/local/bin/qoj-hide-samples").read_text(encoding="utf-8"),
+            "the boot unit turns the sample teams off")
+    require("qoj-hide-samples" in (STACK / "firstboot.sh").read_text(encoding="utf-8"),
+            "firstboot.sh must install and enable the sample-team unit")
+    check_line_endings()
     config = json.loads(text("config.sample.json"))
     require(config["source_kind"] == "disabled", "sample source must be disabled")
     require(config["auto_register"] is False, "sample auto-registration must be off")

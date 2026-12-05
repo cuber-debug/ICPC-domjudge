@@ -102,7 +102,8 @@ install -m 755 "$HERE/qojfitd/qoj-fitd.py" /usr/local/lib/qoj-fitd.py
 # change QOJ state but contributes neither submissions nor XCPC.io standings.
 systemctl disable --now qojregister.timer 2>/dev/null || true
 systemctl mask qojregister.service qojregister.timer 2>/dev/null || true
-for u in qojconsole qojjudge qoj-fitd qojreplay.timer qojofficial.timer qojbackup.timer; do
+install -m 755 "$HERE/usr/local/bin/qoj-hide-samples" /usr/local/bin/qoj-hide-samples
+for u in qojconsole qojjudge qoj-fitd qoj-hide-samples qojreplay.timer qojofficial.timer qojbackup.timer; do
   systemctl enable "$u" 2>/dev/null || true
 done
 chown -R "$USER_NAME:$USER_NAME" "/home/$USER_NAME/.qojenv"

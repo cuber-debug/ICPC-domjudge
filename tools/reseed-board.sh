@@ -71,6 +71,9 @@ set -a
 # shellcheck disable=SC1091
 . /etc/qojbridge.env
 set +a
+CACHED=$( $MYSQL -e "select coalesce(max(runs),0) from xcp_meta where cid='$SOURCE'" 2>/dev/null | head -1 | tr -dc '0-9' )
+CACHED=${CACHED:-0}
+[ "$CACHED" -ge 100 ] && say "source cache holds $CACHED runs from an earlier pull"
 RUNS=0
 for attempt in 1 2 3; do
     if "$PY" - "$SOURCE" "$URL" <<'FETCHPY'
@@ -85,6 +88,14 @@ FETCHPY
     then
         RUNS=$( $MYSQL -e "select coalesce(max(runs),0) from xcp_meta where cid='$SOURCE'" 2>/dev/null | head -1 | tr -dc '0-9' )
         [ "${RUNS:-0}" -gt 100 ] && break
+    fi
+    if [ "$CACHED" -ge 100 ]; then
+        # The cache in front of board-data answers with a TLS alert often enough
+        # that a fresh pull cannot be relied on; the rows already stored are
+        # enough to seed a board.
+        warn "board-data unreachable; seeding from $CACHED cached runs"
+        RUNS=$CACHED
+        break
     fi
     say "source pull attempt $attempt did not return runs"
     sleep 4

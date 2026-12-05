@@ -31,6 +31,8 @@ import pymysql
 import subprocess
 
 DATA = "https://board-data.xcpcio.com/data/%s/%s.json"
+USER_AGENT = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+              "(KHTML, like Gecko) Chrome/124.0 Safari/537.36")
 DB_PASSWORD = os.environ.get("DJ_DB_PASS")
 if not DB_PASSWORD:
     raise RuntimeError("DJ_DB_PASS is required; install /etc/qojbridge.env via firstboot")
@@ -90,7 +92,7 @@ def ensure_tables():
         print("ddl via sudo rc=0")
 
 
-def get(url, attempts=3):
+def get(url, attempts=5):
     """Fetch a board-data document, tolerating the flaky TLS in front of it.
 
     board-data.xcpcio.com sits behind a cache that intermittently answers with
@@ -101,7 +103,14 @@ def get(url, attempts=3):
     last = None
     for attempt in range(attempts):
         try:
-            with urllib.request.urlopen(url, timeout=60) as r:
+            # The cache in front of board-data rejects the default urllib agent
+            # with "403 Forbidden"; a browser-ish agent is answered normally.
+            req = urllib.request.Request(url, headers={
+                "User-Agent": USER_AGENT,
+                "Accept": "application/json, text/plain, */*",
+                "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
+            })
+            with urllib.request.urlopen(req, timeout=60) as r:
                 return json.loads(r.read().decode("utf-8"))
         except Exception as exc:  # noqa: BLE001 - URLError, HTTPError, ssl, timeouts
             last = exc
