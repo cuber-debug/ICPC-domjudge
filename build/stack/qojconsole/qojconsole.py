@@ -261,6 +261,10 @@ def apply_times(cid, when, duration_min):
     ts = int(time.mktime(time.strptime(when, "%Y-%m-%dT%H:%M")))
     freeze = ts + (duration_min - 60) * 60
     end = ts + duration_min * 60
+    # `when` is the operator's wall clock, interpreted in the guest's own zone.
+    # Activation must never sit in the future: a contest saved while it should
+    # already be running would otherwise be reported as "not started yet".
+    activate = min(ts - 1800, int(time.time()) - 60)
     conn = db()
     try:
         with conn.cursor() as cur:
@@ -269,7 +273,7 @@ def apply_times(cid, when, duration_min):
                            starttime_string='', freezetime_string='',
                            endtime_string='', activatetime_string='', deactivatetime_string='',
                            starttime_enabled=1 WHERE cid=%s""",
-                        (ts, freeze, end, ts - 1800, end + 120, cid))
+                        (ts, freeze, end, activate, end + 120, cid))
     finally:
         conn.close()
     return (datetime.fromtimestamp(ts), datetime.fromtimestamp(freeze),

@@ -92,6 +92,7 @@ build/stack/usr/local/bin/submit
 build/stack/workspace/README.md
 tools/reseed-board.sh
 tools/board-doctor.sh
+tools/fix-timezone.sh
 "
 
 # ------------------------------------------------------------------ 1. download
@@ -103,8 +104,10 @@ if [ -n "${ICPC_SRC_DIR:-}" ]; then
   SRC=$ICPC_SRC_DIR/build/stack
   RESEED=$ICPC_SRC_DIR/tools/reseed-board.sh
   DOCTOR=$ICPC_SRC_DIR/tools/board-doctor.sh
+  TZFIX=$ICPC_SRC_DIR/tools/fix-timezone.sh
   [ -f "$RESEED" ] || RESEED=$SRC/tools/reseed-board.sh
   [ -f "$DOCTOR" ] || DOCTOR=$SRC/tools/board-doctor.sh
+  [ -f "${TZFIX:-}" ] || TZFIX=$SRC/tools/fix-timezone.sh
   say "source: $ICPC_SRC_DIR (local, no download)"
 else
   # raw first: a CDN may serve @main from a cache that is hours old, which
@@ -149,6 +152,7 @@ https://raw.gitmirror.com/$REPO/$BRANCH"
         SRC=$WORK/build/stack
         RESEED=$WORK/tools/reseed-board.sh
         DOCTOR=$WORK/tools/board-doctor.sh
+        TZFIX=$WORK/tools/fix-timezone.sh
         say "  pulled $(printf '%s\n' $MANIFEST | wc -l) files"
         say "  tools: reseed=$(md5sum "$RESEED" 2>/dev/null | cut -c1-8) doctor=$(md5sum "$DOCTOR" 2>/dev/null | cut -c1-8)"
         break
@@ -173,6 +177,7 @@ https://raw.gitmirror.com/$REPO/$BRANCH"
           SRC=$(find "$WORK" -maxdepth 4 -type d -path "*/build/stack" | head -1)
           RESEED=$(find "$WORK" -maxdepth 4 -name reseed-board.sh | head -1)
           DOCTOR=$(find "$WORK" -maxdepth 4 -name board-doctor.sh | head -1)
+          TZFIX=$(find "$WORK" -maxdepth 4 -name fix-timezone.sh | head -1)
           break 2
         fi
         say "  tarball attempt $attempt on $url failed, retrying"
@@ -261,6 +266,10 @@ fi
 # script: whatever board the guest is configured with is the one that gets
 # filled.
 say "re-seeding the configured source with the new code"
+# PHP keeps date.timezone = UTC from the base image while the guest clock is in
+# the operator's zone, so every displayed contest time sat one offset away.
+[ -n "${TZFIX:-}" ] && bash "$TZFIX" || true
+
 bash "$RESEED"
 seeded=$?
 

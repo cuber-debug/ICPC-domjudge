@@ -19,6 +19,7 @@ say()  { printf '[doc] %s\n' "$*"; }
 [ "$(id -u)" = 0 ] || { echo "board-doctor.sh: run me with sudo" >&2; exit 1; }
 
 # 1. what the user configured
+say "clock: os=$(date "+%Y-%m-%d %H:%M:%S %Z") php=$(php -r 'echo ini_get("date.timezone")," ",date("H:i:s T");' 2>/dev/null) python=$(python3 -c 'import time;print(time.tzname[0], int(-time.timezone/3600))' 2>/dev/null)"
 say "config: $(python3 - "$CONFIG" <<'PY'
 import io, json, sys
 try:
