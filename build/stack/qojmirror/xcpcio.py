@@ -183,6 +183,21 @@ def _groups(value):
     return [str(v) for v in (value or []) if str(v)]
 
 
+def _official_group(team):
+    """board-data spells 'is this a real team' as official=0/1, not as a group.
+
+    Without this every starred team is imported as an official one, which puts
+    it in the medal table and hides its 打星 badge.
+    """
+    flag = team.get("official")
+    if flag is None:
+        return ["official"]
+    text = str(flag).strip().lower()
+    if text in ("0", "false", "no", "unofficial"):
+        return ["unofficial"]
+    return ["official"]
+
+
 def _store(cid, path, cfg, teams, runs):
     """Replace one source CID atomically with a fully merged source snapshot."""
     name = local_text(cfg.get("contest_name"))
@@ -200,7 +215,8 @@ def _store(cid, path, cfg, teams, runs):
                 cur.execute(
                     "INSERT INTO xcp_team (cid,team_id,name,org,groups) VALUES (%s,%s,%s,%s,%s)",
                     (cid, (t.get("team_id") or t.get("id") or ""), local_text(t.get("name")),
-                     local_text(t.get("organization")), ",".join(_groups(t.get("group")))))
+                     local_text(t.get("organization")),
+                     ",".join(_groups(t.get("group")) or _official_group(t))))
             for r in runs:
                 cur.execute(
                     "INSERT INTO xcp_run (cid,team_id,problem,status,lang,ms) VALUES (%s,%s,%s,%s,%s,%s)",
@@ -463,6 +479,13 @@ def push(cid, dj_cid, due_start=None, due=True):
             # contest start. This keeps source submissions inside DOMjudge's
             # contest window so Problemset statistics include them.
             submit_base = int(due_start) if due_start is not None else start_ts
+            cur.execute("SELECT COALESCE(MAX(ms),0) FROM xcp_run WHERE cid=%s", (cid,))
+            span = int((cur.fetchone() or [0])[0] or 0)
+            duration_s = int(meta[2] or 0) * 60 or 5 * 3600
+            # A 2019 board reports 'timestamp: 60' (seconds) while a newer one
+            # reports milliseconds; dividing both by 1000 printed every solve as
+            # minute 0.  Pick the unit the data itself implies.
+            unit = 1000 if span > duration_s * 400 else 1
             runs = cur.fetchall()
 
             made = 0
@@ -472,7 +495,7 @@ def push(cid, dj_cid, due_start=None, due=True):
             run_occurrences = {}
             for team_id, problem, status, lang, ms in runs:
                 # A local replay must never reveal source submissions early.
-                if due and due_start is not None and time.time() < due_start + int(ms) // 1000:
+                if due and due_start is not None and time.time() < due_start + int(ms) // unit:
                     not_due += 1
                     continue
                 t = dj_teams.get(str(team_id))
@@ -488,7 +511,7 @@ def push(cid, dj_cid, due_start=None, due=True):
                     continue
                 langid = langs.get((lang or "C++").upper()[:16]) or next(iter(langs.values()))
                 verdict = VERDICT.get(status, "wrong-answer")
-                submit = submit_base + int(ms) // 1000
+                submit = submit_base + int(ms) // unit
                 run_sig = (str(team_id), str(problem), int(ms), str(status), str(lang))
                 ordinal = run_occurrences.get(run_sig, 0)
                 run_occurrences[run_sig] = ordinal + 1
