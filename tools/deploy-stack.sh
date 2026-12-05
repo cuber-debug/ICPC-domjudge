@@ -22,6 +22,8 @@ set -uo pipefail
 
 REPO=cuber-debug/ICPC-domjudge
 BRANCH=main
+# ICPC_REF pins a commit, which is the only way to dodge a mirror cache
+[ -n "${ICPC_REF:-}" ] && BRANCH=$ICPC_REF
 RAW=https://raw.githubusercontent.com/$REPO/$BRANCH
 TGZ=https://github.com/$REPO/archive/refs/heads/$BRANCH.tar.gz
 WEBAPP=/opt/domjudge/domserver/webapp
@@ -29,7 +31,7 @@ STAMP=$(date +%Y%m%d-%H%M%S)
 WORK=$(mktemp -d /tmp/icpc-src.XXXXXX)
 
 say()  { printf '[deploy] %s\n' "$*"; }
-say "deploy-stack b5 | tools come from the freshest reachable mirror"
+say "deploy-stack b6 | tools come from the freshest reachable mirror"
 warn() { printf '[deploy] !! %s\n' "$*"; }
 die()  { printf '[deploy] !! %s\n' "$*" >&2; exit 1; }
 
@@ -120,6 +122,15 @@ https://raw.gitmirror.com/$REPO/$BRANCH"
   probe() {                            # can this base serve one manifest file?
     curl -fsS --connect-timeout 8 --max-time 25 -o /dev/null "$1/build/stack/qojmirror/xcpcio.py$CB" 2>/dev/null
   }
+  # A mirror can answer 200 with a file that predates the fix (jsDelivr caches
+  # @main for hours and ignores the cache-buster).  The tools carry markers, so
+  # a stale mirror is rejected instead of silently reinstalling old behaviour.
+  stale() {
+    ! grep -q "RESEED_VERSION" "$WORK/tools/reseed-board.sh" 2>/dev/null ||
+    ! grep -q "no cached runs" "$WORK/build/stack/qojmirror/qojreplay.py" 2>/dev/null ||
+    ! grep -q "qojJson" "$WORK/build/stack/overlay/domserver/webapp/templates/base.html.twig" 2>/dev/null
+  }
+
   pull_from() {                        # $1 = base, mirrors repo layout into $WORK
     local base=$1 f
     for f in $MANIFEST; do
@@ -134,7 +145,7 @@ https://raw.gitmirror.com/$REPO/$BRANCH"
   for base in $(printf '%s\n' "$BASES" | sed '/^$/d'); do
     if probe "$base"; then
       say "  source reachable: $base"
-      if pull_from "$base"; then
+      if pull_from "$base" && ! stale; then
         SRC=$WORK/build/stack
         RESEED=$WORK/tools/reseed-board.sh
         DOCTOR=$WORK/tools/board-doctor.sh
@@ -142,7 +153,11 @@ https://raw.gitmirror.com/$REPO/$BRANCH"
         say "  tools: reseed=$(md5sum "$RESEED" 2>/dev/null | cut -c1-8) doctor=$(md5sum "$DOCTOR" 2>/dev/null | cut -c1-8)"
         break
       fi
-      warn "  $base answered but did not serve every file"
+      if stale; then
+        warn "  $base served an outdated copy of the tools, trying the next mirror"
+      else
+        warn "  $base answered but did not serve every file"
+      fi
     else
       say "  unreachable: $base"
     fi
