@@ -298,7 +298,9 @@ for link, real in files:
         text = io.open(real, encoding="utf-8", newline="").read()
     except OSError:
         continue
-    serves_http = re.search(r"listen\s+([^;]*:)?80\b", text) or re.search(r"listen\s+\[::\]:80", text)
+    # Only a server that really answers port 80 may grow the JSON route: the
+    # 8091 console relay must stay a pure proxy.
+    serves_http = re.search(r"listen\s+(?:[0-9.]+:|\[::\]:)?80\s*;", text)
     if not serves_http:
         continue  # a relay on :8091 must not grow a second copy of this rule
 
