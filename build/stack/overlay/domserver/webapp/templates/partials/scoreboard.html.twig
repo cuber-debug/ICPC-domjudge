@@ -259,7 +259,8 @@ window.setTimeout(function () { window.location.reload(); }, 5000);
     document.querySelectorAll('table.scoreboard td.scorepl').forEach(function (cell) {
       cell.classList.remove('qojmedal-gold', 'qojmedal-silver', 'qojmedal-bronze');
     });
-    if (url.searchParams.get('all') !== '0') return;
+    // The bands describe the official ranking, so a starred row simply has no
+    // teamid in them; the medal stays visible whatever view is open.
     if (medalBands === null) { loadBands(); return; }
     Object.keys(medalBands).forEach(function (teamid) {
       var row = document.getElementById('team:' + teamid);
