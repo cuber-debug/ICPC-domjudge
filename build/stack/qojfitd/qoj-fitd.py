@@ -9,8 +9,9 @@ which gives a pixel-exact 1:1 picture in the window and no scaling artefacts.
 """
 import re
 import subprocess
+import threading
 import time
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
 ENV = {
@@ -122,4 +123,8 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    HTTPServer(("", 8099), Handler).serve_forever()   # slirp forwards to the guest IP, not to loopback
+    # autofit asks every couple of seconds and X can be slow under emulation;
+    # one queued request must never block the next one.
+    srv = ThreadingHTTPServer(("", 8099), Handler)
+    srv.daemon_threads = True
+    srv.serve_forever()   # slirp forwards to the guest IP, not to loopback
