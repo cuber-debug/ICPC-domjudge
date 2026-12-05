@@ -168,6 +168,52 @@
         $body.on('click', '#submit-mode-switch button', function (event) {
             event.preventDefault(); qojSetSubmitMode($(this).data('mode') === 'paste');
         });
+        // A required dropdown left empty blocks the submit without any visible
+        // feedback (the browser tooltip is easy to miss), which reads as "the
+        // button does nothing". Preselect what we can and say what is missing.
+        function qojHint(text) {
+            var box = document.getElementById('qoj-submit-hint');
+            if (!box) {
+                box = document.createElement('div');
+                box.id = 'qoj-submit-hint';
+                box.className = 'alert alert-warning';
+                box.style.marginTop = '1rem';
+                var form = document.querySelector('form[name=submit_problem]');
+                if (form) { form.appendChild(box); }
+            }
+            if (!box) { return; }
+            box.textContent = text;
+            box.style.display = text ? '' : 'none';
+        }
+        function qojPreselect() {
+            var meta = document.getElementById('qoj-submit-meta');
+            var problem = document.getElementById('submit_problem_problem');
+            var pid = meta && meta.getAttribute('data-problem');
+            if (pid && problem && !problem.value) {
+                problem.value = pid;
+                $(problem).trigger('change');
+            }
+            var lang = document.getElementById('submit_problem_language');
+            if (lang && !lang.value) {
+                for (var i = 0; i < lang.options.length; i++) {
+                    if (lang.options[i].value) { lang.selectedIndex = i; break; }
+                }
+            }
+        }
+        $(qojPreselect);
+        $(document).on('ajaxComplete', qojPreselect);
+        $body.on('click', 'form[name=submit_problem] button[type=submit]', function () {
+            var problem = document.getElementById('submit_problem_problem');
+            var textarea = document.getElementById('paste-code');
+            var file = document.getElementById('submit_problem_code');
+            var missing = [];
+            if (problem && !problem.value) { missing.push('题目'); }
+            var hasPaste = textarea && $.trim(textarea.value) !== '' && textarea.offsetParent !== null;
+            var hasFile = file && file.files && file.files.length > 0;
+            if (!hasPaste && !hasFile) { missing.push('代码（上传文件或切成「粘贴代码」）'); }
+            qojHint(missing.length ? '还差：' + missing.join('、') + '。补齐后再点 Submit。' : '');
+        });
+
         $body.on('submit', 'form[name=submit_problem]', function (event) {
             var form = this, textarea = document.getElementById('paste-code');
             var paste = textarea && $.trim(textarea.value) !== '';

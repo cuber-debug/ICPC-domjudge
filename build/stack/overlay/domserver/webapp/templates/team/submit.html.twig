@@ -14,6 +14,8 @@
                 </div>
             {% else %}
                 {{ form_start(form) }}
+                {# Which problem page opened this form, so the dropdown can preselect it. #}
+                <div id="qoj-submit-meta" data-problem="{{ problem is not null ? problem.probid :  }}"></div>
                 <div class="form-group">
                     <div class="btn-group btn-group-sm" role="group" id="submit-mode-switch">
                         <button type="button" class="btn btn-secondary active" data-mode="file">
