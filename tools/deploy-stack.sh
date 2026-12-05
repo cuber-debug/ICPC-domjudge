@@ -129,7 +129,7 @@ https://raw.gitmirror.com/$REPO/$BRANCH"
   # @main for hours and ignores the cache-buster).  The tools carry markers, so
   # a stale mirror is rejected instead of silently reinstalling old behaviour.
   stale() {
-    ! grep -q 'RESEED_VERSION="v8"' "$WORK/tools/reseed-board.sh" 2>/dev/null ||
+    ! grep -q 'RESEED_VERSION="v9"' "$WORK/tools/reseed-board.sh" 2>/dev/null ||
     ! grep -q "no cached runs" "$WORK/build/stack/qojmirror/qojreplay.py" 2>/dev/null ||
     ! grep -q "qojJson" "$WORK/build/stack/overlay/domserver/webapp/templates/base.html.twig" 2>/dev/null ||
     ! grep -q "workspace reset" "$WORK/tools/reseed-board.sh" 2>/dev/null

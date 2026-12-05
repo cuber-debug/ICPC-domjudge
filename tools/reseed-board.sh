@@ -26,7 +26,7 @@ PY=/home/accuber/.qojenv/.venv/bin/python
 [ -x "$PY" ] || PY=python3
 
 say()  { printf '[sc] %s\n' "$*"; }
-RESEED_VERSION="v8"
+RESEED_VERSION="v9"
 warn() { printf '[sc] !! %s\n' "$*"; }
 
 [ "$(id -u)" = 0 ] || { echo "reseed-board.sh: run me with sudo" >&2; exit 1; }
@@ -164,8 +164,10 @@ for fmt in ("%Y-%m-%d %H:%M", "%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%
 print(ts)
 PY2
 )
+NOT_YET=0
 if [ "${WANT:-0}" -gt "$((NOW + 30))" ]; then
   START=$WANT
+  NOT_YET=1
   say "start from Settings: $(date -d @"$START" '+%F %H:%M') - not started yet"
 else
   START=$((NOW - 60))
@@ -217,7 +219,9 @@ read -r W_START W_END <<<"$( $MYSQL -e "select cast(starttime as signed), cast(e
 if [ -n "${W_START:-}" ] && [ -n "${W_END:-}" ]; then
   SHIFT=0
   NOW=$(date +%s)
-  if [ "$NOW" -ge "$W_END" ]; then
+  if [ "${NOT_YET:-0}" = "1" ]; then
+    : # the operator asked for a later start; leave the window where it is
+  elif [ "$NOW" -ge "$W_END" ]; then
     SHIFT=$(( NOW + 60 - W_END ))
   elif [ "$NOW" -lt "$W_START" ]; then
     SHIFT=$(( W_START - NOW - 60 ))
