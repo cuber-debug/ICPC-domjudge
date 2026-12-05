@@ -26,7 +26,7 @@ PY=/home/accuber/.qojenv/.venv/bin/python
 [ -x "$PY" ] || PY=python3
 
 say()  { printf '[sc] %s\n' "$*"; }
-RESEED_VERSION="v7"
+RESEED_VERSION="v8"
 warn() { printf '[sc] !! %s\n' "$*"; }
 
 [ "$(id -u)" = 0 ] || { echo "reseed-board.sh: run me with sudo" >&2; exit 1; }
@@ -146,11 +146,30 @@ say "replay table cleared (source cache kept: $( $MYSQL -e "select count(*) from
 
 # --------------------------------------------------- 3. window: everything due
 NOW=$(date +%s)
-# The clock must read the full duration when a competition starts, so anchor the
-# window one minute in the past and let it run forward from there.  The seeded
-# cells keep their official minute because their submittimes are stored relative
-# to this start.
-START=$((NOW - 60))
+# Respect the start time typed into Settings: a competition whose start is still
+# in the future must not begin early.  Only when that time is already past (or
+# unset) does the window open one minute ago, which keeps the clock at the full
+# duration while the seeded rows keep their official minute.
+WANT=$(python3 - "$CONFIG" <<'PY2'
+import io, json, sys, time
+cfg = json.load(io.open(sys.argv[1], encoding="utf-8"))
+raw = (cfg.get("start") or "").strip()
+ts = 0
+for fmt in ("%Y-%m-%d %H:%M", "%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S"):
+    try:
+        ts = int(time.mktime(time.strptime(raw, fmt)))
+        break
+    except Exception:
+        continue
+print(ts)
+PY2
+)
+if [ "${WANT:-0}" -gt "$((NOW + 30))" ]; then
+  START=$WANT
+  say "start from Settings: $(date -d @"$START" '+%F %H:%M') - not started yet"
+else
+  START=$((NOW - 60))
+fi
 # A submission made before the window was re-anchored can end up past endtime,
 # where it prints as the full contest length (5:00) instead of a minute.  Pull
 # anything outside the window back inside it.
@@ -326,6 +345,14 @@ sudo -u www-data /usr/bin/php8.2 /opt/domjudge/domserver/webapp/bin/console cach
 
 # ------------------------------------------------------------------ 7. report
 say "contest $CUR: $( $MYSQL -e "select concat(name,' | ',from_unixtime(cast(starttime as signed)),' -> ',from_unixtime(cast(endtime as signed)),' | enabled=',enabled) from contest where cid=$CUR" 2>/dev/null )"
+# A new competition starts from an empty workspace: the previous round's sources
+# stayed in ~/icpc/c<id>/src and were still openable from VS Code.
+WS="/home/accuber/icpc/c$(python3 -c "import io,json;print(json.load(io.open('$CONFIG',encoding='utf-8')).get('qoj_cid') or '')" 2>/dev/null)"
+if [ -d "$WS/src" ]; then
+  find "$WS/src" -mindepth 1 -delete 2>/dev/null || true
+  chown -R accuber:accuber "$WS" 2>/dev/null || true
+  say "workspace reset: $(basename "$WS")/src emptied"
+fi
 systemctl start qojjudge.service 2>/dev/null || true
 say "board: $( $MYSQL -e "select count(*) from contestteam where cid=$CUR" 2>/dev/null ) teams, $( $MYSQL -e "select count(*) from submission where cid=$CUR" 2>/dev/null ) submissions, $( $MYSQL -e "select count(*) from scorecache where cid=$CUR" 2>/dev/null ) scorecell rows"
 say "nginx running config: $( nginx -T 2>/dev/null | grep -c 'qoj-json/' ) qoj-json rule(s), $( nginx -T 2>/dev/null | grep -c 'server_name' ) server_name(s)"
