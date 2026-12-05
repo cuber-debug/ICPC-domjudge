@@ -257,6 +257,30 @@ def contest_times(cid):
     return tuple(datetime.fromtimestamp(int(x)) for x in row if x) if row else None
 
 
+def recompute_cache(cid):
+    """Rebuild scorecache/rankcache after moving times around."""
+    try:
+        with open("/opt/qojmirror/recompute.sql.tpl", encoding="utf-8") as fh:
+            tpl = fh.read()
+    except OSError:
+        return False
+    penalty = 1200
+    try:
+        conn = db()
+        with conn.cursor() as cur:
+            cur.execute("SELECT penalty FROM xcp_meta ORDER BY fetched_at DESC LIMIT 1")
+            row = cur.fetchone()
+        conn.close()
+        if row and row[0]:
+            penalty = int(row[0])
+    except Exception:                                  # noqa: BLE001
+        pass
+    done = subprocess.run(["sudo", "-n", "/usr/bin/mysql", "domjudge"],
+                          input=tpl.format(cid=int(cid), penalty=penalty).encode(),
+                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False)
+    return done.returncode == 0
+
+
 def apply_times(cid, when, duration_min):
     ts = int(time.mktime(time.strptime(when, "%Y-%m-%dT%H:%M")))
     freeze = ts + (duration_min - 60) * 60
@@ -268,14 +292,30 @@ def apply_times(cid, when, duration_min):
     conn = db()
     try:
         with conn.cursor() as cur:
+            # A seeded board stores absolute submission times, so moving the window
+            # without moving them leaves every cell showing the old minute (or the
+            # whole length, once a run lands past endtime).
+            cur.execute("SELECT starttime FROM contest WHERE cid=%s", (cid,))
+            row = cur.fetchone()
+            old_start = float(row[0]) if row and row[0] is not None else ts
+            delta = ts - old_start
             cur.execute("""UPDATE contest SET starttime=%s, freezetime=%s, endtime=%s,
                            activatetime=%s, deactivatetime=%s,
                            starttime_string='', freezetime_string='',
                            endtime_string='', activatetime_string='', deactivatetime_string='',
                            starttime_enabled=1 WHERE cid=%s""",
                         (ts, freeze, end, activate, end + 120, cid))
+            if abs(delta) >= 1:
+                cur.execute("UPDATE submission SET submittime=submittime+%s "
+                            "WHERE cid=%s AND externalid LIKE 'xcp:%%'", (delta, cid))
+                cur.execute("UPDATE judging j JOIN submission s ON s.submitid=j.submitid "
+                            "SET j.starttime=j.starttime+%s, j.endtime=j.endtime+%s "
+                            "WHERE s.cid=%s AND s.externalid LIKE 'xcp:%%'",
+                            (delta, delta, cid))
     finally:
         conn.close()
+    if abs(delta) >= 1:
+        recompute_cache(cid)
     return (datetime.fromtimestamp(ts), datetime.fromtimestamp(freeze),
             datetime.fromtimestamp(end))
 

@@ -178,7 +178,7 @@ fi
 $MYSQL -e "update submission set submittime=$START where cid=$CUR and submittime < $START" 2>/dev/null
 $MYSQL -e "update submission set submittime=$((START + DUR * 60 - 60)) where cid=$CUR and submittime > $((START + DUR * 60 - 60))" 2>/dev/null
 
-$MYSQL -e "update contest set starttime=$START, endtime=$((START + DUR * 60)), freezetime=$((START + DUR * 60)), activatetime=least(activatetime, $START) where cid=$CUR" 2>/dev/null
+$MYSQL -e "update contest set starttime=$START, endtime=$((START + DUR * 60)), freezetime=$((START + DUR * 60)), unfreezetime=$((START + DUR * 60)), unfreezetime_string='', activatetime=least(activatetime, $START) where cid=$CUR" 2>/dev/null
 python3 - "$CONFIG" "$START" <<'PY'
 import io, json, sys, time
 path, start = sys.argv[1], int(sys.argv[2])
@@ -239,7 +239,8 @@ UPDATE judging j JOIN submission s ON s.submitid = j.submitid
    SET j.starttime = j.starttime + $SHIFT, j.endtime = j.endtime + $SHIFT
  WHERE s.cid = $CUR AND j.starttime IS NOT NULL;
 UPDATE contest SET starttime = starttime + $SHIFT, endtime = endtime + $SHIFT,
-       freezetime = freezetime + $SHIFT, activatetime = activatetime + $SHIFT
+       freezetime = freezetime + $SHIFT, unfreezetime = unfreezetime + $SHIFT,
+       activatetime = activatetime + $SHIFT
  WHERE cid = $CUR;
 SQL
     python3 - "$CONFIG" "$SHIFT" <<'PYSHIFT'

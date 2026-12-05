@@ -6,10 +6,13 @@
 # so the scoreboard header, the submission list and the settings page all drift
 # by the whole offset.
 #
-# Editing the php.ini line alone is not enough: a commented ";date.timezone ="
-# further down, or any other .ini in conf.d, can win.  So we normalise the
-# php.ini *and* drop a conf.d override, which PHP loads last, and then prove the
-# result instead of assuming it.
+# Two traps this script exists to survive:
+#   * a commented ";date.timezone =" further down makes a naive grep believe the
+#     value is already right while PHP still answers UTC;
+#   * an image can carry several PHP versions (the VMware build has 8.3 as the
+#     CLI and 8.2 as DOMjudge's FPM), so patching one of them proves nothing.
+# Hence: normalise every version and SAPI, add a conf.d override (parsed after
+# php.ini, so it wins), then check each interpreter and fail loudly.
 set -uo pipefail
 say() { printf '[tz] %s\n' "$*"; }
 
@@ -24,37 +27,58 @@ if [ -z "${TZNAME:-}" ] || [ "$TZNAME" = "UTC" ] || [ "$TZNAME" = "Etc/UTC" ]; t
 fi
 
 STAMP=$(date +%Y%m%d-%H%M%S)
+VERSIONS=$(ls -1 /etc/php 2>/dev/null | grep -E '^[0-9]+\.[0-9]+$' || true)
+[ -z "$VERSIONS" ] && { say "no /etc/php/<version> directories found"; exit 1; }
+say "php versions on this image: $(echo $VERSIONS | tr '\n' ' ')"
 
-# 1. one authoritative line in each php.ini (commented lookalikes removed, so
-#    nothing can be read as "already set" while PHP still says UTC)
-for sapi in fpm cli; do
-  ini="/etc/php/8.2/$sapi/php.ini"
-  [ -f "$ini" ] || continue
-  cp -a "$ini" "$ini.bak-tz-$STAMP"
-  before=$(grep -cE '^[[:space:]]*;?[[:space:]]*date\.timezone[[:space:]]*=' "$ini" || true)
-  sed -i -E '/^[[:space:]]*;?[[:space:]]*date\.timezone[[:space:]]*=/d' "$ini"
-  printf '\n; set by ICPC Local from the guest clock\ndate.timezone = %s\n' "$TZNAME" >> "$ini"
-  say "$sapi: php.ini normalised (${before:-0} line(s) replaced) -> $TZNAME"
-done
-
-# 2. the decisive override: conf.d is parsed after php.ini
-for sapi in fpm cli; do
-  dir="/etc/php/8.2/$sapi/conf.d"
-  [ -d "$dir" ] || continue
-  printf '; set by ICPC Local from the guest clock\ndate.timezone = %s\n' "$TZNAME" \
-    > "$dir/99-qoj-timezone.ini"
-  say "$sapi: conf.d override written ($dir/99-qoj-timezone.ini)"
+for ver in $VERSIONS; do
+  # 1. one authoritative line per php.ini
+  for sapi in fpm cli apache2; do
+    ini="/etc/php/$ver/$sapi/php.ini"
+    [ -f "$ini" ] || continue
+    cp -a "$ini" "$ini.bak-tz-$STAMP"
+    before=$(grep -cE '^[[:space:]]*;?[[:space:]]*date\.timezone[[:space:]]*=' "$ini" || true)
+    sed -i -E '/^[[:space:]]*;?[[:space:]]*date\.timezone[[:space:]]*=/d' "$ini"
+    printf '\n; set by ICPC Local from the guest clock\ndate.timezone = %s\n' "$TZNAME" >> "$ini"
+    say "$ver/$sapi: php.ini normalised (${before:-0} line(s) replaced)"
+  done
+  # 2. conf.d is parsed after php.ini, so this is the line that decides
+  for sapi in fpm cli apache2; do
+    dir="/etc/php/$ver/$sapi/conf.d"
+    [ -d "$dir" ] || continue
+    printf '; set by ICPC Local from the guest clock\ndate.timezone = %s\n' "$TZNAME" \
+      > "$dir/zzzz-qoj-timezone.ini"
+    say "$ver/$sapi: conf.d override written (zzzz-qoj-timezone.ini)"
+  done
 done
 
 systemctl restart php8.2-fpm 2>/dev/null && say "php8.2-fpm restarted"
+systemctl list-units --type=service --state=running 2>/dev/null | grep -oE 'php[0-9.]+-fpm' | sort -u | while read -r unit; do
+  systemctl restart "$unit" 2>/dev/null && say "$unit restarted"
+done
 sudo -u www-data /usr/bin/php8.2 /opt/domjudge/domserver/webapp/bin/console cache:clear >/dev/null 2>&1 \
   && say "twig cache cleared"
 
-# 3. prove it, for both SAPIs
-cli=$(php -r 'echo ini_get("date.timezone");' 2>/dev/null)
-fpm=$(php-fpm8.2 -i 2>/dev/null | grep -m1 '^date.timezone' | sed 's/.*=> *//;s/ *=>.*//')
-say "php cli=${cli:-?} fpm=${fpm:-?} expected=$TZNAME ($(date '+%Y-%m-%d %H:%M:%S %Z'))"
-if [ "${cli:-}" != "$TZNAME" ] || { [ -n "${fpm:-}" ] && [ "$fpm" != "$TZNAME" ]; }; then
-  say "STILL WRONG - something else sets date.timezone; check /etc/php/8.2/*/conf.d"
+# 3. prove it, per interpreter
+bad=0
+say "verify:"
+for ver in $VERSIONS; do
+  bin="/usr/bin/php$ver"
+  [ -x "$bin" ] || bin=$(command -v "php$ver" 2>/dev/null || true)
+  [ -x "${bin:-}" ] || continue
+  got=$("$bin" -r 'echo ini_get("date.timezone");' 2>/dev/null)
+  mark=ok; [ "$got" = "$TZNAME" ] || { mark=WRONG; bad=1; }
+  say "  php$ver cli=$got $mark"
+  fpmbin="/usr/sbin/php-fpm$ver"
+  [ -x "$fpmbin" ] || fpmbin=$(command -v "php-fpm$ver" 2>/dev/null || true)
+  if [ -x "${fpmbin:-}" ]; then
+    fpm=$("$fpmbin" -i 2>/dev/null | grep -m1 '^date.timezone' | sed 's/.*=> *//;s/ *=>.*//')
+    mark=ok; [ "$fpm" = "$TZNAME" ] || { mark=WRONG; bad=1; }
+    say "  php$ver fpm=$fpm $mark"
+  fi
+done
+say "expected $TZNAME ($(date '+%Y-%m-%d %H:%M:%S %Z'))"
+if [ "$bad" = 1 ]; then
+  say "STILL WRONG - an interpreter disagrees; check its --ini scan dir"
   exit 1
 fi

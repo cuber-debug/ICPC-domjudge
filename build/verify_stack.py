@@ -25,9 +25,11 @@ def main() -> None:
     _tz = ROOT.parent / "tools" / "fix-timezone.sh"
     if _tz.exists():
         tz = _tz.read_text(encoding="utf-8")
-        require("99-qoj-timezone.ini" in tz and "conf.d" in tz and "STILL WRONG" in tz,
-                "php.ini alone does not decide the zone: the fixer must also write a "
-                "conf.d override and fail loudly when PHP still disagrees")
+        require("zzzz-qoj-timezone.ini" in tz and "conf.d" in tz and "STILL WRONG" in tz
+                and "/etc/php" in tz and "php-v" not in tz,
+                "php.ini alone does not decide the zone, and an image can carry several "
+                "PHP versions: the fixer must normalise every version, write a conf.d "
+                "override, verify each interpreter and fail loudly if one disagrees")
     replay = text("qojmirror/qojreplay.py")
     require("replay idle: no XCPC.io event configured" in replay,
             "fresh installs must keep the replay timer idle until an XCPC.io event is configured")
@@ -256,6 +258,10 @@ def main() -> None:
             "so the board is one table that still distinguishes official from starred")
     require("without a problem" in xcpcio,
             "runs that cannot be mapped must be counted and reported, never dropped silently")
+    _qc = text("qojconsole/qojconsole.py")
+    require("UPDATE submission SET submittime=submittime+%s" in _qc and "def recompute_cache" in _qc,
+            "moving the contest window must move the seeded runs too, or every cell "
+            "keeps the old minute")
     _fs = ROOT.parent / "tools" / "reseed-board.sh"
     fix_sichuan = _fs.read_text(encoding="utf-8") if _fs.exists() else ""
     require(bool(fix_sichuan), "tools/reseed-board.sh must ship: it is what refills a board")
@@ -269,6 +275,9 @@ def main() -> None:
                 "failed pull leaves a contest with no runs at all")
         require("update team set categoryid=4 where externalid not like 'xcp:%'" in fix_sichuan,
                 "our own team plays as a starred entry, not as an official team")
+        require("unfreezetime=$((START + DUR * 60))" in fix_sichuan,
+                "a seeded contest that leaves unfreezetime in the past is reported as "
+                "'preliminary results - not final' instead of a running clock")
         require('cfg["initialized_for"] = int(cfg["qoj_cid"])' in fix_sichuan,
                 "seeding is the moment the replay gate matches, so stamp initialized_for "
                 "there instead of leaving it at 0")
