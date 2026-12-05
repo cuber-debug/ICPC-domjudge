@@ -60,9 +60,13 @@ def main():
         # 310-minute contest to 551 minutes, so the header disagreed with the
         # length the operator asked for and every redeploy moved it again.
         # A contest should open with its full clock; the seeded rows keep their
-        # official minutes because they are stored as start + ms.
-        if time.time() - start < window - 60:
-            start = time.time() - 60
+        # official minutes because they are stored as start + ms.  A start that
+        # is still in the future must be left alone, and a start that is already
+        # running must not be moved either - only a window that has run out is
+        # re-anchored.
+        now = time.time()
+        if now >= start and now - start >= window - 60:
+            start = now - 60
             try:
                 xcpcio.set_contest_window(int(cfg['cid']), start, window,
                                           int(cfg.get('frozen_s') or 3600),
