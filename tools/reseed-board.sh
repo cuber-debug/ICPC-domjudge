@@ -94,6 +94,15 @@ fi
 say "source ready: $RUNS runs cached"
 
 # --------------------------------------------------- 2. drop the old replay/board
+# The minute timer may be in the middle of a push right now: it recreates teams
+# and inserts submissions in two transactions, so deleting the teams underneath
+# it makes every submission fail its teamid foreign key.  Park the timer first.
+systemctl stop qojreplay.timer 2>/dev/null
+systemctl stop qojreplay.service 2>/dev/null
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+  systemctl is-active --quiet qojreplay.service || break
+  sleep 1
+done
 say "old submissions: $( $MYSQL -e "select count(*) from submission where cid=$CUR" 2>/dev/null ) (replayed $( $MYSQL -e "select count(*) from submission where cid=$CUR and externalid like 'xcp:%'" 2>/dev/null )), $( $MYSQL -e "select count(*) from team where externalid like 'xcp:%'" 2>/dev/null ) teams"
 $MYSQL <<SQL 2>/dev/null
 DELETE j FROM judging j JOIN submission s ON s.submitid = j.submitid
@@ -205,4 +214,5 @@ sudo -u www-data /usr/bin/php8.2 /opt/domjudge/domserver/webapp/bin/console cach
 say "contest $CUR: $( $MYSQL -e "select concat(name,' | ',from_unixtime(cast(starttime as signed)),' -> ',from_unixtime(cast(endtime as signed)),' | enabled=',enabled) from contest where cid=$CUR" 2>/dev/null )"
 say "board: $( $MYSQL -e "select count(*) from contestteam where cid=$CUR" 2>/dev/null ) teams, $( $MYSQL -e "select count(*) from submission where cid=$CUR" 2>/dev/null ) submissions, $( $MYSQL -e "select count(*) from scorecache where cid=$CUR" 2>/dev/null ) scorecell rows"
 say "qoj-json/starred: $( curl -s --max-time 5 -o /tmp/sc.json -w '%{http_code}' http://127.0.0.1/qoj-json/starred.json ) $( head -c 50 /tmp/sc.json 2>/dev/null )"
+systemctl start qojreplay.timer 2>/dev/null
 say "done -- reload the scoreboard"
