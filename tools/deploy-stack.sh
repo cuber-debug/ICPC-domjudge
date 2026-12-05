@@ -56,6 +56,7 @@ build/stack/etc/udev/rules.d/99-no-spice-tablet.rules
 build/stack/firstboot.sh
 build/stack/overlay/domserver/webapp/public/js/domjudge.js
 build/stack/overlay/domserver/webapp/src/Controller/Team/SubmissionController.php
+build/stack/overlay/domserver/webapp/src/EventListener/AddContentSecurityPolicyListener.php
 build/stack/overlay/domserver/webapp/src/Form/Type/SubmitProblemType.php
 build/stack/overlay/domserver/webapp/templates/base.html.twig
 build/stack/overlay/domserver/webapp/templates/partials/menu_countdown.html.twig

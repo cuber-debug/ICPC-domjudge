@@ -24,6 +24,23 @@
     {% for file in customAssetFiles('css') %}
         <link rel="stylesheet" href="{{ asset('css/custom/' ~ file) }}">
     {% endfor %}
+<script id="qoj-json-helper">
+(function () {
+  if (window.qojJson) { return; }
+  var direct = window.location.protocol + '//' + window.location.hostname + ':8090/api/';
+  window.qojJson = function (name) {
+    return fetch('/qoj-json/' + name, {cache: 'no-store', credentials: 'same-origin'})
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .catch(function () { return null; })
+      .then(function (data) {
+        if (data) { return data; }
+        return fetch(direct + name, {cache: 'no-store'})
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .catch(function () { return null; });
+      });
+  };
+})();
+</script>
 </head>
 <body{% if static is defined and static %} class="static"{% endif%}>
 {% block menu %}{% endblock %}
@@ -90,9 +107,8 @@
           }
         }
         function load() {
-          fetch('/qoj-json/starred.json', { credentials: 'same-origin' })
-            .then(function (r) { return r.ok ? r.json() : {}; })
-            .then(function (d) { paint(d.teams || {}); })
+          window.qojJson('starred.json')
+            .then(function (d) { paint((d && d.teams) || {}); })
             .catch(function () {});
         }
         load();

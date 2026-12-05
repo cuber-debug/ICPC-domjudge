@@ -182,29 +182,61 @@ else
 fi
 
 # ------------------------------------------------------- 6. badges + fresh state
+# The rule has to live in whichever server block actually answers :80 - on an
+# imported VM that is not always sites-available/domjudge, and a rule sitting in
+# an unused file looks present while every /qoj-json/ request still 404s.
 python3 - "$NGINX_SITE" "$STAMP" <<'PY'
-import io, os, re, shutil, sys
+import glob, io, os, re, shutil, sys
 site, stamp = sys.argv[1], sys.argv[2]
-if not os.path.exists(site):
-    print("[sc] !! missing %s" % site); raise SystemExit
-text = io.open(site, encoding="utf-8", newline="").read()
-if "qoj-json/" in text and "proxy_pass http://127.0.0.1:8090/api/" in text:
-    print("[sc] nginx qoj-json route already present")
-    raise SystemExit
-for name in ("qoj-starred", "qoj-medal-bands", "qoj-first-ac"):
-    text = re.sub(r"[ \t]*location = /%s\.json \{[^}]*\}\n?" % name, "", text)
-m = re.search(r"server\s*\{[^\n]*\n", text)
-if not m:
-    print("[sc] !! no server block"); raise SystemExit
+cands = []
+for pat in ("/etc/nginx/sites-enabled/*", "/etc/nginx/conf.d/*.conf", site):
+    cands += sorted(glob.glob(pat))
+seen, files = set(), []
+for c in cands:
+    real = os.path.realpath(c)
+    if real in seen or not os.path.isfile(real):
+        continue
+    seen.add(real)
+    files.append((c, real))
 ins = ("    location ^~ /qoj-json/ {\n"
        "        proxy_pass http://127.0.0.1:8090/api/;\n"
        "        proxy_set_header Host $host;\n"
-       "        add_header Cache-Control \"no-store, no-cache, must-revalidate\" always;\n"
+       '        add_header Cache-Control "no-store, no-cache, must-revalidate" always;\n'
        "        expires off;\n"
        "    }\n")
-shutil.copy2(site, "%s.bak-badge-%s" % (site, stamp))
-io.open(site, "w", encoding="utf-8", newline="").write(text[:m.end()] + ins + text[m.end():])
-print("[sc] nginx qoj-json route installed")
+patched = 0
+for link, real in files:
+    try:
+        text = io.open(real, encoding="utf-8", newline="").read()
+    except OSError:
+        continue
+    serves_http = re.search(r"listen\s+([^;]*:)?80\b", text) or re.search(r"listen\s+\[::\]:80", text)
+    if not serves_http and not text.lstrip().startswith("server"):
+        continue
+    if "qoj-json/" in text and "proxy_pass http://127.0.0.1:8090/api/" in text:
+        print("[sc] nginx rule already in %s" % link)
+    else:
+        for name in ("qoj-starred", "qoj-medal-bands", "qoj-first-ac"):
+            text = re.sub(r"[ \t]*location = /%s\.json \{[^}]*\}\n?" % name, "", text)
+        m = re.search(r"server\s*\{[^\n]*\n", text)
+        if not m:
+            print("[sc] !! no server block in %s" % link)
+            continue
+        shutil.copy2(real, "%s.bak-badge-%s" % (real, stamp))
+        text = text[:m.end()] + ins + text[m.end():]
+        print("[sc] nginx rule installed in %s" % link)
+        patched += 1
+    # the templates can talk to the console directly if a rule ever gets lost,
+    # and a default-src 'self' policy would block that fetch outright.
+    csp = re.search(r'(add_header\s+Content-Security-Policy\s+")([^"]*)(")', text)
+    if csp and "connect-src" not in csp.group(2):
+        value = csp.group(2) + "; connect-src 'self' http://*:8090"
+        text = text[:csp.start(2)] + value + text[csp.end(2):]
+        io.open(real, "w", encoding="utf-8", newline="").write(text)
+        print("[sc] content-security-policy in %s now allows the console" % link)
+        patched += 1
+if not patched:
+    print("[sc] nginx: no site needed the rule")
 PY
 systemctl restart qojconsole 2>/dev/null && say "qojconsole restarted"
 nginx -t >/dev/null 2>&1 && systemctl reload nginx && say "nginx reloaded"

@@ -219,7 +219,7 @@ def main() -> None:
             and 'url.searchParams.set("all", "0")' in scoreboard_page
             and 'id="qojstar-auto"' not in scoreboard_page
             and 'id="qoj-medal-bands"' in scoreboard_page
-            and "fetch('/qoj-json/medal-bands.json'" in scoreboard_page
+            and "window.qojJson('medal-bands.json')" in scoreboard_page
             and "new MutationObserver(schedule)" in scoreboard_page
             and "document.getElementById('team:' + teamid)" in scoreboard_page
             and "qojOfficialScores" not in scoreboard
@@ -235,8 +235,13 @@ def main() -> None:
             "team submissions must refresh verdicts automatically")
     team_base = text("overlay/domserver/webapp/templates/team/base.html.twig")
     nginx_site = text("etc/nginx/domjudge")
+    base_twig = text("overlay/domserver/webapp/templates/base.html.twig")
     require("location ^~ /qoj-json/" in nginx_site
-            and "/qoj-json/starred.json" in text("overlay/domserver/webapp/templates/base.html.twig"),
+            and "qoj-json-helper" in base_twig
+            and "window.qojJson('starred.json')" in base_twig
+            and ':8090/api/' in base_twig
+            and "connect-src 'self' http://*:8090" in
+            text("overlay/domserver/webapp/src/EventListener/AddContentSecurityPolicyListener.php"),
             "one prefix rule must carry every qoj-* json endpoint")
     xcpcio = text("qojmirror/xcpcio.py")
     require("_cat = 4" in xcpcio and "UPDATE team_category SET sortorder=0" in xcpcio,

@@ -1479,6 +1479,11 @@ def _ck_state():
 def _no_store(resp):
     resp.headers["Cache-Control"] = "no-store, must-revalidate"
     resp.headers["Pragma"] = "no-cache"
+    if request.path.startswith("/api/"):
+        # the board templates fall back to this console when nginx cannot proxy
+        # /qoj-json/, which makes the fetch cross-origin.
+        resp.headers["Access-Control-Allow-Origin"] = "*"
+        resp.headers["Access-Control-Allow-Headers"] = "*"
     return resp
 
 
