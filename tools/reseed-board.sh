@@ -110,7 +110,7 @@ done
 # still looks like "the last round was never cleared", and its rows keep showing
 # up under the wrong name.  Drop and disable every other contest for this QOJ id.
 if [ "${QOJ:-0}" != "0" ]; then
-  LEFTOVER=$( $MYSQL -e "select group_concat(cid) from contest where cid <> $CUR and shortname = 'qoj$QOJ'" 2>/dev/null )
+  LEFTOVER=$( $MYSQL -e "select group_concat(cid) from contest where cid <> $CUR and shortname like 'qoj$QOJ%'" 2>/dev/null )
   case "$LEFTOVER" in ''|NULL) ;; *)
     say "dropping leftover board(s) for QOJ$QOJ: cid $LEFTOVER"
     for OLD in $(printf '%s' "$LEFTOVER" | tr ',' ' '); do
