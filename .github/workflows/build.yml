@@ -21,6 +21,12 @@ jobs:
           sudo bash -x build/rootfs.sh > /tmp/build.log 2>&1
           rc=$?
           tail -40 /tmp/build.log
+          {
+            echo '### rootfs log (tail)'
+            echo '```'
+            tail -60 /tmp/build.log | grep -vE '^\+' || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
           if [ "$rc" -ne 0 ]; then
             msg=$(grep -vE '^\+' /tmp/build.log | grep -v '^$' | tail -3 | tr '\n' ' | ')
             echo "::error title=rootfs failed ($rc)::$msg"
