@@ -416,15 +416,22 @@ def main() -> None:
             and "launcher:" not in workflow,
             "release workflow must pin QEMU, attach a verified local VNC viewer, and avoid the obsolete launcher")
     require(not (ROOT.parent / "release.json").exists(), "stale unhashed root release.json must not ship")
-    # The README a contestant reads and the manual the desktop links to must agree,
-    # and both must say where the code lives.
-    readme = (STACK / "workspace/README.md").read_text(encoding="utf-8")
+    # One document per workspace: the manual mkws.py writes names the contest, the
+    # account and the folder, so nothing else may teach a different cd command.
+    manual_source = (STACK / "qojmirror/mkws.py").read_text(encoding="utf-8")
     usage = STACK / "workspace/usage.html"
     require(usage.exists(), "build/stack/workspace/usage.html is missing")
     page = usage.read_text(encoding="utf-8")
+    for needle in ("cd {wsrel}", "/usr/local/bin/submit --problem", "src/A.cpp"):
+        require(needle in manual_source, "qojmirror/mkws.py must mention %r" % needle)
     for needle in ("cd ~/icpc/c", "submit --problem A src/A.cpp"):
-        require(needle in readme, "workspace/README.md must mention %r" % needle)
         require(needle in page, "workspace/usage.html must mention %r" % needle)
+    require(not (STACK / "workspace/README.md").exists(),
+            "the workspace README was folded into the generated manual")
+    require("使用手册.md" in manual_source,
+            "mkws.py must keep writing 使用手册.md")
+    require("README.md" in manual_source,
+            "mkws.py must remove a stale README.md")
     require("workspace/usage.html" in (ROOT / "rootfs.sh").read_text(encoding="utf-8"),
             "rootfs.sh must install the shared usage.html")
     require("workspace docs refreshed" in (ROOT.parent / "tools/deploy-stack.sh").read_text(encoding="utf-8"),

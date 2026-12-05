@@ -94,7 +94,6 @@ install_vscode_extension tomoki1207.pdf
 # the desktop shortcut opens this folder, so the image ships no empty sample.
 STACK_DIR="$(cd "$(dirname "$0")" && pwd)/stack"
 install -d -o accuber -g accuber -m 755 /home/accuber/icpc
-install -o accuber -g accuber -m 644 "$STACK_DIR/workspace/README.md" /home/accuber/icpc/README.md
 install -o accuber -g accuber -m 644 "$STACK_DIR/workspace/usage.html" "/home/accuber/icpc/ICPC-Local-使用说明.html"
 cat > /usr/share/applications/icpc-firefox.desktop <<'DESKTOP'
 [Desktop Entry]

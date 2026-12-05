@@ -241,8 +241,7 @@ say "nginx site + units installed"
 # An installed guest keeps whatever README it got last time; refresh both docs so
 # the file and the manual never disagree about where the code lives.
 install -d -o accuber -g accuber -m 755 /home/accuber/icpc
-install -o accuber -g accuber -m 644 "$WORK/build/stack/workspace/README.md" \
-  /home/accuber/icpc/README.md
+rm -f /home/accuber/icpc/README.md
 if [ -f "$WORK/build/stack/workspace/usage.html" ]; then
   install -o accuber -g accuber -m 644 "$WORK/build/stack/workspace/usage.html" \
     "/home/accuber/icpc/ICPC-Local-使用说明.html"

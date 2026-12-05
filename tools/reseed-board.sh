@@ -26,7 +26,7 @@ PY=/home/accuber/.qojenv/.venv/bin/python
 [ -x "$PY" ] || PY=python3
 
 say()  { printf '[sc] %s\n' "$*"; }
-RESEED_VERSION="v13"
+RESEED_VERSION="v14"
 warn() { printf '[sc] !! %s\n' "$*"; }
 
 [ "$(id -u)" = 0 ] || { echo "reseed-board.sh: run me with sudo" >&2; exit 1; }
@@ -384,6 +384,15 @@ if [ -d "$WS/src" ]; then
   done
   chown -R accuber:accuber "$WS" 2>/dev/null || true
   say "workspace initialised: $(basename "$WS")/src -> $(ls "$WS/src" 2>/dev/null | tr '\n' ' ')"
+fi
+# Rewrite the manual so it always names this round: contest title, the account,
+# and the folder the player has to cd into.
+if [ -x /usr/bin/python3 ] && [ -f /opt/qojmirror/mkws.py ]; then
+  if /usr/bin/python3 /opt/qojmirror/mkws.py >/tmp/mkws.log 2>&1; then
+    say "manual refreshed: $(basename "$WS")/使用手册.md"
+  else
+    say "!! manual refresh failed - see /tmp/mkws.log"
+  fi
 fi
 systemctl start qojjudge.service 2>/dev/null || true
 say "board: $( $MYSQL -e "select count(*) from contestteam where cid=$CUR" 2>/dev/null ) teams, $( $MYSQL -e "select count(*) from submission where cid=$CUR" 2>/dev/null ) submissions, $( $MYSQL -e "select count(*) from scorecache where cid=$CUR" 2>/dev/null ) scorecell rows"

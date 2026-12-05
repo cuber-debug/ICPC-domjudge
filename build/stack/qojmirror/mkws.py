@@ -9,6 +9,7 @@ Run as root (it chowns the result to the contest user). Safe to run repeatedly.
 """
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -202,6 +203,8 @@ def build_workspace(cfg, cid):
         json.dump(contest, f, ensure_ascii=False, indent=1)
 
     user, pw = acct(cid)
+    first = letters[0][0] if letters else "A"
+    last = letters[-1][0] if letters else "A"
     rows = "\n".join(
         "| %s | %s | `statements/%s.pdf` | `src/%s.cpp` |" % (l, t, l, l)
         for l, t, _pid in letters
@@ -225,7 +228,7 @@ def build_workspace(cfg, cid):
 ## 文件位置
 
 - 工作区根目录（用 VS Code 打开这个）：`{wsrel}`
-- 代码目录：`{wsrel}/src/`（`A.cpp … J.cpp` 已就位）
+- 代码目录：`{wsrel}/src/`（`{first}.cpp … {last}.cpp` 已就位）
 - 题目 PDF：`{wsrel}/statements/`
 - 本手册：`{wsrel}/使用手册.md`，桌面也有一份（`~/桌面/使用手册.md`）
 
@@ -318,9 +321,13 @@ code .
     html += "</body>"
     with open(os.path.join(desk, "使用手册.html"), "w", encoding="utf-8") as f:
         f.write(html)
-    readme = os.path.join(ws, "README.md")
-    with open(readme, "w", encoding="utf-8") as f:
-        f.write("# %s\n\n- 页面: %s/team/problems\n- 手册: 使用手册.md\n- 代码: src/\n- 题面: statements/\n\n" % (name, DJ_URL))
+    # Only the manual lives in the workspace: a second README next to it kept
+    # drifting out of date and told people the same thing with different words.
+    for stale in (os.path.join(ws, "README.md"), os.path.join(ICPC, "README.md")):
+        try:
+            os.unlink(stale)
+        except FileNotFoundError:
+            pass
     return ws, len(letters)
 
 
