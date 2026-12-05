@@ -245,12 +245,13 @@
 
                     {% set numSubmissions = matrixItem.numSubmissions %}
                     {% set numPending = showPending ? matrixItem.numSubmissionsPending : 0 %}
-                    {# A pending attempt is still an attempt: print one number that
-                       already counts it, the way the judge will count it. #}
-                    {% set numTries = numSubmissions + numPending %}
+                    {# X+Y tries: X are the attempts that already have a verdict,
+                       Y the ones still waiting for the judge. #}
                     {% set triesText %}
-                        {%- if numTries > 0 -%}
-                            {{ numTries }}{{ numTries == 1 ? ' try' : ' tries' }}
+                        {%- if numPending > 0 -%}
+                            {{ numSubmissions }}+{{ numPending }} tries
+                        {%- elseif numSubmissions > 0 -%}
+                            {{ numSubmissions }}{{ numSubmissions == 1 ? ' try' : ' tries' }}
                         {%- endif -%}
                     {% endset %}
 
