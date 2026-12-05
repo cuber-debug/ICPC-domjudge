@@ -238,8 +238,9 @@ def main() -> None:
     base_twig = text("overlay/domserver/webapp/templates/base.html.twig")
     require("location ^~ /qoj-json/" in nginx_site
             and "qoj-json-helper" in base_twig
-            and "window.qojJson('starred.json')" in base_twig
             and ':8090/api/' in base_twig
+            and 'qoj-star-labels' not in base_twig
+            and 'qojcat' in text("overlay/domserver/webapp/templates/partials/scoreboard_table.html.twig")
             and "connect-src 'self' http://*:8090" in
             text("overlay/domserver/webapp/src/EventListener/AddContentSecurityPolicyListener.php"),
             "one prefix rule must carry every qoj-* json endpoint")

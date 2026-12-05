@@ -88,36 +88,4 @@
 </script>
 {% block footer %}{% endblock %}
 {% block extrafooter %}{% endblock %}
-        <script id="qoj-star-labels">
-      (function () {
-        if (window.__qojStarLabels) { return; }
-        window.__qojStarLabels = true;
-        function paint(ids) {
-          var rows = document.querySelectorAll('tr[id^="team:"]');
-          for (var i = 0; i < rows.length; i++) {
-            var id = rows[i].id.slice(5);
-            if (!ids[id] || rows[i].querySelector('.qojstar')) { continue; }
-            // The badge belongs next to the team name (as on the reference
-            // board), never in the RANK cell: the first <td> is the rank and a
-            // badge there covers the number.
-            var anchor = rows[i].querySelector('a[href*="/team/"]');
-            var cell = anchor ? anchor.closest('td') : rows[i].querySelector('td.scoretn');
-            if (!cell) { continue; }
-            var tag = document.createElement('span');
-            tag.className = 'badge bg-info text-dark qojstar';
-            tag.style.marginRight = '6px';
-            tag.textContent = '打星';
-            cell.insertBefore(tag, cell.firstChild);
-          }
-        }
-        function load() {
-          window.qojJson('starred.json')
-            .then(function (d) { paint((d && d.teams) || {}); })
-            .catch(function () {});
-        }
-        load();
-        setTimeout(load, 1200);
-        setTimeout(load, 2600);
-      })();
-    </script>
-</body>
+        </body>
