@@ -2,6 +2,19 @@
     {% set static = false %}
 {% endif %}
 
+{% if not static %}
+{# This DOMjudge defaults the team board to 显示打星队伍 = on; the operator wants
+   the official ranking first, with the starred teams opt-in. #}
+<script>
+  (function () {
+    var url = new URL(window.location.href);
+    if (url.searchParams.has('all')) { return; }
+    url.searchParams.set('all', '0');
+    window.location.replace(url.toString());
+  })();
+</script>
+{% endif %}
+
 {% if ajax is defined and ajax and not static and public %}
     <div class="d-none">
         {% include 'partials/scoreboard_progress_bar.html.twig' with {contest: current_contest} %}
