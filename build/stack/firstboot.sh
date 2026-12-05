@@ -122,6 +122,9 @@ gsettings_user org.gnome.mutter check-alive-timeout 20000
 mysql domjudge <<'SQL' || true
 UPDATE team_category SET name='official'   WHERE categoryid=3;
 UPDATE team_category SET name='unofficial' WHERE categoryid=4;
+-- The two sample teams ship enabled; left alone they leak onto the first board a
+-- contestant opens ("DOMjudge", "Example teamname" wearing a category badge).
+UPDATE team SET enabled=0 WHERE name IN ('DOMjudge', 'Example teamname');
 SQL
 
 # The VNC framebuffer boots at 1280x800; on a 1080p host that leaves black bars in
