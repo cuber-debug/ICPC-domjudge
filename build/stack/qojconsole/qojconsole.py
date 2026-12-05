@@ -901,9 +901,9 @@ def api_medal_bands():
                                LEFT JOIN rankcache rc ON rc.cid=ct.cid AND rc.teamid=ct.teamid
                                WHERE ct.cid=%s
                                  AND (t.categoryid=3 OR tc.name IN ('official','Participants'))
-                                 AND EXISTS (SELECT 1 FROM scorecache sc
-                                             WHERE sc.cid=ct.cid AND sc.teamid=ct.teamid
-                                               AND (sc.submissions_public > 0 OR sc.pending_public > 0))
+                                 AND EXISTS (SELECT 1 FROM submission s
+                                             WHERE s.cid=ct.cid AND s.teamid=ct.teamid
+                                               AND s.valid=1)
                                ORDER BY rc.points_public DESC, rc.totaltime_public ASC, ct.teamid ASC""", (cid,))
                 rows = [(int(teamid), int(points), int(total))
                         for teamid, points, total in cur.fetchall()]
