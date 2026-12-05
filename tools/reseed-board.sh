@@ -26,7 +26,7 @@ PY=/home/accuber/.qojenv/.venv/bin/python
 [ -x "$PY" ] || PY=python3
 
 say()  { printf '[sc] %s\n' "$*"; }
-RESEED_VERSION="v9"
+RESEED_VERSION="v10"
 warn() { printf '[sc] !! %s\n' "$*"; }
 
 [ "$(id -u)" = 0 ] || { echo "reseed-board.sh: run me with sudo" >&2; exit 1; }
@@ -358,12 +358,17 @@ sudo -u www-data /usr/bin/php8.2 /opt/domjudge/domserver/webapp/bin/console cach
 say "contest $CUR: $( $MYSQL -e "select concat(name,' | ',from_unixtime(cast(starttime as signed)),' -> ',from_unixtime(cast(endtime as signed)),' | enabled=',enabled) from contest where cid=$CUR" 2>/dev/null )"
 # A new competition starts from an empty workspace: the previous round's sources
 # stayed in ~/icpc/c<id>/src and were still openable from VS Code.
-WS="/home/accuber/icpc/c$(python3 -c "import io,json;print(json.load(io.open('$CONFIG',encoding='utf-8')).get('qoj_cid') or '')" 2>/dev/null)"
-if [ -d "$WS/src" ]; then
-  find "$WS/src" -mindepth 1 -delete 2>/dev/null || true
-  chown -R accuber:accuber "$WS" 2>/dev/null || true
-  say "workspace reset: $(basename "$WS")/src emptied"
-fi
+# Wipe the sources of the *previous* contest only: the workspace of the contest
+# being played has to keep its A.cpp..N.cpp stubs, or nobody can submit.
+QOJ_NOW=$(python3 -c "import io,json;print(json.load(io.open('$CONFIG',encoding='utf-8')).get('qoj_cid') or '')" 2>/dev/null)
+WS="/home/accuber/icpc/c$QOJ_NOW"
+for OLD_WS in /home/accuber/icpc/c*/; do
+  [ -d "$OLD_WS/src" ] || continue
+  [ "$(basename "$OLD_WS")" = "c$QOJ_NOW" ] && continue
+  find "$OLD_WS/src" -mindepth 1 -delete 2>/dev/null || true
+  say "workspace reset: $(basename "$OLD_WS")/src emptied (not the contest being played)"
+done
+[ -d "$WS" ] && chown -R accuber:accuber "$WS" 2>/dev/null || true
 systemctl start qojjudge.service 2>/dev/null || true
 say "board: $( $MYSQL -e "select count(*) from contestteam where cid=$CUR" 2>/dev/null ) teams, $( $MYSQL -e "select count(*) from submission where cid=$CUR" 2>/dev/null ) submissions, $( $MYSQL -e "select count(*) from scorecache where cid=$CUR" 2>/dev/null ) scorecell rows"
 say "nginx running config: $( nginx -T 2>/dev/null | grep -c 'qoj-json/' ) qoj-json rule(s), $( nginx -T 2>/dev/null | grep -c 'server_name' ) server_name(s)"
