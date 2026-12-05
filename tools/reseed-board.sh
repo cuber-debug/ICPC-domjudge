@@ -184,8 +184,12 @@ import io, json, sys, time
 path, start = sys.argv[1], int(sys.argv[2])
 cfg = json.load(io.open(path, encoding="utf-8"))
 cfg["start"] = time.strftime("%Y-%m-%d %H:%M", time.localtime(start))
+# The replay refuses to run when this stamp does not match the imported event;
+# seeding is exactly the moment the two agree, so stamp it here.
+if cfg.get("qoj_cid"):
+    cfg["initialized_for"] = int(cfg["qoj_cid"])
 io.open(path, "w", encoding="utf-8").write(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
-print("[sc] config start -> %s" % cfg["start"])
+print("[sc] config start -> %s (initialized_for=%s)" % (cfg["start"], cfg.get("initialized_for")))
 PY
 
 # ------------------------------------------------------------------ 4. seed

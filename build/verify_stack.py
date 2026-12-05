@@ -22,6 +22,12 @@ def main() -> None:
     config = json.loads(text("config.sample.json"))
     require(config["source_kind"] == "disabled", "sample source must be disabled")
     require(config["auto_register"] is False, "sample auto-registration must be off")
+    _tz = ROOT.parent / "tools" / "fix-timezone.sh"
+    if _tz.exists():
+        tz = _tz.read_text(encoding="utf-8")
+        require("99-qoj-timezone.ini" in tz and "conf.d" in tz and "STILL WRONG" in tz,
+                "php.ini alone does not decide the zone: the fixer must also write a "
+                "conf.d override and fail loudly when PHP still disagrees")
     replay = text("qojmirror/qojreplay.py")
     require("replay idle: no XCPC.io event configured" in replay,
             "fresh installs must keep the replay timer idle until an XCPC.io event is configured")
@@ -263,6 +269,9 @@ def main() -> None:
                 "failed pull leaves a contest with no runs at all")
         require("update team set categoryid=4 where externalid not like 'xcp:%'" in fix_sichuan,
                 "our own team plays as a starred entry, not as an official team")
+        require('cfg["initialized_for"] = int(cfg["qoj_cid"])' in fix_sichuan,
+                "seeding is the moment the replay gate matches, so stamp initialized_for "
+                "there instead of leaving it at 0")
     replay = text("qojmirror/qojreplay.py")
     require("no cached runs" in replay,
             "a replay that releases nothing must exit loudly instead of leaving an "
