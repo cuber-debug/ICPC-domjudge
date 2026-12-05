@@ -890,6 +890,9 @@ def api_medal_bands():
         conn = db()
         try:
             with conn.cursor() as cur:
+                # Only the official teams that actually submitted something take
+                # part; a team that never sent code can neither win nor dilute
+                # the 10/20/30% bands.
                 cur.execute("""SELECT ct.teamid, COALESCE(rc.points_public, 0),
                                       COALESCE(rc.totaltime_public, 0)
                                FROM contestteam ct
@@ -898,6 +901,9 @@ def api_medal_bands():
                                LEFT JOIN rankcache rc ON rc.cid=ct.cid AND rc.teamid=ct.teamid
                                WHERE ct.cid=%s
                                  AND (t.categoryid=3 OR tc.name IN ('official','Participants'))
+                                 AND EXISTS (SELECT 1 FROM scorecache sc
+                                             WHERE sc.cid=ct.cid AND sc.teamid=ct.teamid
+                                               AND (sc.submissions_public > 0 OR sc.pending_public > 0))
                                ORDER BY rc.points_public DESC, rc.totaltime_public ASC, ct.teamid ASC""", (cid,))
                 rows = [(int(teamid), int(points), int(total))
                         for teamid, points, total in cur.fetchall()]
@@ -908,20 +914,15 @@ def api_medal_bands():
     silver = -(-(total * 3) // 10)
     bronze = -(-(total * 6) // 10)
     medals = {}
-    # A medal belongs to a *rank*, so every team sharing that rank carries the
-    # same colour.  Splitting a tie group at the cut-off left teams printed as
-    # "61" half bronze and half plain white.
-    rank = 0
-    previous = None
-    for position, (teamid, points, penalty) in enumerate(rows, start=1):
-        if previous != (points, penalty):
-            rank = position
-            previous = (points, penalty)
-        if rank <= gold:
+    # Strict positional bands over the teams that submitted: row 1..ceil(10%) is
+    # gold, ..ceil(30%) silver, ..ceil(60%) bronze.  Ties are cut by the printed
+    # order, which is what the operator asked for.
+    for position, (teamid, _points, _penalty) in enumerate(rows, start=1):
+        if position <= gold:
             medals[str(teamid)] = "gold"
-        elif rank <= silver:
+        elif position <= silver:
             medals[str(teamid)] = "silver"
-        elif rank <= bronze:
+        elif position <= bronze:
             medals[str(teamid)] = "bronze"
     response = jsonify({"cid": cid, "official_count": total, "cutoffs": {
         "gold": gold, "silver": silver, "bronze": bronze}, "medals": medals})
