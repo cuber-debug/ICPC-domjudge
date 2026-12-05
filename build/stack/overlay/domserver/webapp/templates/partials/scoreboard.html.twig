@@ -2,6 +2,20 @@
     {% set static = false %}
 {% endif %}
 
+{% if not static %}
+{# The board opens on the official-only view, which hides every 打星 team.  The
+   rules here say one table with a badge per row, so ask for the full board
+   unless the URL already says what it wants. #}
+<script>
+  (function () {
+    var url = new URL(window.location.href);
+    if (url.searchParams.has('all')) { return; }
+    url.searchParams.set('all', '1');
+    window.location.replace(url.toString());
+  })();
+</script>
+{% endif %}
+
 {% if ajax is defined and ajax and not static and public %}
     <div class="d-none">
         {% include 'partials/scoreboard_progress_bar.html.twig' with {contest: current_contest} %}
