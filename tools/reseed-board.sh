@@ -259,12 +259,13 @@ for link, real in files:
         io.open(real, "w", encoding="utf-8", newline="").write(text)
         written += 1
 
-if not written:
-    print("[sc] nginx: nothing to write")
+io.open("/tmp/qoj-nginx-wrote","w").write(str(written))
+print("[sc] nginx: %d file(s) rewritten" % written)
 PY
+WROTE=$(cat /tmp/qoj-nginx-wrote 2>/dev/null || echo 0)
 systemctl restart qojconsole 2>/dev/null && say "qojconsole restarted"
 if nginx -t 2>/tmp/nginx-t.err; then
-  systemctl reload nginx && say "nginx reloaded"
+  [ "$WROTE" = 1 ] && systemctl reload nginx && say "nginx reloaded (rule just written)"
 else
   say "!! nginx rejected the configuration - the board keeps the old rules:"
   sed 's/^/    /' /tmp/nginx-t.err | head -6
