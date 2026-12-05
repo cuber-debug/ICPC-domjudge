@@ -273,6 +273,9 @@ def main() -> None:
     require("_cat = 4" in xcpcio and "UPDATE team_category SET sortorder=0" in xcpcio,
             "starred teams keep category 4 and both categories share one sortorder, "
             "so the board is one table that still distinguishes official from starred")
+    require("stale team purge" in xcpcio,
+            "a mirrored team from another event is removed with this source")
+    require("t.externalid NOT IN" in xcpcio, "the purge keys on the current source")
     require("without a problem" in xcpcio,
             "runs that cannot be mapped must be counted and reported, never dropped silently")
     _qc = text("qojconsole/qojconsole.py")

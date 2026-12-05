@@ -415,6 +415,17 @@ def push(cid, dj_cid, due_start=None, due=True):
             cur.execute("DELETE rc FROM rankcache rc JOIN team t ON t.teamid=rc.teamid "
                         "LEFT JOIN xcp_team xt ON xt.cid=%s AND CONCAT('xcp:',xt.team_id)=t.externalid "
                         "WHERE rc.cid=%s AND t.externalid LIKE 'xcp:%%' AND xt.team_id IS NULL", (cid, dj_cid))
+            # stale team purge: a mirrored team from another event would still be
+            # rendered once the visitor asks for the full board, so drop the ones this source does
+            # not know about - with their own submissions, which belong to a
+            # contest that is already over.
+            stale_teams = ("t.externalid LIKE 'xcp:%%' AND t.externalid NOT IN "
+                           "(SELECT CONCAT('xcp:', team_id) FROM xcp_team WHERE cid=%s)")
+            cur.execute("DELETE j FROM judging j JOIN submission s ON s.submitid=j.submitid "
+                        "JOIN team t ON t.teamid=s.teamid WHERE " + stale_teams, (cid,))
+            cur.execute("DELETE s FROM submission s JOIN team t ON t.teamid=s.teamid "
+                        "WHERE " + stale_teams, (cid,))
+            cur.execute("DELETE t FROM team t WHERE " + stale_teams, (cid,))
             cur.execute("SELECT cp.probid, cp.shortname FROM contestproblem cp WHERE cp.cid=%s", (dj_cid,))
             probs = {sn: pid for pid, sn in cur.fetchall()}
             # DOMjudge groups the scoreboard by team_category.sortorder and resets
