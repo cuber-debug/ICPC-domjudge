@@ -509,14 +509,41 @@ def push(cid, dj_cid, due_start=None, due=True):
             # itself implies.
             unit = 1000 if span > duration_s * 400 else 1
 
+            # Some boards put a time only on the accepted runs; a rejected
+            # attempt carries 0 and would otherwise appear at minute 0 for every
+            # team, which is exactly what "submissions the clock has not reached
+            # yet are on the board" looks like.  Give those attempts the moment of
+            # the same problem's first acceptance, else the team's first
+            # acceptance, else the end of the round.
+            elapsed = {i: int(r[4] or 0) // unit for i, r in enumerate(runs)}
+            first_acc = {}
+            first_team = {}
+            for i, (team_id, problem, status, lang, ms) in enumerate(runs):
+                sec = elapsed[i]
+                if sec <= 0 or status != "ACCEPTED":
+                    continue
+                key = (str(team_id), str(problem))
+                if key not in first_acc or sec < first_acc[key]:
+                    first_acc[key] = sec
+                tid = str(team_id)
+                if tid not in first_team or sec < first_team[tid]:
+                    first_team[tid] = sec
+            for i, (team_id, problem, status, lang, ms) in enumerate(runs):
+                if elapsed[i] > 0:
+                    continue
+                sec = first_acc.get((str(team_id), str(problem)))
+                if sec is None:
+                    sec = first_team.get(str(team_id))
+                elapsed[i] = max(1, sec - 1) if sec else duration_s
+
             made = 0
             not_due = 0
             no_team = 0
             no_problem = 0
             run_occurrences = {}
-            for team_id, problem, status, lang, ms in runs:
+            for index, (team_id, problem, status, lang, ms) in enumerate(runs):
                 # A local replay must never reveal source submissions early.
-                if due and due_start is not None and time.time() < due_start + int(ms) // unit:
+                if due and due_start is not None and time.time() < due_start + elapsed[index]:
                     not_due += 1
                     continue
                 t = dj_teams.get(str(team_id))
@@ -532,7 +559,7 @@ def push(cid, dj_cid, due_start=None, due=True):
                     continue
                 langid = langs.get((lang or "C++").upper()[:16]) or next(iter(langs.values()))
                 verdict = VERDICT.get(status, "wrong-answer")
-                submit = submit_base + int(ms) // unit
+                submit = submit_base + elapsed[index]
                 run_sig = (str(team_id), str(problem), int(ms), str(status), str(lang))
                 ordinal = run_occurrences.get(run_sig, 0)
                 run_occurrences[run_sig] = ordinal + 1
