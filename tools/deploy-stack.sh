@@ -29,7 +29,7 @@ STAMP=$(date +%Y%m%d-%H%M%S)
 WORK=$(mktemp -d /tmp/icpc-src.XXXXXX)
 
 say()  { printf '[deploy] %s\n' "$*"; }
-say "deploy-stack b4 | tools come from the freshest reachable mirror"
+say "deploy-stack b5 | tools come from the freshest reachable mirror"
 warn() { printf '[deploy] !! %s\n' "$*"; }
 die()  { printf '[deploy] !! %s\n' "$*" >&2; exit 1; }
 
@@ -118,13 +118,13 @@ https://ghfast.top/https://raw.githubusercontent.com/$REPO/$BRANCH
 https://raw.gitmirror.com/$REPO/$BRANCH"
 
   probe() {                            # can this base serve one manifest file?
-    curl -fsS --connect-timeout 8 --max-time 25 -o /dev/null "$1$CB/build/stack/qojmirror/xcpcio.py" 2>/dev/null
+    curl -fsS --connect-timeout 8 --max-time 25 -o /dev/null "$1/build/stack/qojmirror/xcpcio.py$CB" 2>/dev/null
   }
   pull_from() {                        # $1 = base, mirrors repo layout into $WORK
     local base=$1 f
     for f in $MANIFEST; do
       mkdir -p "$WORK/$(dirname "$f")" || return 1
-      curl -fsS --connect-timeout 10 --max-time 120 "$base/$CB/$f" -o "$WORK/$f" 2>/dev/null || return 1
+      curl -fsS --connect-timeout 10 --max-time 120 "$base/$f$CB" -o "$WORK/$f" 2>/dev/null || return 1
       [ -s "$WORK/$f" ] || return 1
     done
     return 0
