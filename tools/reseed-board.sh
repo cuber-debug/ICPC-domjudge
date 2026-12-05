@@ -26,7 +26,7 @@ PY=/home/accuber/.qojenv/.venv/bin/python
 [ -x "$PY" ] || PY=python3
 
 say()  { printf '[sc] %s\n' "$*"; }
-RESEED_VERSION="v10"
+RESEED_VERSION="v11"
 warn() { printf '[sc] !! %s\n' "$*"; }
 
 [ "$(id -u)" = 0 ] || { echo "reseed-board.sh: run me with sudo" >&2; exit 1; }
@@ -165,10 +165,15 @@ print(ts)
 PY2
 )
 NOT_YET=0
+# The operator's start time wins whenever the contest is still inside its own
+# window: re-seeding must not quietly restart the clock ten minutes in.
 if [ "${WANT:-0}" -gt "$((NOW + 30))" ]; then
   START=$WANT
   NOT_YET=1
   say "start from Settings: $(date -d @"$START" '+%F %H:%M') - not started yet"
+elif [ "${WANT:-0}" -gt 0 ] && [ "${WANT:-0}" -le "$((NOW + 30))" ] && [ "$((WANT + DUR * 60))" -gt "$NOW" ]; then
+  START=$WANT
+  say "start from Settings: $(date -d @"$START" '+%F %H:%M') - contest already running"
 else
   START=$((NOW - 60))
 fi
