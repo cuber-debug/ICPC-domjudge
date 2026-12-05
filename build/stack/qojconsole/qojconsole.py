@@ -881,20 +881,14 @@ def api_medal_bands():
     silver = -(-(total * 3) // 10)
     bronze = -(-(total * 6) // 10)
     medals = {}
-    seen = 0
-    group_start = 0
-    previous_score = None
-    for teamid, points, penalty in rows:
-        score = (points, penalty)
-        if score != previous_score:
-            group_start = seen + 1
-            previous_score = score
-        seen += 1
-        if group_start <= gold:
+    # Medals follow the printed position, not the tie group: a large block of
+    # equal scores must not drag every member over the 10% line.
+    for position, (teamid, _points, _penalty) in enumerate(rows, start=1):
+        if position <= gold:
             medals[str(teamid)] = "gold"
-        elif group_start <= silver:
+        elif position <= silver:
             medals[str(teamid)] = "silver"
-        elif group_start <= bronze:
+        elif position <= bronze:
             medals[str(teamid)] = "bronze"
     response = jsonify({"cid": cid, "official_count": total, "cutoffs": {
         "gold": gold, "silver": silver, "bronze": bronze}, "medals": medals})
