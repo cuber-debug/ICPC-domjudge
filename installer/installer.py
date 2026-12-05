@@ -444,6 +444,8 @@ while ($true) {
 }
 """
 
+NL = "\r\n"
+
 AUTOFIT_VBS = (
     'Set sh = CreateObject("WScript.Shell")' + NL +
     'sh.Run "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden '

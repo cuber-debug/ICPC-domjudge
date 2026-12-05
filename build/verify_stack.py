@@ -358,6 +358,10 @@ def main() -> None:
             "installer must promptly fall back to stalled-transfer-aware curl downloads")
     require("-machine q35,accel=whpx:tcg" in installer and "-accel whpx:tcg" not in installer,
             "installer must emit valid QEMU accelerator fallback syntax")
+    # v0.2.1-v0.2.5 shipped an installer that died with "NameError: NL" before
+    # it did anything; the generated helpers must keep defining that constant.
+    require('NL = "\\r\\n"' in installer and "AUTOFIT_VBS" in installer,
+            "installer must define the NL constant its autofit helpers use")
     require("-device VGA,vgamem_mb=128 -device virtio-tablet-pci -vnc 127.0.0.1:0" in installer
             and "virtio-vga-gl" not in installer and "-display gtk" not in installer,
             "installer must use a loopback VNC display path with enough framebuffer for dynamic resizing")
