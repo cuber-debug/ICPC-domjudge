@@ -42,12 +42,12 @@ def main() -> None:
     require('chown "$USER_NAME:$USER_NAME" /etc/qojmirror /etc/qojmirror/config.json' in firstboot,
             "config writers need ownership of config and its directory")
 
+    xcpcio = text("qojmirror/xcpcio.py")
+    require("DB_PASSWORD = os.environ.get(\"DJ_DB_PASS\")" in xcpcio, "replay password must come from environment")
     require("replay waiting: contest" in xcpcio,
             "a live replay must not seed a contest that has not started yet")
     require("qoj-json/pulse.json" in text("overlay/domserver/webapp/templates/partials/scoreboard.html.twig"),
             "the board must poll a change token instead of reloading every five seconds")
-    xcpcio = text("qojmirror/xcpcio.py")
-    require("DB_PASSWORD = os.environ.get(\"DJ_DB_PASS\")" in xcpcio, "replay password must come from environment")
     require("swMQPlRu8gA0afLD" not in xcpcio, "VM database secret leaked into payload")
     require("SELECT starred FROM xcp_meta" not in xcpcio, "replay must not query an undeclared xcp_meta column")
     require("provincial(?:-contest)?" in xcpcio, "XCPC provincial-contest board URLs must be recognized")
