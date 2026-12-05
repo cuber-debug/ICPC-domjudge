@@ -479,14 +479,14 @@ def push(cid, dj_cid, due_start=None, due=True):
             # contest start. This keeps source submissions inside DOMjudge's
             # contest window so Problemset statistics include them.
             submit_base = int(due_start) if due_start is not None else start_ts
-            cur.execute("SELECT COALESCE(MAX(ms),0) FROM xcp_run WHERE cid=%s", (cid,))
-            span = int((cur.fetchone() or [0])[0] or 0)
+            runs = cur.fetchall()
+            span = max([int(r[4] or 0) for r in runs] or [0])
             duration_s = int(meta[2] or 0) * 60 or 5 * 3600
             # A 2019 board reports 'timestamp: 60' (seconds) while a newer one
             # reports milliseconds; dividing both by 1000 printed every solve as
-            # minute 0.  Pick the unit the data itself implies.
+            # minute 0, which is a board full of zeroes.  Pick the unit the data
+            # itself implies.
             unit = 1000 if span > duration_s * 400 else 1
-            runs = cur.fetchall()
 
             made = 0
             not_due = 0
