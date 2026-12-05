@@ -15,7 +15,7 @@
   "xcp_cid": "",
   "xcp_url": "",
   "source_path": "",
-  "replay_all": true,
+  "replay_all": false,
   "source_kind": "disabled",
   "source_disabled_reason": "Configure a verified XCPC source in Settings before enabling replay."
 }

@@ -219,9 +219,31 @@ table.scoreboard .score_incorrect.score_pending { background:#6f42c1 !important;
 
 {% if not static and not jury and (ajax is not defined or not ajax) %}
 <script id="qojscoreboard-refresh">
-// Source replay and rankcache recomputation run asynchronously. Reload the
-// complete standings page so its current filter query remains authoritative.
-window.setTimeout(function () { window.location.reload(); }, 5000);
+// Replay and judging arrive asynchronously, but a reload every five seconds
+// repaints the whole ranking for nothing.  Ask the bridge whether anything has
+// moved (its own submissions, or the replayed snapshot); reload only then, and
+// back off to a slow tick when nothing happens.
+(function () {
+  var seen = null;
+  function tick() {
+    var url = new URL(window.location.href);
+    var cid = url.searchParams.get('cid') || '';
+    fetch('/qoj-json/pulse.json' + (cid ? '?cid=' + encodeURIComponent(cid) : ''), {credentials: 'same-origin', cache: 'no-store'})
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (data) {
+        if (!data || !data.token) { window.setTimeout(tick, 8000); return; }
+        if (seen === null) {
+          seen = data.token;
+          window.setTimeout(tick, 5000);
+          return;
+        }
+        if (data.token !== seen) { window.location.reload(); return; }
+        window.setTimeout(tick, 5000);
+      })
+      .catch(function () { window.setTimeout(tick, 8000); });
+  }
+  window.setTimeout(tick, 5000);
+})();
 </script>
 {% endif %}
 

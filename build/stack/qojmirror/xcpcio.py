@@ -386,6 +386,16 @@ def push(cid, dj_cid, due_start=None, due=True):
                 return 0
             path, start_ts, duration, _pen, _pq = meta
             start_ts, duration = int(start_ts), int(duration)
+            # A live contest must not show the future: until the local clock
+            # reaches the start time there is nothing to draw, and seeding teams
+            # now would put a wall of 0-point rows on an unstarted board.
+            cur.execute("SELECT UNIX_TIMESTAMP(starttime) FROM contest WHERE cid=%s", (dj_cid,))
+            _row = cur.fetchone()
+            _local_start = float(_row[0]) if _row and _row[0] else 0.0
+            if due and _local_start and _local_start > time.time():
+                print("replay waiting: contest %d starts in %d min"
+                      % (int(dj_cid), int((_local_start - time.time()) / 60) + 1))
+                return 0
             penalty_seconds = int(_pen or 1200)
             # A source refresh can remove teams. Reconcile only mirrored teams
             # in this contest; never touch manual teams or another contest.

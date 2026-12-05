@@ -704,7 +704,7 @@ def settings():
                 cfg["xcp_cid"] = _path if _kind == "xcpcio" else ""
                 # Seed the whole official ranking instead of one minute at a
                 # time; a half-empty board reads as "not imported" to a team.
-                cfg.setdefault("replay_all", True)
+                cfg.setdefault("replay_all", False)
                 # Always initialize a distinct placeholder first.  Applying the new
                 # window to the old active cid made the old scoreboard 'delayed'.
                 # The selected cid is published before the worker starts, so the
@@ -849,6 +849,33 @@ def api_starred():
     except Exception as exc:  # noqa: BLE001
         print("starred: %s" % exc)
     return jsonify({"teams": teams})
+
+
+@app.route("/api/pulse.json")
+def api_pulse():
+    """A cheap token that changes whenever the standings for a contest can move."""
+    cid = request.args.get("cid", type=int)
+    token = "0-0-0"
+    try:
+        conn = db()
+        try:
+            with conn.cursor() as cur:
+                if not cid:
+                    cur.execute("SELECT cid FROM contest WHERE enabled=1 ORDER BY cid DESC LIMIT 1")
+                    got = cur.fetchone()
+                    cid = int(got[0]) if got else 0
+                if cid:
+                    cur.execute("SELECT COUNT(*), COALESCE(MAX(submittime),0) FROM submission WHERE cid=%s", (cid,))
+                    n, last = cur.fetchone()
+                    cur.execute("SELECT COUNT(*) FROM judging j JOIN submission s ON s.submitid=j.submitid "
+                                "WHERE s.cid=%s AND j.result IS NOT NULL", (cid,))
+                    judged = cur.fetchone()[0]
+                    token = "%s-%s-%s-%s" % (cid, n, int(last or 0), judged)
+        finally:
+            conn.close()
+    except Exception as exc:  # noqa: BLE001
+        print("pulse: %s" % exc)
+    return jsonify({"cid": cid, "token": token})
 
 
 @app.route("/api/medal-bands.json")
