@@ -201,6 +201,13 @@ def fail(jid, msg):
         "UPDATE judging SET endtime=UNIX_TIMESTAMP(), result='run-error', judge_completely=1, "
         "output_compile='%s' WHERE judgingid=%d;" % (esc("QOJ bridge error: " + msg), jid)
     )
+    # Without this the scorecache keeps pending_public=1 and the row looks like a
+    # submission the bridge is still working on: the page then refreshes every
+    # two seconds forever instead of showing the error.
+    try:
+        _recompute(DJ_CID)
+    except Exception as e:
+        log("recompute after fail (jid=%s): %s" % (jid, e))
 
 
 _QOJ_PROBLEM_MAP = None

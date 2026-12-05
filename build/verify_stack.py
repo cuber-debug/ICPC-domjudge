@@ -119,6 +119,8 @@ def main() -> None:
             "replay must wait for statement import before replacing an XCPC board")
     require("firstboot hides the sample teams",
             "UPDATE team SET enabled=0 WHERE name IN ('DOMjudge', 'Example teamname')" in firstboot)
+    require("a failed judging clears its pending flag",
+            "recompute after fail" in text("qojjudge/qojjudge.py"))
     require("DJ_API_PASS" in firstboot and "initial_admin_password.secret" in firstboot,
             "firstboot must make the generated API password available only to bridge services")
     require('install -d -o "$USER_NAME" -g "$USER_NAME" -m 700 "/home/$USER_NAME/.qoj"' in firstboot
