@@ -26,7 +26,7 @@ PY=/home/accuber/.qojenv/.venv/bin/python
 [ -x "$PY" ] || PY=python3
 
 say()  { printf '[sc] %s\n' "$*"; }
-RESEED_VERSION="v4"
+RESEED_VERSION="v5"
 warn() { printf '[sc] !! %s\n' "$*"; }
 
 [ "$(id -u)" = 0 ] || { echo "reseed-board.sh: run me with sudo" >&2; exit 1; }
@@ -121,7 +121,9 @@ say "replay table cleared (source cache kept: $( $MYSQL -e "select count(*) from
 
 # --------------------------------------------------- 3. window: everything due
 NOW=$(date +%s)
-START=$((NOW - DUR * 60 - 120))
+# The window is exactly the configured duration, with one hour of practice
+# left on the clock so the board reads as "just started" rather than "over".
+START=$((NOW - (DUR - 60) * 60))
 $MYSQL -e "update contest set starttime=$START, endtime=$((START + DUR * 60)), freezetime=$((START + DUR * 60)), activatetime=least(activatetime, $START) where cid=$CUR" 2>/dev/null
 python3 - "$CONFIG" "$START" <<'PY'
 import io, json, sys, time
@@ -155,12 +157,23 @@ $MYSQL -e "update team set categoryid=4 where externalid not like 'xcp:%'" 2>/de
 say "local team category: $( $MYSQL -e "select group_concat(concat(name,'=',categoryid)) from team where externalid not like 'xcp:%'" 2>/dev/null )"
 say "sample teams: $( $MYSQL -e "select group_concat(name separator ' | ') from (select name from team where externalid like 'xcp:%' order by teamid limit 3) x" 2>/dev/null )"
 
-# ------------------------------------------- 5. slide the finished window forward
-END=$($MYSQL -e "select cast(max(endtime) as signed) from contest where cid=$CUR" 2>/dev/null | head -1 | tr -dc '0-9')
-if [ -n "${END:-}" ] && [ "$END" -lt "$(date +%s)" ]; then
-  SHIFT=$(( ($(date +%s) + 3600) - END ))
-  say "sliding the window forward by ${SHIFT}s so the clock keeps running"
-  $MYSQL <<SQL 2>/dev/null
+# ------------------------------------- 5. keep the window honest, length fixed
+# The old code pushed the end an hour past "now" on every run, so each redeploy
+# silently stretched the contest and dragged its start forward - the operator
+# ended up with a window that no longer matched the length they asked for.
+read -r W_START W_END <<<"$( $MYSQL -e "select cast(starttime as signed), cast(endtime as signed) from contest where cid=$CUR" 2>/dev/null )"
+if [ -n "${W_START:-}" ] && [ -n "${W_END:-}" ]; then
+  SHIFT=0
+  NOW=$(date +%s)
+  if [ "$NOW" -ge "$W_END" ]; then
+    SHIFT=$(( NOW + 60 - W_END ))
+  elif [ "$NOW" -lt "$W_START" ]; then
+    SHIFT=$(( W_START - NOW - 60 ))
+    SHIFT=$(( -SHIFT ))
+  fi
+  if [ "$SHIFT" -ne 0 ]; then
+    say "moving the window by ${SHIFT}s so the clock sits inside it"
+    $MYSQL <<SQL 2>/dev/null
 UPDATE submission SET submittime = submittime + $SHIFT WHERE cid = $CUR;
 UPDATE judging j JOIN submission s ON s.submitid = j.submitid
    SET j.starttime = j.starttime + $SHIFT, j.endtime = j.endtime + $SHIFT
@@ -169,17 +182,21 @@ UPDATE contest SET starttime = starttime + $SHIFT, endtime = endtime + $SHIFT,
        freezetime = freezetime + $SHIFT, activatetime = activatetime + $SHIFT
  WHERE cid = $CUR;
 SQL
-  python3 - "$CONFIG" "$SHIFT" <<'PY'
+    python3 - "$CONFIG" "$SHIFT" <<'PYSHIFT'
 import io, json, sys, time
 path, shift = sys.argv[1], int(sys.argv[2])
 cfg = json.load(io.open(path, encoding="utf-8"))
-t = time.mktime(time.strptime(cfg["start"], "%Y-%m-%d %H:%M")) + shift
-cfg["start"] = time.strftime("%Y-%m-%d %H:%M", time.localtime(t))
-io.open(path, "w", encoding="utf-8").write(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
-print("[sc] config start -> %s" % cfg["start"])
-PY
-else
-  say "window already ends in the future"
+try:
+    st = time.mktime(time.strptime(cfg.get("start", ""), "%Y-%m-%d %H:%M"))
+    cfg["start"] = time.strftime("%Y-%m-%d %H:%M", time.localtime(st + shift))
+    io.open(path, "w", encoding="utf-8").write(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
+except Exception:
+    pass
+PYSHIFT
+  fi
+  W_LEN=$( $MYSQL -e "select round((endtime-starttime)/60) from contest where cid=$CUR" 2>/dev/null | tr -dc '0-9' )
+  say "window: $( $MYSQL -e "select from_unixtime(starttime) from contest where cid=$CUR" 2>/dev/null ) + ${W_LEN}min (configured ${DUR}min)"
+  [ "${W_LEN:-0}" = "$DUR" ] || warn "window length ${W_LEN}min differs from the configured ${DUR}min"
 fi
 
 # ------------------------------------------------------- 6. badges + fresh state

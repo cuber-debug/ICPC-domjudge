@@ -55,12 +55,17 @@ def main():
         # which reads as a broken board.  Back-date the start by one duration
         # and leave a practice window open after the official end.
         window = int((cfg.get('duration_min') or 300)) * 60
-        if time.time() - start < window:
-            start = time.time() - window - 60
+        # Leave a short practice tail on the clock but keep the window exactly as
+        # long as the configured duration: the old practice_s=4h stretched a
+        # 310-minute contest to 551 minutes, so the header disagreed with the
+        # length the operator asked for and every redeploy moved it again.
+        tail = min(3600, window // 3)
+        if time.time() - start < window - tail:
+            start = time.time() - (window - tail)
             try:
                 xcpcio.set_contest_window(int(cfg['cid']), start, window,
                                           int(cfg.get('frozen_s') or 3600),
-                                          practice_s=4 * 3600)
+                                          practice_s=0)
             except Exception as exc:  # noqa: BLE001
                 print('replay: could not move contest window: %s' % exc)
             print('replay: back-dated contest %s to %s' % (cfg['cid'], time.strftime('%F %T', time.localtime(start))))

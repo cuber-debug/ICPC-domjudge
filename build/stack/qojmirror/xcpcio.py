@@ -310,7 +310,9 @@ def set_contest_window(dj_cid, start_ts, duration_s, frozen_s, practice_s=0):
         # every cell on the board.  A practice seeding always gets a sane window.
         duration_s = 5 * 3600
     end_ts = start_ts + duration_s
-    end_ts = max(end_ts, time.time() + practice_s)
+    if practice_s:
+        end_ts = max(end_ts, time.time() + practice_s)
+        start_ts = end_ts - duration_s   # keep the length the caller asked for
     # The whole ranking is seeded in the past, so a freeze would only paint the
     # last hour of the official board as "pending".  Freeze at the end instead.
     freeze = end_ts
