@@ -7,6 +7,15 @@ USER_NAME=accuber
 
 id "$USER_NAME" >/dev/null 2>&1 || useradd -m -s /bin/bash "$USER_NAME"
 
+# A QEMU guest has no DRM node, so Xorg can only drive the emulated VGA when it
+# keeps root rights.  Without this GDM loops on "no screens found" and the
+# desktop never appears even though the contest services are healthy.
+if [ ! -x /usr/lib/xorg/Xorg.wrap ]; then
+  apt-get install -y --no-install-recommends xserver-xorg-legacy >/dev/null 2>&1 || true
+fi
+mkdir -p /etc/X11
+printf 'allowed_users=anybody\nneeds_root_rights=yes\n' > /etc/X11/Xwrapper.config
+
 # service code
 for d in qojconsole qojmirror qojjudge qojportal qojcapture; do
   mkdir -p "/opt/$d"

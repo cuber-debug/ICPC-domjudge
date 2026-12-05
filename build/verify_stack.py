@@ -117,8 +117,10 @@ def main() -> None:
     require("replay waiting: QOJ import is not ready" in replay
             and "initialized_for" in replay,
             "replay must wait for statement import before replacing an XCPC board")
+    # a fresh image must not show the two sample teams
     require("firstboot hides the sample teams",
-            "UPDATE team SET enabled=0 WHERE name IN ('DOMjudge', 'Example teamname')" in firstboot)
+            "UPDATE team SET enabled=0 WHERE name IN ('DOMjudge', 'Example teamname')" in firstboot,
+            )
     require("ending an upcoming contest sticks",
             "starttime=LEAST(starttime, UNIX_TIMESTAMP()-60)" in text("qojconsole/qojconsole.py"))
     require("re-saving an event reuses its contest",
@@ -153,6 +155,14 @@ def main() -> None:
     require("submit-all-wave" not in mkws, "unsafe bulk submit task remains")
 
     rootfs = (ROOT / "rootfs.sh").read_text(encoding="utf-8")
+    # a qemu guest has no DRM node, so GDM needs the setuid wrapper
+    require("firstboot lets xorg keep root rights",
+            "needs_root_rights=yes" in firstboot and "xserver-xorg-legacy" in firstboot,
+            )
+    # the image must install Xorg.wrap and allow root rights
+    require("rootfs ships the xorg wrapper",
+            "xserver-xorg-legacy" in rootfs and "needs_root_rights=yes" in rootfs,
+            )
     require("firstboot deferred" not in rootfs, "rootfs must not hide firstboot failure")
     require("dj_setup_database -s install || true" not in rootfs, "rootfs must not hide database setup failure")
     require("REL=noble" in rootfs and "ubuntu-desktop-minimal gdm3 gnome-shell gnome-session" in rootfs,

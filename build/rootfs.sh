@@ -48,13 +48,19 @@ test -n "$FIREFOX_VERSION"
 apt-get install -y --no-install-recommends \
   ubuntu-desktop-minimal gdm3 gnome-shell gnome-session \
   xserver-xorg xserver-xorg-core xserver-xorg-video-vesa xserver-xorg-video-qxl \
-  xserver-xorg-video-fbdev dbus-x11 \
+  xserver-xorg-video-fbdev xserver-xorg-legacy dbus-x11 \
   spice-vdagent qemu-guest-agent openssh-server netplan.io network-manager \
   curl ca-certificates gnupg sudo git python3 python3-venv python3-pip dconf-cli \
   nginx mariadb-server php8.2-fpm php8.2-cli php8.2-mbstring php8.2-intl \
   php8.2-curl php8.2-xml php8.2-zip php8.2-gd php8.2-mysql composer unzip \
   build-essential g++ jq sqlite3 poppler-utils fonts-noto-cjk nautilus \
   libnss3 libnspr4 libasound2t64 libgbm1 libxkbcommon0 libgtk-3-0 libdrm2
+# QEMU's stdvga has no DRM node, so the X server must be allowed to run with
+# root rights: without it GDM gives up with "no screens found" and the guest
+# looks dead even though every service is up.
+printf 'allowed_users=anybody\nneeds_root_rights=yes\n' > /etc/X11/Xwrapper.config
+test -s /etc/X11/Xwrapper.config
+
 # Request this exact PPA version; merely installing `firefox` picks Noble's
 # snap-transition package and defers a multi-hundred-MB download to first run.
 apt-get install -y --no-install-recommends "firefox=$FIREFOX_VERSION"
