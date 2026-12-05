@@ -240,6 +240,7 @@ def main() -> None:
             and "function playing(row)" in scoreboard_page
             and 'id="qoj-importing"' in scoreboard_page
             and 'qoj-importing-gate' in scoreboard_page
+            and ".card-deck" in scoreboard_page
             and "new MutationObserver(schedule)" in scoreboard_page
             and 'tr[id^="team:"]' in scoreboard_page
             and "qojOfficialScores" not in scoreboard

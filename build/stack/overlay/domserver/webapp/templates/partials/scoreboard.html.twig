@@ -208,8 +208,10 @@
   // not the ranking yet - say so instead of showing a stale or empty table.
   if (!rows.length || (start && now < start)) {
     box.hidden = false;
-    var table = document.querySelector('table.scoreboard');
-    if (table) table.style.display = 'none';
+    // Nothing about the ranking may sit under the notice: not the table, and
+    // not the per-category team lists DOMjudge prints before the start.
+    var hide = document.querySelectorAll('table.scoreboard, .card-deck, .nodata');
+    for (var i = 0; i < hide.length; i++) { hide[i].style.display = 'none'; }
   }
 })();
 </script>
