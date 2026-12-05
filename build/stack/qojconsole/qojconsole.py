@@ -908,14 +908,20 @@ def api_medal_bands():
     silver = -(-(total * 3) // 10)
     bronze = -(-(total * 6) // 10)
     medals = {}
-    # Medals follow the printed position, not the tie group: a large block of
-    # equal scores must not drag every member over the 10% line.
-    for position, (teamid, _points, _penalty) in enumerate(rows, start=1):
-        if position <= gold:
+    # A medal belongs to a *rank*, so every team sharing that rank carries the
+    # same colour.  Splitting a tie group at the cut-off left teams printed as
+    # "61" half bronze and half plain white.
+    rank = 0
+    previous = None
+    for position, (teamid, points, penalty) in enumerate(rows, start=1):
+        if previous != (points, penalty):
+            rank = position
+            previous = (points, penalty)
+        if rank <= gold:
             medals[str(teamid)] = "gold"
-        elif position <= silver:
+        elif rank <= silver:
             medals[str(teamid)] = "silver"
-        elif position <= bronze:
+        elif rank <= bronze:
             medals[str(teamid)] = "bronze"
     response = jsonify({"cid": cid, "official_count": total, "cutoffs": {
         "gold": gold, "silver": silver, "bronze": bronze}, "medals": medals})
