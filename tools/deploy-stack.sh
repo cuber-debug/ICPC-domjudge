@@ -218,6 +218,16 @@ systemctl restart qojjudge   2>/dev/null && say "qojjudge restarted"
 if nginx -t >/dev/null 2>&1; then systemctl reload nginx && say "nginx reloaded"; else warn "nginx -t failed, site file kept"; fi
 sudo -u www-data /usr/bin/php8.2 "$WEBAPP/bin/console" cache:clear >/dev/null 2>&1 && say "twig cache cleared"
 
+# The badge route lives in the console; a console that came back on old code (or
+# not at all) answers 404 through nginx, which used to look like a missing nginx
+# rule.  Say which of the two is wrong.
+api=$(curl -s -o /dev/null -w '%{http_code}' --max-time 6 http://127.0.0.1:8090/api/starred.json)
+say "console /api/starred.json -> $api"
+if [ "$api" != 200 ]; then
+  warn "the console did not answer its badge endpoint; last log lines:"
+  journalctl -u qojconsole -n 12 --no-pager 2>/dev/null | sed 's/^/    /'
+fi
+
 # ------------------------------------------------------------------- 5. re-seed
 # The source comes from Settings (/etc/qojmirror/config.json), never from this
 # script: whatever board the guest is configured with is the one that gets

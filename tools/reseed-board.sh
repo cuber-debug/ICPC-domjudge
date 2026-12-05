@@ -103,11 +103,11 @@ DELETE FROM scorecache   WHERE cid = $CUR;
 DELETE FROM event        WHERE cid = $CUR;
 DELETE FROM clarification WHERE cid = $CUR;
 DELETE FROM team         WHERE externalid LIKE 'xcp:%';
-DELETE FROM xcp_run;
-DELETE FROM xcp_team;
-DELETE FROM xcp_meta;
 SQL
-say "replay table cleared"
+# The xcp_* tables are the cache this script just filled, not part of the local
+# board: keeping them lets the replay push straight away, and lets a later run
+# fall back to them when board-data cannot be reached.
+say "replay table cleared (source cache kept: $( $MYSQL -e "select count(*) from xcp_run" 2>/dev/null ) runs)"
 
 # --------------------------------------------------- 3. window: everything due
 NOW=$(date +%s)
@@ -129,7 +129,13 @@ for _ in 1 2 3 4 5 6 7 8; do
   systemctl is-active qojreplay.service >/dev/null 2>&1 || break
   sleep 5
 done
-say "seeded: $( $MYSQL -e "select count(*) from submission where cid=$CUR and externalid like 'xcp:%'" 2>/dev/null ) replayed submissions"
+SEEDED=$( $MYSQL -e "select count(*) from submission where cid=$CUR and externalid like 'xcp:%'" 2>/dev/null | tr -dc '0-9' )
+say "seeded: ${SEEDED:-0} replayed submissions"
+if [ "${SEEDED:-0}" -eq 0 ]; then
+    warn "the replay inserted nothing - see: journalctl -u qojreplay -n 20"
+    say "contest $CUR: $( $MYSQL -e "select concat(name,' | problems=',(select count(*) from contestproblem cp where cp.cid=$CUR),' | teams=',(select count(*) from contestteam ct where ct.cid=$CUR)) from contest where cid=$CUR" 2>/dev/null )"
+    exit 1
+fi
 say "source row: $( $MYSQL -e "select concat_ws('/', path, name, concat('teams=', teams), concat('runs=', runs)) from xcp_meta order by fetched_at desc limit 1" 2>/dev/null )"
 # The local team (registered through /register; its externalid is its own name,
 # not an xcp: one) plays as a starred entry: it is not one of the official

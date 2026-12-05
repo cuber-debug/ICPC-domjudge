@@ -23,10 +23,25 @@ def main():
         if not cfg.get(key):
             raise SystemExit('missing config key: ' + key)
     # Settings starts a potentially slow QOJ statement import in the background.
-    # Never let the minute timer inject old/new XCPC runs into its placeholder.
+    # Never let the minute timer inject old/new XCPC runs into its placeholder -
+    # but a contest that already carries its problems is not a placeholder any
+    # more, even when initialized_for was never stamped on an older guest.
     if int(cfg.get('initialized_for') or 0) != int(cfg.get('qoj_cid') or 0):
-        print('replay waiting: QOJ import is not ready')
-        return
+        try:
+            con = xcpcio.conn()
+            with con.cursor() as cur:
+                cur.execute('SELECT COUNT(*) FROM contestproblem WHERE cid=%s', (int(cfg['cid']),))
+                problems = int(cur.fetchone()[0])
+            con.close()
+        except Exception as exc:  # noqa: BLE001
+            problems = 0
+            print('replay: could not read the problem list: %s' % exc)
+        if problems <= 0:
+            print('replay waiting: QOJ import is not ready (initialized_for=%r qoj_cid=%r, cid %s has no problems)'
+                  % (cfg.get('initialized_for'), cfg.get('qoj_cid'), cfg.get('cid')))
+            return
+        print('replay: initialized_for=%r differs from qoj_cid=%r, but cid %s already has %d problems - continuing'
+              % (cfg.get('initialized_for'), cfg.get('qoj_cid'), cfg.get('cid'), problems))
     start = dt.datetime.fromisoformat(cfg['start']).timestamp()
     xcpcio.ensure_tables()
     # A board that only shows the first ten minutes looks broken: the official

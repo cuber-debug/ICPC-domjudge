@@ -47,6 +47,8 @@ $MYSQL -e "select concat('        cid=',cid,' teams=',(select count(*) from cont
 
 # 5. replay state
 say "replay: $(systemctl is-active qojreplay.timer 2>/dev/null)/$(systemctl is-active qojreplay.service 2>/dev/null) (timer/service)"
+say "gate: initialized_for=$(python3 -c "import json;print(json.load(open('$CONFIG')).get('initialized_for'))" 2>/dev/null) qoj_cid=$(python3 -c "import json;print(json.load(open('$CONFIG')).get('qoj_cid'))" 2>/dev/null) (must match, or the contest must already have problems)"
+say "console: $(systemctl is-active qojconsole 2>/dev/null) api/starred=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1:8090/api/starred.json) code=$(grep -c 'api/starred.json' /opt/qojconsole/qojconsole.py 2>/dev/null)"
 say "last replay log:"
 journalctl -u qojreplay -n 6 --no-pager 2>/dev/null | sed 's/^/        /'
 
