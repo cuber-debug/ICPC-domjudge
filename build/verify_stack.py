@@ -221,7 +221,7 @@ def main() -> None:
     require("{{ score.rank }}" in scoreboard and "{{ loop.index }}" not in scoreboard,
             "team scoreboard must use each score's actual rank, not its one-row loop index")
     summary = text("overlay/domserver/webapp/templates/partials/scoreboard_summary.html.twig")
-    require("qoj-first-ac.json" in summary and "qoj-first-ac" in summary
+    require("/qoj-json/first-ac.json" in summary and "qoj-first-ac" in summary
             and "Math.floor(seconds / 60) + 'min'" in summary
             and "n/a is the truthful fallback" in summary,
             "scoreboard summary must render only authoritative scorecache first-AC minutes")

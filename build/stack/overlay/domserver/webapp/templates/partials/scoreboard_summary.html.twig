@@ -43,7 +43,7 @@
         <script>
         (function () {
             function renderFirstAc() {
-                fetch('/qoj-first-ac.json', {credentials: 'same-origin', cache: 'no-store'})
+                fetch('/qoj-json/first-ac.json', {credentials: 'same-origin', cache: 'no-store'})
                     .then(function (r) { return r.ok ? r.json() : null; })
                     .then(function (data) {
                         if (!data || !data.first_ac_seconds) return;
