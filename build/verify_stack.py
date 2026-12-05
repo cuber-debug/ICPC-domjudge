@@ -383,6 +383,20 @@ def main() -> None:
             and "launcher:" not in workflow,
             "release workflow must pin QEMU, attach a verified local VNC viewer, and avoid the obsolete launcher")
     require(not (ROOT.parent / "release.json").exists(), "stale unhashed root release.json must not ship")
+    # The README a contestant reads and the manual the desktop links to must agree,
+    # and both must say where the code lives.
+    readme = (STACK / "workspace/README.md").read_text(encoding="utf-8")
+    usage = STACK / "workspace/usage.html"
+    require(usage.exists(), "build/stack/workspace/usage.html is missing")
+    page = usage.read_text(encoding="utf-8")
+    for needle in ("cd ~/icpc/c", "submit --problem A src/A.cpp"):
+        require(needle in readme, "workspace/README.md must mention %r" % needle)
+        require(needle in page, "workspace/usage.html must mention %r" % needle)
+    require("workspace/usage.html" in (ROOT / "rootfs.sh").read_text(encoding="utf-8"),
+            "rootfs.sh must install the shared usage.html")
+    require("workspace docs refreshed" in (ROOT.parent / "tools/deploy-stack.sh").read_text(encoding="utf-8"),
+            "deploy-stack.sh must refresh the workspace docs")
+
     print("stack verification passed: safe config, credentials, timers, overlay, installer integrity")
 
 

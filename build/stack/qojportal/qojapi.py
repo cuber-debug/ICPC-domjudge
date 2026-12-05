@@ -287,6 +287,7 @@ def submit(s, cid, pid, code, lang):
         for k, v in files.items():
             mp.addpart(name=k, data=b"", filename="", content_type="application/octet-stream")
     _throttle()
+    before = max_submission_id(s, cid)
     try:
         resp = s.post(page_url, multipart=mp, allow_redirects=False, timeout=90)
     finally:
@@ -301,22 +302,37 @@ def submit(s, cid, pid, code, lang):
     mm = re.search(r"/submission/(\d+)", loc)
     if mm:
         return int(mm.group(1))
-    sid = find_new_submission(s, cid, pid)
+    sid = find_new_submission(s, cid, pid, after=before)
     if sid is None:
         raise QOJError("submit accepted (HTTP %s) but the new submission id was not found"
                        % resp.status_code)
     return sid
 
 
-def find_new_submission(s, cid, pid):
+def max_submission_id(s, cid):
+    """Highest submission id on the contest page, or 0 when it cannot be read."""
     r = get(s, "%s/contest/%d/submissions" % (QOJ, cid))
-    ids = sorted({int(x) for x in re.findall(r"/submission/(\d+)", r.text)})
-    if not ids:
-        return None
-    sid = ids[-1]
-    p = get(s, "%s/submission/%d" % (QOJ, sid))
-    if p.status_code == 200 and ("#%d." % pid) in p.text:
-        return sid
+    ids = [int(x) for x in re.findall(r"/submission/(\d+)", r.text)]
+    return max(ids) if ids else 0
+
+
+def find_new_submission(s, cid, pid, after=0):
+    """Newest submission newer than `after` that belongs to this problem.
+
+    QOJ answers a plain form post with 302 and no Location id, and its listings
+    lag a second or two behind, so one look was not enough: the previous code
+    returned the newest id it could see, which could be an older submission or
+    nothing at all (losing one of three quick submissions).
+    """
+    for attempt in range(6):
+        if attempt:
+            time.sleep(2)
+        r = get(s, "%s/contest/%d/submissions" % (QOJ, cid))
+        ids = sorted({int(x) for x in re.findall(r"/submission/(\d+)", r.text)})
+        for sid in reversed([i for i in ids if i > after]):
+            p = get(s, "%s/submission/%d" % (QOJ, sid))
+            if p.status_code == 200 and ("#%d." % pid) in p.text:
+                return sid
     return None
 
 

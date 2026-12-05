@@ -175,16 +175,16 @@
             var language = document.getElementById('submit_problem_language');
             var problem = document.getElementById('submit_problem_problem');
             if (!language || !language.value || !problem || !problem.value) return;
-            event.preventDefault(); event.stopImmediatePropagation();
-            form.dataset.qojPasteSent = '1';
+            // Hand the pasted source to the form as a real file and let the
+            // browser submit it: one request, the server redirects to /team, and
+            // a failure still shows DOMjudge's own error page.
             var ext = {cpp:'cpp', c:'c', java:'java', py3:'py', js:'js', kt:'kt', rs:'rs', csharp:'cs', pas:'pas', bash:'sh'}[language.value] || 'txt';
-            var data = new FormData(form);
-            data.delete('submit_problem[code][]');
-            data.append('submit_problem[code][]', new File([textarea.value], 'Main.' + ext, {type:'text/plain'}));
-            fetch(form.getAttribute('action') || '/team/submit', {method:'POST', body:data, credentials:'same-origin'})
-              .then(function (response) { window.location = response.ok || response.redirected ? '/team' : '/team'; })
-              .catch(function () { window.location = '/team'; });
-            return false;
+            var input = document.getElementById('submit_problem_code');
+            var transfer = new DataTransfer();
+            transfer.items.add(new File([textarea.value], 'Main.' + ext, {type:'text/plain'}));
+            input.files = transfer.files;
+            if (form.dataset.qojPasteSent === '1') return;
+            form.dataset.qojPasteSent = '1';
         });
 
         $body.on('submit', 'form[name=submit_problem]', function () {

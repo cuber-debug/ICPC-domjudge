@@ -332,9 +332,12 @@ def set_contest_window(dj_cid, start_ts, duration_s, frozen_s, practice_s=0):
                             "SET j.starttime = j.starttime + %s, j.endtime = j.endtime + %s "
                             "WHERE s.cid=%s AND s.externalid LIKE 'xcp:%%'",
                             (delta, delta, int(dj_cid)))
+            # unfreezetime decides whether the header claims "preliminary results";
+            # leave it at the end of the contest so a running contest still looks live.
             cur.execute("UPDATE contest SET starttime=%s, endtime=%s, freezetime=%s, "
-                        "activatetime=%s WHERE cid=%s",
-                        (start_ts, end_ts, freeze, start_ts - 60, int(dj_cid)))
+                        "unfreezetime=%s, activatetime=%s, unfreezetime_string='' "
+                        "WHERE cid=%s",
+                        (start_ts, end_ts, freeze, end_ts, start_ts - 60, int(dj_cid)))
         c.commit()
     finally:
         c.close()

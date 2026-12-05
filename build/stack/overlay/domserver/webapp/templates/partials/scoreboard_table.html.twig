@@ -199,8 +199,9 @@
                 {% endif %}
                 <a {% if extra is not null %}{{ extra | raw }}{% endif %} {% if link is not null %}href="{{ link }}"{% endif %}>
                     <span class="forceWidth">
-                        {# No category pill: the yellow 正式/打星 badge duplicated the
-                           blue 打星 mark the star list adds and covered the team name. #}
+                        {# Inline, not stacked: the badge sits in front of the name on the
+                           same line, so 正式/打星 never pushes the team name down. #}
+                        <span class="badge badge-warning qojcat" style="margin-right:.4rem;vertical-align:baseline">{{ score.team.categoryid == 4 ? '打星' : '正式' }}</span>
                         {{ score.team.effectiveName }}
                     </span>
                     {% if showAffiliations %}
