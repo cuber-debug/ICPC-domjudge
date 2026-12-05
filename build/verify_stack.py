@@ -55,8 +55,10 @@ def main() -> None:
             and ("local_text(_strip_star(t.get(\"name\")))" in xcpcio
                  or "local_text(t.get(\"name\"))" in xcpcio),
             "XCPC localized provincial team names must be normalized before database import")
-    require("def _strip_star(" in xcpcio and "[\"unofficial\"] if starred" in xcpcio,
-            "a '*' in front of a 2019 team name must mark it unofficial")
+    require("def _strip_star(" in xcpcio
+            and 'if starred:' in xcpcio
+            and 'team.get("unofficial")' in xcpcio,
+            "a starred team must be recognized from '*', official=0 and unofficial=1 alike")
     require('cfg.get("organizations")' in xcpcio and "organization_id" in xcpcio
             and "organization mapping unavailable" in xcpcio,
             "XCPC organization-id feeds must resolve school names from organizations.json")

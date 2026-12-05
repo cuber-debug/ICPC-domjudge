@@ -192,20 +192,26 @@ def _strip_star(name):
 
 
 def _official_group(team):
-    """board-data spells 'is this a real team' as official=0/1, not as a group.
+    """board-data does not agree with itself on how a starred team is spelled.
 
-    Without this every starred team is imported as an official one, which puts
-    it in the medal table and hides its 打星 badge.
+    2019 era boards carry official=0/1; the 2021 boards carry unofficial=1 and
+    omit official entirely; a few carry neither and prefix the name with '*'.
+    Reading only one of the three marks whole groups of starred teams as real
+    teams, which drags them into the medal table and hides their 打星 badge.
     """
-    flag = team.get("official")
     starred = str(team.get("name") or "").strip()[:1] in ("*", "＊")
-    if flag is None:
-        # 2019 era boards omit the flag and mark a starred team with a leading
-        # '*' instead, so a missing flag alone does not mean "official".
-        return ["unofficial"] if starred else ["official"]
-    text = str(flag).strip().lower()
-    if text in ("0", "false", "no", "unofficial") or starred:
+    if starred:
         return ["unofficial"]
+
+    def _truthy(value):
+        return str(value).strip().lower() in ("1", "true", "yes", "y", "unofficial")
+
+    if team.get("unofficial") is not None and _truthy(team.get("unofficial")):
+        return ["unofficial"]
+    if team.get("official") is not None:
+        return ["official"] if _truthy(team.get("official")) else ["unofficial"]
+    if team.get("group") is not None:
+        return _groups(team.get("group")) or ["official"]
     return ["official"]
 
 
