@@ -244,9 +244,18 @@
                     {% endif %}
 
                     {% set numSubmissions = matrixItem.numSubmissions %}
-                    {% if showPending and matrixItem.numSubmissionsPending > 0 %}
-                        {% set numSubmissions = numSubmissions ~ ' + ' ~ matrixItem.numSubmissionsPending %}
-                    {% endif %}
+                    {% set numPending = showPending ? matrixItem.numSubmissionsPending : 0 %}
+                    {# Judged tries and still-pending tries are different things; one
+                       number glued to "tries" read as "1+1 tries". #}
+                    {% set triesText %}
+                        {%- if numSubmissions > 0 -%}
+                            {{ numSubmissions }}{{ numSubmissions == 1 ? ' try' : ' tries' }}
+                        {%- endif -%}
+                        {%- if numSubmissions > 0 and numPending > 0 %} + {% endif -%}
+                        {%- if numPending > 0 -%}
+                            {{ numPending }} pending
+                        {%- endif -%}
+                    {% endset %}
 
                     {# If correct, print time scored. The format will vary depending on the scoreboard resolution setting #}
                     {% set time = '' %}
@@ -269,17 +278,11 @@
                     {% endif %}
 
                     <td class="score_cell">
-                        {% if numSubmissions != '0' or matrixItem.numSubmissionsPending > 0 %}
+                        {% if numSubmissions > 0 or numPending > 0 %}
                             <a {% if link %}href="{{ link }}"{% endif %}>
                                 <div class="{{ scoreCssClass }}">
                                     {% if matrixItem.isCorrect %}{{ time }}{% else %}&nbsp;{% endif %}
-                                    <span>
-                                        {% if numSubmissions is same as(1) %}
-                                            1 try
-                                        {% else %}
-                                            {{ numSubmissions }} tries
-                                        {% endif %}
-                                    </span>
+                                    <span>{{ triesText }}</span>
                                 </div>
                             </a>
                         {% endif %}

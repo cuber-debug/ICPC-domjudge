@@ -26,7 +26,7 @@ PY=/home/accuber/.qojenv/.venv/bin/python
 [ -x "$PY" ] || PY=python3
 
 say()  { printf '[sc] %s\n' "$*"; }
-RESEED_VERSION="v11"
+RESEED_VERSION="v12"
 warn() { printf '[sc] !! %s\n' "$*"; }
 
 [ "$(id -u)" = 0 ] || { echo "reseed-board.sh: run me with sudo" >&2; exit 1; }
@@ -373,7 +373,17 @@ for OLD_WS in /home/accuber/icpc/c*/; do
   find "$OLD_WS/src" -mindepth 1 -delete 2>/dev/null || true
   say "workspace reset: $(basename "$OLD_WS")/src emptied (not the contest being played)"
 done
-[ -d "$WS" ] && chown -R accuber:accuber "$WS" 2>/dev/null || true
+# Start the contest with clean stubs: last contest's code (and anything the
+# player left in this contest's src/) must not survive a re-seed.
+if [ -d "$WS/src" ]; then
+  find "$WS/src" -mindepth 1 -delete 2>/dev/null || true
+  LETTERS=$( $MYSQL -e "select group_concat(shortname order by shortname separator ' ') from contestproblem where cid=$CUR" 2>/dev/null )
+  for L in $LETTERS; do
+    printf '#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    return 0;\n}\n' > "$WS/src/$L.cpp"
+  done
+  chown -R accuber:accuber "$WS" 2>/dev/null || true
+  say "workspace initialised: $(basename "$WS")/src -> $(ls "$WS/src" 2>/dev/null | tr '\n' ' ')"
+fi
 systemctl start qojjudge.service 2>/dev/null || true
 say "board: $( $MYSQL -e "select count(*) from contestteam where cid=$CUR" 2>/dev/null ) teams, $( $MYSQL -e "select count(*) from submission where cid=$CUR" 2>/dev/null ) submissions, $( $MYSQL -e "select count(*) from scorecache where cid=$CUR" 2>/dev/null ) scorecell rows"
 say "nginx running config: $( nginx -T 2>/dev/null | grep -c 'qoj-json/' ) qoj-json rule(s), $( nginx -T 2>/dev/null | grep -c 'server_name' ) server_name(s)"

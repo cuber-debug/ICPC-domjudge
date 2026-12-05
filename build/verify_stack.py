@@ -322,7 +322,8 @@ def main() -> None:
             and "local fallback must never overwrite it" in team_base
             and "elseif matrixItem.numSubmissionsPending > 0" in scoreboard_table
             and "score_incorrect score_pending" in scoreboard_table
-            and "or matrixItem.numSubmissionsPending > 0" in scoreboard_table
+            and ("or matrixItem.numSubmissionsPending > 0" in scoreboard_table
+                 or "numSubmissions > 0 or numPending > 0" in scoreboard_table)
             and "qojFirstAcTimes" not in scoreboard_table
             and "score_incorrect.score_pending" in scoreboard_page
             and "elseif showPending and matrixItem.numSubmissionsPending > 0" not in scoreboard_table,
