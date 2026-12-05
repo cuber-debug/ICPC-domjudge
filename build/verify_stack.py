@@ -255,6 +255,8 @@ def main() -> None:
     require("qoj-submission-auto-refresh" in team_index and "enableRefresh(window.location.pathname" in team_index,
             "team submissions must refresh verdicts automatically")
     team_base = text("overlay/domserver/webapp/templates/team/base.html.twig")
+    require("qoj-team-refresh" in team_base,
+            "the team page must refresh itself while a verdict is pending")
     nginx_site = text("etc/nginx/domjudge")
     base_twig = text("overlay/domserver/webapp/templates/base.html.twig")
     require("location ^~ /qoj-json/" in nginx_site

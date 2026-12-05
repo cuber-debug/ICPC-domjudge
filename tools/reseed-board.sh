@@ -26,7 +26,7 @@ PY=/home/accuber/.qojenv/.venv/bin/python
 [ -x "$PY" ] || PY=python3
 
 say()  { printf '[sc] %s\n' "$*"; }
-RESEED_VERSION="v14"
+RESEED_VERSION="v15"
 warn() { printf '[sc] !! %s\n' "$*"; }
 
 [ "$(id -u)" = 0 ] || { echo "reseed-board.sh: run me with sudo" >&2; exit 1; }
@@ -376,8 +376,10 @@ for OLD_WS in /home/accuber/icpc/c*/; do
 done
 # Start the contest with clean stubs: last contest's code (and anything the
 # player left in this contest's src/) must not survive a re-seed.
-if [ -d "$WS/src" ]; then
-  find "$WS/src" -mindepth 1 -delete 2>/dev/null || true
+if [ -d "$WS" ]; then
+  rm -rf "$WS/src"
+  mkdir -p "$WS/src"
+  chown accuber:accuber "$WS/src" 2>/dev/null || true
   LETTERS=$( $MYSQL -e "select group_concat(shortname order by shortname separator ' ') from contestproblem where cid=$CUR" 2>/dev/null )
   for L in $LETTERS; do
     printf '#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    return 0;\n}\n' > "$WS/src/$L.cpp"

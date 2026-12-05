@@ -250,6 +250,13 @@ table.scoreboard .score_incorrect.score_pending { background:#6f42c1 !important;
 // back off to a slow tick when nothing happens.
 (function () {
   var seen = null;
+  function delay() {
+    // While one of the shown submissions is still PENDING, the verdict can land
+    // any second: look every two seconds instead of five.  Otherwise keep the
+    // slow tick so a quiet board is not repainted for nothing.
+    var pending = document.querySelector('table.scoreboard .score_pending');
+    return pending ? 2000 : 5000;
+  }
   function tick() {
     var url = new URL(window.location.href);
     var cid = url.searchParams.get('cid') || '';
@@ -259,11 +266,11 @@ table.scoreboard .score_incorrect.score_pending { background:#6f42c1 !important;
         if (!data || !data.token) { window.setTimeout(tick, 8000); return; }
         if (seen === null) {
           seen = data.token;
-          window.setTimeout(tick, 5000);
+          window.setTimeout(tick, delay());
           return;
         }
         if (data.token !== seen) { window.location.reload(); return; }
-        window.setTimeout(tick, 5000);
+        window.setTimeout(tick, delay());
       })
       .catch(function () { window.setTimeout(tick, 8000); });
   }

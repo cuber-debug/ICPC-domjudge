@@ -309,11 +309,13 @@ def apply_times(cid, when, duration_min):
             # seeded rows along would park them ahead of "now" and the board would
             # show a full ranking for a contest that has not begun; drop them and
             # let the replay release the source again from the new start.
-            restarting = ts > int(time.time())
+            # A restart may keep the same contest; the rows of the round that just
+            # ended still have to go, or the board opens with the old ranking.
+            restarting = abs(delta) >= 60
             if restarting:
                 cur.execute("DELETE j FROM judging j JOIN submission s ON s.submitid=j.submitid "
-                            "WHERE s.cid=%s AND s.externalid LIKE 'xcp:%%'", (cid,))
-                cur.execute("DELETE FROM submission WHERE cid=%s AND externalid LIKE 'xcp:%%'", (cid,))
+                            "WHERE s.cid=%s", (cid,))
+                cur.execute("DELETE FROM submission WHERE cid=%s", (cid,))
                 cur.execute("DELETE FROM scorecache WHERE cid=%s", (cid,))
                 cur.execute("DELETE FROM rankcache WHERE cid=%s", (cid,))
             elif abs(delta) >= 1:
