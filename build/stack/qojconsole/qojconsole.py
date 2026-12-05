@@ -737,7 +737,8 @@ def settings():
 <input type="datetime-local" name="start" value="%s" required>
 <label>正式比赛排名链接</label>
 <input type="url" name="official_url" value="%s" required placeholder="https://board.xcpcio.com/... 或 https://qoj.ac/results/...">
-<input type="hidden" name="duration_min" value="%s">
+<label>比赛时长（分钟，封榜提前 60 分钟；结束时间 = 开始时间 + 时长）</label>
+<input type="number" name="duration_min" min="60" max="720" step="10" value="%s" required>
 %s%s%s
 </form>
 <p class="hint">换比赛时会导入新题面并清空旧回显。</p>
