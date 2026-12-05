@@ -305,7 +305,18 @@ def apply_times(cid, when, duration_min):
                            endtime_string='', activatetime_string='', deactivatetime_string='',
                            starttime_enabled=1 WHERE cid=%s""",
                         (ts, freeze, end, activate, end + 120, cid))
-            if abs(delta) >= 1:
+            # Restarting a contest pushes the start into the future.  Shifting the
+            # seeded rows along would park them ahead of "now" and the board would
+            # show a full ranking for a contest that has not begun; drop them and
+            # let the replay release the source again from the new start.
+            restarting = ts > int(time.time())
+            if restarting:
+                cur.execute("DELETE j FROM judging j JOIN submission s ON s.submitid=j.submitid "
+                            "WHERE s.cid=%s AND s.externalid LIKE 'xcp:%%'", (cid,))
+                cur.execute("DELETE FROM submission WHERE cid=%s AND externalid LIKE 'xcp:%%'", (cid,))
+                cur.execute("DELETE FROM scorecache WHERE cid=%s", (cid,))
+                cur.execute("DELETE FROM rankcache WHERE cid=%s", (cid,))
+            elif abs(delta) >= 1:
                 cur.execute("UPDATE submission SET submittime=submittime+%s "
                             "WHERE cid=%s AND externalid LIKE 'xcp:%%'", (delta, cid))
                 cur.execute("UPDATE judging j JOIN submission s ON s.submitid=j.submitid "
@@ -314,7 +325,7 @@ def apply_times(cid, when, duration_min):
                             (delta, delta, cid))
     finally:
         conn.close()
-    if abs(delta) >= 1:
+    if abs(delta) >= 1 or restarting:
         recompute_cache(cid)
     return (datetime.fromtimestamp(ts), datetime.fromtimestamp(freeze),
             datetime.fromtimestamp(end))

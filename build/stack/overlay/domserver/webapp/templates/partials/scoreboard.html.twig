@@ -63,6 +63,12 @@
         {% endif %}
     </div> {# card #}
 
+    {# Shown before the start, or while the re-seed has not written any team yet. #}
+    <div id="qoj-importing" class="alert alert-info" role="status"
+         data-start="{{ current_contest.starttime is empty ? 0 : current_contest.starttime|date('U') }}" hidden>
+        队伍名单正在导入中，请稍后……
+    </div>
+
     {% if scoreboard is null and not jury %}
         {# Display a list of teams by group. This is targeted for World Finals, but looks nice anyway #}
         {% for affiliationGroupRow in groupedAffiliations %}
@@ -190,6 +196,23 @@
         using <a href="https://www.domjudge.org/" target="_top">DOMjudge</a>
     </p>
 {% endif %}
+
+<script id="qoj-importing-gate">
+(function () {
+  var box = document.getElementById('qoj-importing');
+  if (!box) return;
+  var start = parseInt(box.getAttribute('data-start') || '0', 10);
+  var now = Math.floor(Date.now() / 1000);
+  var rows = document.querySelectorAll('table.scoreboard tr[id^="team:"]');
+  // Before the start, or before the re-seed has written any team, the board is
+  // not the ranking yet - say so instead of showing a stale or empty table.
+  if (!rows.length || (start && now < start)) {
+    box.hidden = false;
+    var table = document.querySelector('table.scoreboard');
+    if (table) table.style.display = 'none';
+  }
+})();
+</script>
 
 <style id="qojboard-css">
 button.m-2.dropdown-toggle, .card .dropdown { display:none !important; }
