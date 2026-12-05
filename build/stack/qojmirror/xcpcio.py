@@ -183,6 +183,14 @@ def _groups(value):
     return [str(v) for v in (value or []) if str(v)]
 
 
+def _strip_star(name):
+    """board-data prefixes a starred team's name with '*'; show it without."""
+    text = (name or "").strip()
+    while text[:1] in ("*", "＊"):
+        text = text[1:].lstrip()
+    return text
+
+
 def _official_group(team):
     """board-data spells 'is this a real team' as official=0/1, not as a group.
 
@@ -190,10 +198,13 @@ def _official_group(team):
     it in the medal table and hides its 打星 badge.
     """
     flag = team.get("official")
+    starred = str(team.get("name") or "").strip()[:1] in ("*", "＊")
     if flag is None:
-        return ["official"]
+        # 2019 era boards omit the flag and mark a starred team with a leading
+        # '*' instead, so a missing flag alone does not mean "official".
+        return ["unofficial"] if starred else ["official"]
     text = str(flag).strip().lower()
-    if text in ("0", "false", "no", "unofficial"):
+    if text in ("0", "false", "no", "unofficial") or starred:
         return ["unofficial"]
     return ["official"]
 
@@ -214,7 +225,7 @@ def _store(cid, path, cfg, teams, runs):
             for t in teams:
                 cur.execute(
                     "INSERT INTO xcp_team (cid,team_id,name,org,groups) VALUES (%s,%s,%s,%s,%s)",
-                    (cid, (t.get("team_id") or t.get("id") or ""), local_text(t.get("name")),
+                    (cid, (t.get("team_id") or t.get("id") or ""), local_text(_strip_star(t.get("name"))),
                      local_text(t.get("organization")),
                      ",".join(_groups(t.get("group")) or _official_group(t))))
             for r in runs:

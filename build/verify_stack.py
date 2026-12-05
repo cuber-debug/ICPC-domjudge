@@ -47,8 +47,12 @@ def main() -> None:
     require("swMQPlRu8gA0afLD" not in xcpcio, "VM database secret leaked into payload")
     require("SELECT starred FROM xcp_meta" not in xcpcio, "replay must not query an undeclared xcp_meta column")
     require("provincial(?:-contest)?" in xcpcio, "XCPC provincial-contest board URLs must be recognized")
-    require("def local_text(value):" in xcpcio and "local_text(t.get(\"name\"))" in xcpcio,
+    require("def local_text(value):" in xcpcio
+            and ("local_text(_strip_star(t.get(\"name\")))" in xcpcio
+                 or "local_text(t.get(\"name\"))" in xcpcio),
             "XCPC localized provincial team names must be normalized before database import")
+    require("def _strip_star(" in xcpcio and "[\"unofficial\"] if starred" in xcpcio,
+            "a '*' in front of a 2019 team name must mark it unofficial")
     require('cfg.get("organizations")' in xcpcio and "organization_id" in xcpcio
             and "organization mapping unavailable" in xcpcio,
             "XCPC organization-id feeds must resolve school names from organizations.json")
@@ -56,7 +60,8 @@ def main() -> None:
             and "submit_base = int(due_start)" in xcpcio,
             "XCPC replay timestamps must remain Unix seconds in the local contest window")
     require("def _store(cid, path, cfg, teams, runs):" in xcpcio and "merged_teams, merged_runs" in xcpcio
-            and "local_text(t.get(\"name\"))" in xcpcio,
+            and ("local_text(_strip_star(t.get(\"name\")))" in xcpcio
+                 or "local_text(t.get(\"name\"))" in xcpcio),
             "XCPC official and unofficial payloads must merge before one atomic source replacement")
     require("externalid LIKE 'xcp:%'" in xcpcio and "dj_teams.get(str(team_id))" in xcpcio,
             "XCPC runs must resolve teams by stable external ID, not display name")
