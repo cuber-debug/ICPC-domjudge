@@ -97,13 +97,17 @@
           for (var i = 0; i < rows.length; i++) {
             var id = rows[i].id.slice(5);
             if (!ids[id] || rows[i].querySelector('.qojstar')) { continue; }
-            var cell = rows[i].querySelector('td');
+            // The badge belongs next to the team name (as on the reference
+            // board), never in the RANK cell: the first <td> is the rank and a
+            // badge there covers the number.
+            var anchor = rows[i].querySelector('a[href*="/team/"]');
+            var cell = anchor ? anchor.closest('td') : rows[i].children[1];
             if (!cell) { continue; }
             var tag = document.createElement('span');
             tag.className = 'badge bg-info text-dark qojstar';
-            tag.style.marginLeft = '6px';
+            tag.style.marginRight = '6px';
             tag.textContent = '打星';
-            cell.appendChild(tag);
+            cell.insertBefore(tag, cell.firstChild);
           }
         }
         function load() {

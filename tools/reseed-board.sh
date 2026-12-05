@@ -26,27 +26,28 @@ PY=/home/accuber/.qojenv/.venv/bin/python
 [ -x "$PY" ] || PY=python3
 
 say()  { printf '[sc] %s\n' "$*"; }
-RESEED_VERSION="v5"
+RESEED_VERSION="v6"
 warn() { printf '[sc] !! %s\n' "$*"; }
 
 [ "$(id -u)" = 0 ] || { echo "reseed-board.sh: run me with sudo" >&2; exit 1; }
 [ -f "$CONFIG" ] || { warn "missing $CONFIG"; exit 1; }
 
 # ------------------------------------------------ 0. who is the configured source
-read -r CFG_CID CFG_SOURCE CFG_URL <<<"$(python3 - "$CONFIG" <<'PY'
+read -r CFG_CID CFG_SOURCE CFG_URL CFG_QOJ <<<"$(python3 - "$CONFIG" <<'PY'
 import io, json, sys
 cfg = json.load(io.open(sys.argv[1], encoding="utf-8"))
 source = (cfg.get("xcp_cid") or cfg.get("source_path") or "").strip()
 url = (cfg.get("official_url") or cfg.get("xcp_url") or "").strip()
 if source and not url:
     url = "https://board.xcpcio.com/" + source.strip("/")
-print(cfg.get("cid") or "", source, url)
+print(cfg.get("cid") or "", source, url, cfg.get("qoj_cid") or 0)
 PY
 )"
 [ -n "${CFG_SOURCE:-}" ] || { warn "no XCPC source in Settings (source_kind/xcp_cid are empty) - pick a board first, then run me again"; exit 1; }
 [ -n "${CFG_URL:-}" ] || { warn "source $CFG_SOURCE has no url in Settings"; exit 1; }
 SOURCE=$CFG_SOURCE
 URL=$CFG_URL
+QOJ=${CFG_QOJ:-0}
 say "reseed $RESEED_VERSION | configured source: $SOURCE"
 
 # The contest to fill: the configured cid when it still exists, else the live one.
@@ -104,6 +105,29 @@ for _ in 1 2 3 4 5 6 7 8 9 10; do
   systemctl is-active --quiet qojreplay.service || break
   sleep 1
 done
+# Re-creating a competition for the same QOJ contest leaves the previous attempt
+# behind as another DOMjudge contest with its own submissions - that is what
+# still looks like "the last round was never cleared", and its rows keep showing
+# up under the wrong name.  Drop and disable every other contest for this QOJ id.
+if [ "${QOJ:-0}" != "0" ]; then
+  LEFTOVER=$( $MYSQL -e "select group_concat(cid) from contest where cid <> $CUR and shortname = 'qoj$QOJ'" 2>/dev/null )
+  case "$LEFTOVER" in ''|NULL) ;; *)
+    say "dropping leftover board(s) for QOJ$QOJ: cid $LEFTOVER"
+    for OLD in $(printf '%s' "$LEFTOVER" | tr ',' ' '); do
+      $MYSQL <<SQL 2>/dev/null
+DELETE j FROM judging j JOIN submission s ON s.submitid = j.submitid WHERE s.cid = $OLD;
+DELETE FROM submission WHERE cid = $OLD;
+DELETE FROM scorecache  WHERE cid = $OLD;
+DELETE FROM event       WHERE cid = $OLD;
+DELETE FROM clarification WHERE cid = $OLD;
+DELETE FROM contestteam WHERE cid = $OLD;
+DELETE FROM contestproblem WHERE cid = $OLD;
+UPDATE contest SET enabled = 0, finalizetime = now() WHERE cid = $OLD;
+SQL
+    done
+    say "leftover board(s) cleared"
+  ;; esac
+fi
 say "old submissions: $( $MYSQL -e "select count(*) from submission where cid=$CUR" 2>/dev/null ) (replayed $( $MYSQL -e "select count(*) from submission where cid=$CUR and externalid like 'xcp:%'" 2>/dev/null )), $( $MYSQL -e "select count(*) from team where externalid like 'xcp:%'" 2>/dev/null ) teams"
 $MYSQL <<SQL 2>/dev/null
 DELETE j FROM judging j JOIN submission s ON s.submitid = j.submitid
@@ -124,6 +148,12 @@ NOW=$(date +%s)
 # The window is exactly the configured duration, with one hour of practice
 # left on the clock so the board reads as "just started" rather than "over".
 START=$((NOW - (DUR - 60) * 60))
+# A submission made before the window was re-anchored can end up past endtime,
+# where it prints as the full contest length (5:00) instead of a minute.  Pull
+# anything outside the window back inside it.
+$MYSQL -e "update submission set submittime=$START where cid=$CUR and submittime < $START" 2>/dev/null
+$MYSQL -e "update submission set submittime=$((START + DUR * 60 - 60)) where cid=$CUR and submittime > $((START + DUR * 60 - 60))" 2>/dev/null
+
 $MYSQL -e "update contest set starttime=$START, endtime=$((START + DUR * 60)), freezetime=$((START + DUR * 60)), activatetime=least(activatetime, $START) where cid=$CUR" 2>/dev/null
 python3 - "$CONFIG" "$START" <<'PY'
 import io, json, sys, time
