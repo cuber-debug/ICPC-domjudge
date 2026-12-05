@@ -19,7 +19,7 @@ SELECT s.submitid, s.teamid, s.probid, j.result,
        -- timestamp: seconds on 2019 boards, milliseconds on newer ones.)
        ROUND((s.submittime - @s) * 1000) AS ms
 FROM submission s JOIN judging j ON j.submitid=s.submitid
-WHERE s.cid={cid} AND j.valid=1;
+WHERE s.cid={cid} AND j.valid=1 AND j.result IS NOT NULL;
 DROP TEMPORARY TABLE IF EXISTS _first;
 CREATE TEMPORARY TABLE _first AS
 SELECT teamid, probid, MIN(CASE WHEN result='correct' THEN ms END) AS first_ms
@@ -39,6 +39,18 @@ SET sc.submissions_public=a.subs, sc.submissions_restricted=a.subs,
     sc.solvetime_public=IF(a.first_ms IS NULL,0,FLOOR(a.first_ms/1000)),
     sc.solvetime_restricted=IF(a.first_ms IS NULL,0,FLOOR(a.first_ms/1000))
 WHERE sc.cid={cid};
+-- Tries that are still on their way to qoj.ac are pending, not submissions:
+-- counting them in both places printed "1 + 1 tries" for a single upload.
+DROP TEMPORARY TABLE IF EXISTS _pend;
+CREATE TEMPORARY TABLE _pend AS
+SELECT s.teamid, s.probid, COUNT(*) AS waiting
+FROM submission s JOIN judging j ON j.submitid=s.submitid
+WHERE s.cid={cid} AND j.valid=1 AND (j.result IS NULL OR j.judge_completely=0)
+GROUP BY s.teamid, s.probid;
+UPDATE scorecache sc JOIN _pend p ON p.teamid=sc.teamid AND p.probid=sc.probid
+SET sc.pending_public=p.waiting, sc.pending_restricted=p.waiting
+WHERE sc.cid={cid};
+
 DROP TEMPORARY TABLE IF EXISTS _rank;
 CREATE TEMPORARY TABLE _rank AS
 SELECT a.teamid, COUNT(a.first_ms) AS points,
