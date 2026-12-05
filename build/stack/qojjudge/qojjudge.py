@@ -149,11 +149,21 @@ def claim_job():
     if not out:
         return None
     submitid, probid, langid = out.split("\t")
-    new = query(
-        "INSERT INTO judging (cid, submitid, starttime, valid, judge_completely, seen, verified, uuid) "
-        "VALUES (%d, %d, UNIX_TIMESTAMP(), 1, 0, 0, 0, UUID()); SELECT LAST_INSERT_ID();"
-        % (DJ_CID, int(submitid))
-    ).strip()
+    try:
+        new = query(
+            "INSERT INTO judging (cid, submitid, starttime, valid, judge_completely, seen, verified, uuid) "
+            "VALUES (%d, %d, UNIX_TIMESTAMP(), 1, 0, 0, 0, UUID()); SELECT LAST_INSERT_ID();"
+            % (DJ_CID, int(submitid))
+        ).strip()
+    except RuntimeError as exc:
+        # Reseeding wipes the board while this loop is running; the submission
+        # we picked a moment ago can be gone by the time we claim it, and the
+        # judging.submitid foreign key then fails with 1452.  Dropping the round
+        # is the correct answer: the row it wanted to judge no longer exists.
+        if "1452" in str(exc) or "foreign key" in str(exc).lower():
+            log("submission %s vanished before judging (reseed running), skipped" % submitid)
+            return None
+        raise
     # DOMjudge scoreboards read scorecache. Mark both views pending as soon as
     # the bridge claims the submission; finish() recomputes the final values.
     query(

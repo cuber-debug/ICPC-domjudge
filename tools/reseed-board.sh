@@ -26,7 +26,7 @@ PY=/home/accuber/.qojenv/.venv/bin/python
 [ -x "$PY" ] || PY=python3
 
 say()  { printf '[sc] %s\n' "$*"; }
-RESEED_VERSION="v6"
+RESEED_VERSION="v7"
 warn() { printf '[sc] !! %s\n' "$*"; }
 
 [ "$(id -u)" = 0 ] || { echo "reseed-board.sh: run me with sudo" >&2; exit 1; }
@@ -101,6 +101,7 @@ say "source ready: $RUNS runs cached"
 # it makes every submission fail its teamid foreign key.  Park the timer first.
 systemctl stop qojreplay.timer 2>/dev/null
 systemctl stop qojreplay.service 2>/dev/null
+systemctl stop qojjudge.service 2>/dev/null
 for _ in 1 2 3 4 5 6 7 8 9 10; do
   systemctl is-active --quiet qojreplay.service || break
   sleep 1
@@ -145,9 +146,11 @@ say "replay table cleared (source cache kept: $( $MYSQL -e "select count(*) from
 
 # --------------------------------------------------- 3. window: everything due
 NOW=$(date +%s)
-# The window is exactly the configured duration, with one hour of practice
-# left on the clock so the board reads as "just started" rather than "over".
-START=$((NOW - (DUR - 60) * 60))
+# The clock must read the full duration when a competition starts, so anchor the
+# window one minute in the past and let it run forward from there.  The seeded
+# cells keep their official minute because their submittimes are stored relative
+# to this start.
+START=$((NOW - 60))
 # A submission made before the window was re-anchored can end up past endtime,
 # where it prints as the full contest length (5:00) instead of a minute.  Pull
 # anything outside the window back inside it.
@@ -323,6 +326,7 @@ sudo -u www-data /usr/bin/php8.2 /opt/domjudge/domserver/webapp/bin/console cach
 
 # ------------------------------------------------------------------ 7. report
 say "contest $CUR: $( $MYSQL -e "select concat(name,' | ',from_unixtime(cast(starttime as signed)),' -> ',from_unixtime(cast(endtime as signed)),' | enabled=',enabled) from contest where cid=$CUR" 2>/dev/null )"
+systemctl start qojjudge.service 2>/dev/null || true
 say "board: $( $MYSQL -e "select count(*) from contestteam where cid=$CUR" 2>/dev/null ) teams, $( $MYSQL -e "select count(*) from submission where cid=$CUR" 2>/dev/null ) submissions, $( $MYSQL -e "select count(*) from scorecache where cid=$CUR" 2>/dev/null ) scorecell rows"
 say "nginx running config: $( nginx -T 2>/dev/null | grep -c 'qoj-json/' ) qoj-json rule(s), $( nginx -T 2>/dev/null | grep -c 'server_name' ) server_name(s)"
 say "qoj-json/starred: $( curl -s --max-time 5 -o /tmp/sc.json -w '%{http_code}' http://127.0.0.1/qoj-json/starred.json ) $( head -c 50 /tmp/sc.json 2>/dev/null )"

@@ -59,9 +59,10 @@ def main():
         # long as the configured duration: the old practice_s=4h stretched a
         # 310-minute contest to 551 minutes, so the header disagreed with the
         # length the operator asked for and every redeploy moved it again.
-        tail = min(3600, window // 3)
-        if time.time() - start < window - tail:
-            start = time.time() - (window - tail)
+        # A contest should open with its full clock; the seeded rows keep their
+        # official minutes because they are stored as start + ms.
+        if time.time() - start < window - 60:
+            start = time.time() - 60
             try:
                 xcpcio.set_contest_window(int(cfg['cid']), start, window,
                                           int(cfg.get('frozen_s') or 3600),
