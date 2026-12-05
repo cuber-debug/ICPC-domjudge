@@ -26,7 +26,7 @@ PY=/home/accuber/.qojenv/.venv/bin/python
 [ -x "$PY" ] || PY=python3
 
 say()  { printf '[sc] %s\n' "$*"; }
-RESEED_VERSION="v12"
+RESEED_VERSION="v13"
 warn() { printf '[sc] !! %s\n' "$*"; }
 
 [ "$(id -u)" = 0 ] || { echo "reseed-board.sh: run me with sudo" >&2; exit 1; }
@@ -368,10 +368,11 @@ say "contest $CUR: $( $MYSQL -e "select concat(name,' | ',from_unixtime(cast(sta
 QOJ_NOW=$(python3 -c "import io,json;print(json.load(io.open('$CONFIG',encoding='utf-8')).get('qoj_cid') or '')" 2>/dev/null)
 WS="/home/accuber/icpc/c$QOJ_NOW"
 for OLD_WS in /home/accuber/icpc/c*/; do
-  [ -d "$OLD_WS/src" ] || continue
+  [ -d "$OLD_WS" ] || continue
   [ "$(basename "$OLD_WS")" = "c$QOJ_NOW" ] && continue
-  find "$OLD_WS/src" -mindepth 1 -delete 2>/dev/null || true
-  say "workspace reset: $(basename "$OLD_WS")/src emptied (not the contest being played)"
+  find "$OLD_WS" -mindepth 1 -delete 2>/dev/null || true
+  rmdir "$OLD_WS" 2>/dev/null || true
+  say "workspace removed: $(basename "$OLD_WS") (only the contest being played keeps a folder)"
 done
 # Start the contest with clean stubs: last contest's code (and anything the
 # player left in this contest's src/) must not survive a re-seed.
