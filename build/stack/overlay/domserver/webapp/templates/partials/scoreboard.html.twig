@@ -192,6 +192,10 @@ table.scoreboard td.score_correct, table.scoreboard td.score_incorrect { width:5
 table.scoreboard td.scorepl.qojmedal-gold { background:#ffd700 !important; color:#4a3900; font-weight:bold; }
 table.scoreboard td.scorepl.qojmedal-silver { background:#c0c0c0 !important; color:#303030; font-weight:bold; }
 table.scoreboard td.scorepl.qojmedal-bronze { background:#cd7f32 !important; color:#fff; font-weight:bold; }
+/* The whole row carries a light band, so a medal is readable at a glance. */
+table.scoreboard tr.qojmedalrow-gold > td { background:#fff6cc; }
+table.scoreboard tr.qojmedalrow-silver > td { background:#f0f2f5; }
+table.scoreboard tr.qojmedalrow-bronze > td { background:#f7e5d8; }
 /* Pending uses the same DOMjudge incorrect-cell geometry as AC/WA; only the colour differs. */
 table.scoreboard .score_incorrect.score_pending { background:#6f42c1 !important; border-color:#6f42c1 !important; color:#fff !important; }
 </style>
@@ -237,12 +241,16 @@ window.setTimeout(function () { window.location.reload(); }, 5000);
     document.querySelectorAll('table.scoreboard td.scorepl').forEach(function (cell) {
       cell.classList.remove('qojmedal-gold', 'qojmedal-silver', 'qojmedal-bronze');
     });
+    document.querySelectorAll('table.scoreboard tr[class*="qojmedalrow-"]').forEach(function (row) {
+      row.classList.remove('qojmedalrow-gold', 'qojmedalrow-silver', 'qojmedalrow-bronze');
+    });
     if (url.searchParams.get('all') !== '0') return;
     if (medalBands === null) { loadBands(); return; }
     Object.keys(medalBands).forEach(function (teamid) {
       var row = document.getElementById('team:' + teamid);
       var cell = row && row.querySelector('td.scorepl');
       if (cell) cell.classList.add('qojmedal-' + medalBands[teamid]);
+      if (row) row.classList.add('qojmedalrow-' + medalBands[teamid]);
     });
   }
   var queued = false;
