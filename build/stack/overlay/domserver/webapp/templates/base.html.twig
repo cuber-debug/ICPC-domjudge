@@ -101,7 +101,7 @@
             // board), never in the RANK cell: the first <td> is the rank and a
             // badge there covers the number.
             var anchor = rows[i].querySelector('a[href*="/team/"]');
-            var cell = anchor ? anchor.closest('td') : rows[i].children[1];
+            var cell = anchor ? anchor.closest('td') : rows[i].querySelector('td.scoretn');
             if (!cell) { continue; }
             var tag = document.createElement('span');
             tag.className = 'badge bg-info text-dark qojstar';
