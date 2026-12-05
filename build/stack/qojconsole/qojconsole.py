@@ -586,6 +586,15 @@ def ensure_placeholder(qoj_cid, name):
         with conn.cursor() as c:
             c.execute("SELECT cid FROM contest WHERE externalid=%s LIMIT 1", (ext,))
             row = c.fetchone()
+            if not row:
+                # A contest seeded by hand (or by an older build) carries the same
+                # shortname without the externalid; adopting it keeps "save the same
+                # event again" working instead of failing on a duplicate shortname.
+                c.execute("SELECT cid FROM contest WHERE shortname=%s LIMIT 1",
+                          ("qoj%d" % int(qoj_cid),))
+                row = c.fetchone()
+                if row:
+                    c.execute("UPDATE contest SET externalid=%s WHERE cid=%s", (ext, row[0]))
             if row:
                 c.execute("UPDATE contest SET name=%s, shortname=%s, enabled=1, "
                           "activatetime=UNIX_TIMESTAMP()-3600, "
