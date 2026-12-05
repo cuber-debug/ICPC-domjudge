@@ -119,6 +119,8 @@ def main() -> None:
             "replay must wait for statement import before replacing an XCPC board")
     require("firstboot hides the sample teams",
             "UPDATE team SET enabled=0 WHERE name IN ('DOMjudge', 'Example teamname')" in firstboot)
+    require("ending an upcoming contest sticks",
+            "starttime=LEAST(starttime, UNIX_TIMESTAMP()-60)" in text("qojconsole/qojconsole.py"))
     require("re-saving an event reuses its contest",
             "SELECT cid FROM contest WHERE shortname=%s LIMIT 1" in text("qojconsole/qojconsole.py"))
     require("a failed judging clears its pending flag",

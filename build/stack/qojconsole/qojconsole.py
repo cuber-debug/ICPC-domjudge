@@ -649,11 +649,13 @@ def settings():
         now = time.time()
         if not row:
             return "ended", None
+        # End time wins: "结束该比赛" on a contest that has not started yet must
+        # still leave it ended, otherwise its start time could never be changed.
+        if now >= float(row[1]):
+            return "ended", row
         if now < float(row[0]):
             return "upcoming", row
-        if now < float(row[1]):
-            return "running", row
-        return "ended", row
+        return "running", row
 
     if request.method == "POST":
         action = request.form.get("action", "save")
@@ -665,8 +667,11 @@ def settings():
                 conn = db()
                 try:
                     with conn.cursor() as cur:
-                        cur.execute("UPDATE contest SET endtime=UNIX_TIMESTAMP(), freezetime=UNIX_TIMESTAMP(), "
-                                    "unfreezetime=UNIX_TIMESTAMP(), endtime_string='', freezetime_string='', "
+                        cur.execute("UPDATE contest SET "
+                                    "starttime=LEAST(starttime, UNIX_TIMESTAMP()-60), "
+                                    "endtime=UNIX_TIMESTAMP(), freezetime=UNIX_TIMESTAMP(), "
+                                    "unfreezetime=UNIX_TIMESTAMP(), "
+                                    "endtime_string='', freezetime_string='', "
                                     "unfreezetime_string='' WHERE cid=%s", (cfg["cid"],))
                 finally:
                     conn.close()
