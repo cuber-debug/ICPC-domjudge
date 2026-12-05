@@ -277,7 +277,13 @@
                 'Problem: ' + problemtxt + '\n' +
                 'Language: ' + languagetxt + '\n' +
                 '\nMake submission?';
-            return confirm(question);
+            // A native confirm() reads as a dead button when it is dismissed (or
+            // auto-dismissed by automation), so the summary is informational only.
+            $('#qoj-submit-summary').remove();
+            $('<div id="qoj-submit-summary" class="alert alert-info"></div>')
+                .text(question.replace(/\n+/g, ' '))
+                .insertAfter($(form).find('button[type=submit]').first().parent());
+            return true;
         });
 
         processFile();
