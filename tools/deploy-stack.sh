@@ -29,6 +29,7 @@ STAMP=$(date +%Y%m%d-%H%M%S)
 WORK=$(mktemp -d /tmp/icpc-src.XXXXXX)
 
 say()  { printf '[deploy] %s\n' "$*"; }
+say "deploy-stack b4 | tools come from the freshest reachable mirror"
 warn() { printf '[deploy] !! %s\n' "$*"; }
 die()  { printf '[deploy] !! %s\n' "$*" >&2; exit 1; }
 
