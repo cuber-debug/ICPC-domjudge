@@ -74,6 +74,14 @@ php bin/console lint:twig templates/team/base.html.twig templates/team/submit.ht
 php -l src/Form/Type/SubmitProblemType.php
 php bin/console cache:clear --env=prod --no-warmup
 
+# The contest manual ships with the stack, so it lands even on a guest whose
+# setup.sh ran before the stack was staged.  mkws.py refreshes it per contest.
+install -d -o "$USER_NAME" -g "$USER_NAME" -m 755 "/home/$USER_NAME/icpc"
+if [ -f "$HERE/workspace/usage.html" ]; then
+  install -o "$USER_NAME" -g "$USER_NAME" -m 644 "$HERE/workspace/usage.html" \
+    "/home/$USER_NAME/icpc/ICPC-Local-使用说明.html"
+fi
+
 # CLI helpers
 install -m 755 "$HERE/usr/local/bin/submit" /usr/local/bin/submit
 install -m 755 "$HERE/usr/local/bin/qojbackup" /usr/local/bin/qojbackup

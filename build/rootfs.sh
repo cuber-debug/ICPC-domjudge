@@ -94,7 +94,11 @@ install_vscode_extension tomoki1207.pdf
 # the desktop shortcut opens this folder, so the image ships no empty sample.
 STACK_DIR="$(cd "$(dirname "$0")" && pwd)/stack"
 install -d -o accuber -g accuber -m 755 /home/accuber/icpc
-install -o accuber -g accuber -m 644 "$STACK_DIR/workspace/usage.html" "/home/accuber/icpc/ICPC-Local-使用说明.html"
+if [ -f "$STACK_DIR/workspace/usage.html" ]; then
+  install -o accuber -g accuber -m 644 "$STACK_DIR/workspace/usage.html" "/home/accuber/icpc/ICPC-Local-使用说明.html"
+else
+  echo "warning: workspace/usage.html not staged, the guest will get it from firstboot.sh" >&2
+fi
 cat > /usr/share/applications/icpc-firefox.desktop <<'DESKTOP'
 [Desktop Entry]
 Type=Application
@@ -235,10 +239,15 @@ systemctl enable php8.2-fpm
 DJ
 chroot "$ROOT" /bin/bash /tmp/domjudge.sh
 
+# setup.sh installs the contest manual out of /tmp/stack, so the stack has to
+# be inside the image before it runs - not after, which is what failed every
+# build since the manual moved into build/stack/workspace/.
+rm -rf "$ROOT/tmp/stack"
+if [ -d build/stack ]; then cp -a build/stack "$ROOT/tmp/stack"; fi
 chroot "$ROOT" /bin/bash /tmp/setup.sh
-# copy the contest stack assembled in this repository (see build/stack/)
-if [ -d build/stack ]; then
-  cp -a build/stack "$ROOT/tmp/stack"
+# The stack is already inside the image (copied before setup.sh); firstboot.sh
+# installs the services, templates and units from it.
+if [ -d "$ROOT/tmp/stack" ]; then
   chroot "$ROOT" /bin/bash /tmp/stack/firstboot.sh
 fi
 if mountpoint -q "$ROOT/proc"; then

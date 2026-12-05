@@ -440,6 +440,11 @@ def main() -> None:
             "mkws.py must remove a stale README.md")
     require("workspace/usage.html" in (ROOT / "rootfs.sh").read_text(encoding="utf-8"),
             "rootfs.sh must install the shared usage.html")
+    rootfs_text = (ROOT / "rootfs.sh").read_text(encoding="utf-8")
+    require(rootfs_text.index('cp -a build/stack "$ROOT/tmp/stack"') < rootfs_text.index("chroot \"$ROOT\" /bin/bash /tmp/setup.sh"),
+            "the stack must be inside the image before setup.sh installs the manual")
+    require('"$HERE/workspace/usage.html"' in (STACK / "firstboot.sh").read_text(encoding="utf-8"),
+            "firstboot.sh must install the manual too, for a guest that already booted")
     require("workspace docs refreshed" in (ROOT.parent / "tools/deploy-stack.sh").read_text(encoding="utf-8"),
             "deploy-stack.sh must refresh the workspace docs")
 
