@@ -57,7 +57,8 @@ journalctl -u qojreplay -n 6 --no-pager 2>/dev/null | sed 's/^/        /'
 # /public redirects to /login when the guest keeps the public board closed, so
 # it is a reachability probe only - the row counts above are the real answer.
 say "web: login=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1/login) public=$(curl -s -o /dev/null -w '%{http_code}' --max-time 8 http://127.0.0.1/public) badges=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1/qoj-json/starred.json)"
-say "nginx: $(grep -c 'qoj-json/' "$NGINX_SITE" 2>/dev/null) qoj-json rule(s) in $NGINX_SITE"
+say "nginx sites: $(ls /etc/nginx/sites-enabled 2>/dev/null | tr '\n' ' ')"
+say "nginx: $(grep -c 'qoj-json/' "$NGINX_SITE" 2>/dev/null) rule(s) in $NGINX_SITE, $(nginx -T 2>/dev/null | grep -c 'qoj-json/') in the running config"
 say "nginx -T context:"
 nginx -T 2>/dev/null | grep -A4 "qoj-json" | sed "s/^/        /" | head -20 || true
 say "through nginx: $(curl -s -o /tmp/.qoj_badge -w '%{http_code}' --max-time 5 http://127.0.0.1/qoj-json/starred.json) bytes=$(wc -c </tmp/.qoj_badge 2>/dev/null) first=$(head -c 40 /tmp/.qoj_badge 2>/dev/null | tr -d '\n')"

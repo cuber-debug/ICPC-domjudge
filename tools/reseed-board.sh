@@ -26,6 +26,7 @@ PY=/home/accuber/.qojenv/.venv/bin/python
 [ -x "$PY" ] || PY=python3
 
 say()  { printf '[sc] %s\n' "$*"; }
+RESEED_VERSION="v3"
 warn() { printf '[sc] !! %s\n' "$*"; }
 
 [ "$(id -u)" = 0 ] || { echo "reseed-board.sh: run me with sudo" >&2; exit 1; }
@@ -46,7 +47,7 @@ PY
 [ -n "${CFG_URL:-}" ] || { warn "source $CFG_SOURCE has no url in Settings"; exit 1; }
 SOURCE=$CFG_SOURCE
 URL=$CFG_URL
-say "configured source: $SOURCE"
+say "reseed $RESEED_VERSION | configured source: $SOURCE"
 
 # The contest to fill: the configured cid when it still exists, else the live one.
 CUR=""
@@ -211,8 +212,8 @@ for link, real in files:
     except OSError:
         continue
     serves_http = re.search(r"listen\s+([^;]*:)?80\b", text) or re.search(r"listen\s+\[::\]:80", text)
-    if not serves_http and not text.lstrip().startswith("server"):
-        continue
+    if not serves_http:
+        continue  # a relay on :8091 must not grow a second copy of this rule
     if "qoj-json/" in text and "proxy_pass http://127.0.0.1:8090/api/" in text:
         print("[sc] nginx rule already in %s" % link)
     else:

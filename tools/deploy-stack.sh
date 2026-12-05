@@ -104,23 +104,26 @@ if [ -n "${ICPC_SRC_DIR:-}" ]; then
   [ -f "$DOCTOR" ] || DOCTOR=$SRC/tools/board-doctor.sh
   say "source: $ICPC_SRC_DIR (local, no download)"
 else
+  # raw first: a CDN may serve @main from a cache that is hours old, which
+  # silently reinstalls yesterday's tools and makes a fix look like a no-op.
+  CB="?v=$(date +%s)"
   BASES=""
   [ -n "${ICPC_RAW_BASE:-}" ] && BASES="$ICPC_RAW_BASE"
   BASES="$BASES
-https://cdn.jsdelivr.net/gh/$REPO@$BRANCH
 $RAW
+https://cdn.jsdelivr.net/gh/$REPO@$BRANCH
 https://gh-proxy.com/https://raw.githubusercontent.com/$REPO/$BRANCH
 https://ghfast.top/https://raw.githubusercontent.com/$REPO/$BRANCH
 https://raw.gitmirror.com/$REPO/$BRANCH"
 
   probe() {                            # can this base serve one manifest file?
-    curl -fsS --connect-timeout 8 --max-time 25 -o /dev/null "$1/build/stack/qojmirror/xcpcio.py" 2>/dev/null
+    curl -fsS --connect-timeout 8 --max-time 25 -o /dev/null "$1$CB/build/stack/qojmirror/xcpcio.py" 2>/dev/null
   }
   pull_from() {                        # $1 = base, mirrors repo layout into $WORK
     local base=$1 f
     for f in $MANIFEST; do
       mkdir -p "$WORK/$(dirname "$f")" || return 1
-      curl -fsS --connect-timeout 10 --max-time 120 "$base/$f" -o "$WORK/$f" 2>/dev/null || return 1
+      curl -fsS --connect-timeout 10 --max-time 120 "$base/$CB/$f" -o "$WORK/$f" 2>/dev/null || return 1
       [ -s "$WORK/$f" ] || return 1
     done
     return 0
@@ -135,6 +138,7 @@ https://raw.gitmirror.com/$REPO/$BRANCH"
         RESEED=$WORK/tools/reseed-board.sh
         DOCTOR=$WORK/tools/board-doctor.sh
         say "  pulled $(printf '%s\n' $MANIFEST | wc -l) files"
+        say "  tools: reseed=$(md5sum "$RESEED" 2>/dev/null | cut -c1-8) doctor=$(md5sum "$DOCTOR" 2>/dev/null | cut -c1-8)"
         break
       fi
       warn "  $base answered but did not serve every file"
