@@ -13,9 +13,11 @@ UPDATE rankcache SET points_public=0, points_restricted=0, totaltime_public=0, t
 DROP TEMPORARY TABLE IF EXISTS _runs;
 CREATE TEMPORARY TABLE _runs AS
 SELECT s.submitid, s.teamid, s.probid, j.result,
-       IF(s.externalid LIKE 'xcp:%',
-          CAST(SUBSTRING_INDEX(s.externalid, ':', -1) AS UNSIGNED),
-          ROUND((s.submittime - @s) * 1000)) AS ms
+       -- The stored submittime is already in the local window, for replayed
+       -- runs as well as for the player's own, so every solve time is just its
+       -- distance from the start.  (The tail of externalid is the *source*
+       -- timestamp: seconds on 2019 boards, milliseconds on newer ones.)
+       ROUND((s.submittime - @s) * 1000) AS ms
 FROM submission s JOIN judging j ON j.submitid=s.submitid
 WHERE s.cid={cid} AND j.valid=1;
 DROP TEMPORARY TABLE IF EXISTS _first;
