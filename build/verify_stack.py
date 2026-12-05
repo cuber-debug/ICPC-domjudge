@@ -432,6 +432,8 @@ def main() -> None:
         require(needle in page, "workspace/usage.html must mention %r" % needle)
     require(not (STACK / "workspace/README.md").exists(),
             "the workspace README was folded into the generated manual")
+    require("workspace/README.md" not in (ROOT.parent / "tools" / "deploy-stack.sh").read_text(encoding="utf-8"),
+            "the deploy manifest must not fetch a README that no longer ships with the stack")
     require("使用手册.md" in manual_source,
             "mkws.py must keep writing 使用手册.md")
     require("README.md" in manual_source,

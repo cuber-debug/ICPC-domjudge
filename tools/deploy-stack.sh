@@ -89,7 +89,7 @@ build/stack/qojportal/qojportal.py
 build/stack/qojportal/qojsync
 build/stack/usr/local/bin/qojbackup
 build/stack/usr/local/bin/submit
-build/stack/workspace/README.md
+build/stack/workspace/usage.html
 tools/reseed-board.sh
 tools/board-doctor.sh
 tools/fix-timezone.sh
