@@ -26,7 +26,7 @@ PY=/home/accuber/.qojenv/.venv/bin/python
 [ -x "$PY" ] || PY=python3
 
 say()  { printf '[sc] %s\n' "$*"; }
-RESEED_VERSION="v3"
+RESEED_VERSION="v4"
 warn() { printf '[sc] !! %s\n' "$*"; }
 
 [ "$(id -u)" = 0 ] || { echo "reseed-board.sh: run me with sudo" >&2; exit 1; }
@@ -189,6 +189,22 @@ fi
 python3 - "$NGINX_SITE" "$STAMP" <<'PY'
 import glob, io, os, re, shutil, sys
 site, stamp = sys.argv[1], sys.argv[2]
+
+# A backup left next to a loaded config is itself loaded: two server blocks then
+# claim :80 and every duplicate 'upstream domjudge' makes `nginx -t` fail, which
+# silently leaves the running nginx on the old config.  Keep backups far away.
+BACKUP = "/root/nginx-backups/" + stamp
+os.makedirs(BACKUP, exist_ok=True)
+junk = re.compile(r"\.(bak|old|orig|save|disabled|swp|tmp)([-.].*)?$|~$")
+for link in sorted(glob.glob("/etc/nginx/sites-enabled/*")):
+    if junk.search(os.path.basename(link)):
+        try:
+            shutil.move(link, os.path.join(BACKUP, os.path.basename(link)))
+        except OSError:
+            pass
+        else:
+            print("[sc] moved a stray backup out of sites-enabled: %s" % os.path.basename(link))
+
 cands = []
 for pat in ("/etc/nginx/sites-enabled/*", "/etc/nginx/conf.d/*.conf", site):
     cands += sorted(glob.glob(pat))
@@ -199,13 +215,15 @@ for c in cands:
         continue
     seen.add(real)
     files.append((c, real))
+
 ins = ("    location ^~ /qoj-json/ {\n"
        "        proxy_pass http://127.0.0.1:8090/api/;\n"
        "        proxy_set_header Host $host;\n"
        '        add_header Cache-Control "no-store, no-cache, must-revalidate" always;\n'
        "        expires off;\n"
        "    }\n")
-patched = 0
+
+written = 0
 for link, real in files:
     try:
         text = io.open(real, encoding="utf-8", newline="").read()
@@ -214,6 +232,8 @@ for link, real in files:
     serves_http = re.search(r"listen\s+([^;]*:)?80\b", text) or re.search(r"listen\s+\[::\]:80", text)
     if not serves_http:
         continue  # a relay on :8091 must not grow a second copy of this rule
+
+    before = text
     if "qoj-json/" in text and "proxy_pass http://127.0.0.1:8090/api/" in text:
         print("[sc] nginx rule already in %s" % link)
     else:
@@ -223,22 +243,32 @@ for link, real in files:
         if not m:
             print("[sc] !! no server block in %s" % link)
             continue
-        shutil.copy2(real, "%s.bak-badge-%s" % (real, stamp))
         text = text[:m.end()] + ins + text[m.end():]
         print("[sc] nginx rule installed in %s" % link)
-        patched += 1
+
     # the templates can talk to the console directly if a rule ever gets lost,
     # and a default-src 'self' policy would block that fetch outright.
     csp = re.search(r'(add_header\s+Content-Security-Policy\s+")([^"]*)(")', text)
     if csp and "connect-src" not in csp.group(2):
         value = csp.group(2) + "; connect-src 'self' http://*:8090"
         text = text[:csp.start(2)] + value + text[csp.end(2):]
-        io.open(real, "w", encoding="utf-8", newline="").write(text)
         print("[sc] content-security-policy in %s now allows the console" % link)
-        patched += 1
-if not patched:
-    print("[sc] nginx: no site needed the rule")
+
+    if text != before:
+        shutil.copy2(real, os.path.join(BACKUP, os.path.basename(real)))
+        io.open(real, "w", encoding="utf-8", newline="").write(text)
+        written += 1
+
+if not written:
+    print("[sc] nginx: nothing to write")
 PY
+systemctl restart qojconsole 2>/dev/null && say "qojconsole restarted"
+if nginx -t 2>/tmp/nginx-t.err; then
+  systemctl reload nginx && say "nginx reloaded"
+else
+  say "!! nginx rejected the configuration - the board keeps the old rules:"
+  sed 's/^/    /' /tmp/nginx-t.err | head -6
+fi
 systemctl restart qojconsole 2>/dev/null && say "qojconsole restarted"
 nginx -t >/dev/null 2>&1 && systemctl reload nginx && say "nginx reloaded"
 sudo -u www-data /usr/bin/php8.2 /opt/domjudge/domserver/webapp/bin/console cache:clear >/dev/null 2>&1 && say "twig cache cleared"
@@ -246,6 +276,7 @@ sudo -u www-data /usr/bin/php8.2 /opt/domjudge/domserver/webapp/bin/console cach
 # ------------------------------------------------------------------ 7. report
 say "contest $CUR: $( $MYSQL -e "select concat(name,' | ',from_unixtime(cast(starttime as signed)),' -> ',from_unixtime(cast(endtime as signed)),' | enabled=',enabled) from contest where cid=$CUR" 2>/dev/null )"
 say "board: $( $MYSQL -e "select count(*) from contestteam where cid=$CUR" 2>/dev/null ) teams, $( $MYSQL -e "select count(*) from submission where cid=$CUR" 2>/dev/null ) submissions, $( $MYSQL -e "select count(*) from scorecache where cid=$CUR" 2>/dev/null ) scorecell rows"
+say "nginx running config: $( nginx -T 2>/dev/null | grep -c 'qoj-json/' ) qoj-json rule(s), $( nginx -T 2>/dev/null | grep -c 'server_name' ) server_name(s)"
 say "qoj-json/starred: $( curl -s --max-time 5 -o /tmp/sc.json -w '%{http_code}' http://127.0.0.1/qoj-json/starred.json ) $( head -c 50 /tmp/sc.json 2>/dev/null )"
 systemctl start qojreplay.timer 2>/dev/null
 say "done -- reload the scoreboard"
