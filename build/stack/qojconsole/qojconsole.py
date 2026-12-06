@@ -300,12 +300,16 @@ def apply_times(cid, when, duration_min):
             row = cur.fetchone()
             old_start = float(row[0]) if row and row[0] is not None else ts
             delta = ts - old_start
+            # unfreezetime moves with the end: a leftover value from an earlier
+            # 'end' kept the board showing 'preliminary results - not final'
+            # while the contest had been reopened by this very save.
             cur.execute("""UPDATE contest SET starttime=%s, freezetime=%s, endtime=%s,
-                           activatetime=%s, deactivatetime=%s,
+                           unfreezetime=%s, activatetime=%s, deactivatetime=%s,
                            starttime_string='', freezetime_string='',
-                           endtime_string='', activatetime_string='', deactivatetime_string='',
+                           endtime_string='', unfreezetime_string='',
+                           activatetime_string='', deactivatetime_string='',
                            starttime_enabled=1 WHERE cid=%s""",
-                        (ts, freeze, end, activate, end + 120, cid))
+                        (ts, freeze, end, end, activate, end + 120, cid))
             # Restarting a contest pushes the start into the future.  Shifting the
             # seeded rows along would park them ahead of "now" and the board would
             # show a full ranking for a contest that has not begun; drop them and

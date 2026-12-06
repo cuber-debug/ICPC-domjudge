@@ -42,7 +42,22 @@ def main():
             return
         print('replay: initialized_for=%r differs from qoj_cid=%r, but cid %s already has %d problems - continuing'
               % (cfg.get('initialized_for'), cfg.get('qoj_cid'), cfg.get('cid'), problems))
-    start = dt.datetime.fromisoformat(cfg['start']).timestamp()
+    # The contest row is the single source of truth for the clock.  Anchoring to
+    # cfg['start'] alone let a saved-started contest keep runs pushed against the
+    # previous start, and every solve on the board turned negative.
+    try:
+        con = xcpcio.conn()
+        with con.cursor() as cur:
+            cur.execute('SELECT UNIX_TIMESTAMP(starttime) FROM contest WHERE cid=%s',
+                        (int(cfg['cid']),))
+            row = cur.fetchone()
+        con.close()
+        start = float(row[0]) if row and row[0] is not None else None
+    except Exception as exc:  # noqa: BLE001
+        start = None
+        print('replay: could not read the contest clock: %s' % exc)
+    if start is None:
+        start = dt.datetime.fromisoformat(cfg['start']).timestamp()
     xcpcio.ensure_tables()
     # A board that only shows the first ten minutes looks broken: the official
     # ranking is reference material, so replay_all seeds the whole event at once
