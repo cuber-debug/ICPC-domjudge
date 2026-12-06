@@ -414,6 +414,10 @@ def main() -> None:
     require("DISK = ROOT" not in installer, "installer retains an unbootable disk location")
     require('not meta.get("url") or not meta.get("sha256")' in installer,
             "installer must reject unhashed release assets")
+    require("def desktop_dir(" in installer and "SHGetKnownFolderPath" in installer,
+            "the shortcut follows a redirected desktop")
+    require("启动 ICPC Local.bat" in installer,
+            "the install root gets a double-clickable launcher")
     require("README_B64" in installer and 'ROOT / "README.txt"' in installer
             and "write_readme()" in installer,
             "installer drops a README in the install root")

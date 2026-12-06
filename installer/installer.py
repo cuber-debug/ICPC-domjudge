@@ -494,54 +494,57 @@ README_B64 = (
     "vInvvIwK5omA5Lul5oOz5L+d55WZ5q+U6LWb6K6w5b2V55qE6K+d77yM5YWI5oqKICVMT0NBTEFQUERBVEElXElDUEMtTG9j"
     "YWxcaW1hZ2VzXGljcGMucWNvdzIg5aSN5Yi26LWw44CCCgrkuIDjgIHmgI7kuYjlkK/liqgKLS0tLS0tLS0tLS0tLS0tLS0t"
     "LS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tCuaWueW8jyAx77yI5o6o6I2Q77yJ77ya5qGM6Z2i5LiK55qE44CMSUNQ"
-    "QyBMb2NhbOOAjeWbvuaghwrmlrnlvI8gMu+8muWPjOWHu+acrOebruW9leS4i+eahCBpbWFnZXNccnVuLW1lLmJhdAoK5ZCv"
-    "5Yqo5ZCO5Lya5by55Ye65Lik5Liq56qX5Y+j77yaCiAgKiDjgIxJQ1BDIExvY2Fs44CN4oCU4oCUVGlnZXJWTkMg56qX5Y+j"
-    "77yM6L+Z5bCx5piv6Jma5ouf5py655qE5bGP5bmV77ybCiAgKiDjgIxJQ1BDIExvY2FsIFFFTVXjgI3igJTigJTlkI7lj7Dn"
-    "moQgUUVNVSDov5vnqIvnqpflj6PvvIzkuI3opoHlhbPlroPvvIzmnIDlsI/ljJbljbPlj6/jgIIKCuesrOS4gOasoeWQr+WK"
-    "qOS8mueci+WIsOeZu+W9leeVjOmdou+8iOiHquWKqOeZu+W9le+8jOe6piAyMCDnp5Lov5vmoYzpnaLvvInjgIIKCuS6jOOA"
-    "geW8gOWni+S4gOWcuuavlOi1mwotLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0KMS4g"
-    "5omT5byA6Jma5ouf5py66YeM55qE5rWP6KeI5Zmo77yM6L+b5YWl5o6n5Yi25Y+w77yaCiAgICAg6Jma5ouf5py65YaF77ya"
-    "aHR0cDovLzEyNy4wLjAuMTo4MDkxL3NldHRpbmdzCiAgICAg5a6/5Li75py677yaICBodHRwOi8vMTI3LjAuMC4xOjE4MDkw"
-    "L3NldHRpbmdzCjIuIOWhq+WGmSBRT0og5q+U6LWb57yW5Y+377yI5L6L5aaCIDEyMzbvvInjgIHkuIvkuIDlnLrlvIDlp4vm"
-    "l7bpl7TjgIHmr5TotZvml7bplb/jgIHmraPlvI/mppzljZXpk77mjqUKICAg77yI5b2i5aaCIGh0dHBzOi8vYm9hcmQueGNw"
-    "Y2lvLmNvbS9pY3BjLzQ2dGgvbmFuamluZ++8ieOAggozLiDngrnjgIzkv53lrZjlubblupTnlKjjgI3jgILns7vnu5/kvJrl"
-    "r7zlhaXpopjpnaLjgIHpk7rmu6HlrpjmlrnmppzljZXvvJvlr7zlhaXlrozmiJDliY3mppzljZXmmL7npLoKICAg44CM6Zif"
-    "5LyN5ZCN5Y2V5q2j5Zyo5a+85YWl5Lit77yM6K+356iN5ZCO4oCm4oCm44CN44CCCjQuIOavlOi1m+mhte+8mgogICAgIOiZ"
-    "muaLn+acuuWGhe+8mmh0dHA6Ly8xMjcuMC4wLjEvdGVhbQogICAgIOWuv+S4u+acuu+8miAgaHR0cDovLzEyNy4wLjAuMTox"
-    "ODA4MC90ZWFtCiAgIOeZu+W9lei0puWPtyBhY2N1YmVy77yI5a+G56CBIExpYW82NjZA77yM5Y+v5Zyo5o6n5Yi25Y+w5pS5"
-    "77yJ44CCCgrkuInjgIHnqpflj6PkuI7plK7nm5gKLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0t"
-    "LS0tLS0tCiogRjEyICAgICAgICAgICDmiZPlvIAgVk5DIOiPnOWNle+8iOe8qeaUvuOAgeWFqOWxj+OAgeWPkemAgeeJueau"
-    "iumUru+8iQoqIEN0cmwrQWx0K0VudGVyIOWFqOWxjyAvIOmAgOWHuuWFqOWxjwoqIOaLluWKqOaIluacgOWkp+WMlueql+WP"
-    "o+aXtu+8jOiZmuaLn+acuuWIhui+qOeOh+S8muiHquWKqOi3n+maj+eql+WPo+Wkp+WwjwoqIOWPsyBTaGlmdCDlj6/ku6Xm"
-    "raPluLjmiZPlpKflhpnlrZfmr43vvIjov5nmmK/mnKzlronoo4XlmajkuJPpl6jkv67ov4fnmoTvvIkKKiDpvKDmoIfljaHp"
-    "ob/nmoTor53vvJrmiornqpflj6PosIPlsI/kuIDngrnvvIzmiJblhbPmjonomZrmi5/mnLrph4zkuI3nlKjnmoTmtY/op4jl"
-    "majmoIfnrb4KCuWbm+OAgeaPkOS6pOS7o+eggQotLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0t"
-    "LS0tLS0K5pa55byPIDHvvIjnu4jnq6/vvInvvJromZrmi5/mnLrph4zmiZPlvIDnu4jnq68KICAgICBjZCB+L2ljcGMvYzEy"
-    "MzYgICAgICAgICAgICAjIOebruW9leWQjSA9IGMg5Yqg5LiK6L+Z5Zy65q+U6LWb55qE5o6n5Yi25Y+w57yW5Y+3CiAgICAg"
-    "c3VibWl0IC0tcHJvYmxlbSBBIHNyYy9BLmNwcArmlrnlvI8gMu+8iOe9kemhte+8ie+8muavlOi1m+mhteWPs+S4iuinkiBT"
-    "dWJtaXQg4oaSIOmAiemimOebriDihpIg44CM5LiK5Lyg5paH5Lu244CN5oiW44CM57KY6LS05Luj56CB44CN77yMCiAgICAg"
-    "6K+t6KiA5Lya6Ieq5Yqo6K+G5Yir44CCCgrkupTjgIHlhbPmnLrjgIHph43lkK/jgIHljYfnuqcKLS0tLS0tLS0tLS0tLS0t"
-    "LS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tCiog5YWz5py677ya6Jma5ouf5py66YeM54K55Y+z5LiK6KeS55S1"
-    "5rqQIOKGkiDlhbPmnLrvvJvmiJbku7vliqHnrqHnkIblmajnu5PmnZ8gcWVtdS1zeXN0ZW0teDg2XzY0LmV4ZQoqIOmHjeWQ"
-    "r++8mumHjeaWsOWPjOWHuyBpbWFnZXNccnVuLW1lLmJhdAoqIOWNh+e6p++8mumHjeaWsOi/kOihjCBJQ1BDLUxvY2FsLVNl"
-    "dHVwLmV4ZeOAguWug+WPquS4i+i9veWPmOWMlueahOmVnOWDj+WIhueJh++8jAogIOagoemqjOmAmui/h+WQjuiHquWKqOWB"
-    "nOaOieaXp+iZmuaLn+acuuOAgeabv+aNouejgeebmOW5tuWQr+WKqOaWsOeJiO+8iOavlOi1m+aVsOaNruWcqOejgeebmOmH"
-    "jO+8jOS8muS4gOi1t+W4pui/h+WOu++8iQoK5YWt44CB55uu5b2V57uT5p6ECi0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0t"
-    "LS0tLS0tLS0tLS0tLS0tLS0tLS0tLQpJQ1BDLUxvY2FsXAogIFJFQURNRS50eHQgICAgICAgICAgICDmnKzor7TmmI4KICBp"
-    "bWFnZXNcICAgICAgICAgICAgICAg6Jma5ouf5py656OB55uYIGljcGMucWNvdzLjgIHlhoXmoLggdm1saW51euOAgWluaXRy"
-    "ZC5pbWfjgIHlkK/liqjohJrmnKwKICBxZW11XCAgICAgICAgICAgICAgICAg5L6/5pC654mIIFFFTVUKICB2bmN2aWV3ZXI2"
-    "NC5leGUgICAgICAg5bGA5Z+f572R5a6J5YWo55qEIFZOQyDlrqLmiLfnq68KICBhZGRvbnNcICAgICAgICAgICAgICAgYXV0"
-    "b2ZpdCDoh6rpgILlupTohJrmnKzjgIHlj7MgU2hpZnQg5L+u5aSNCiAgZGlza1zjgIE3emV4dHJhXCAgICAgICDlronoo4Xm"
-    "nJ/kuLTml7bmlofku7bvvIzlj6/lv73nlaUKCuS4g+OAgeW4uOingemXrumimAotLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0t"
-    "LS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0KKiDnqpflj6Ppu5HlsY/jgIHmj5DnpLogd2FpdGluZyBmb3IgVk5D77yaCiAgICDn"
-    "rYkgNeKAkzEwIOenku+8m+S7jem7keWxj+WwseWFs+aOieS4pOS4queql+WPo++8jOmHjeaWsOWPjOWHuyBpbWFnZXNccnVu"
-    "LW1lLmJhdOOAggoqIOaPkOekuuerr+WPo+iiq+WNoOeUqO+8iDE4MDgwLzE4MDkwLzE4MDIy77yJ77yaCiAgICDlpJrljYrm"
-    "mK/kuIrkuIDmrKHnmoTomZrmi5/mnLrov5jlnKjot5HvvIzku7vliqHnrqHnkIblmajnu5PmnZ8gcWVtdS1zeXN0ZW0teDg2"
-    "XzY0LmV4ZSDlho3lkK/liqjjgIIKKiDmppzljZXnqbrnmb3jgIHlj6rmnInkuIDkuKogZGVtbyDmr5TotZvvvJoKICAgIOiv"
-    "tOaYjui/mOayoeS/neWtmOavlOi1m+mFjee9ru+8jOingeesrOS6jOiKguOAggoqIOS4i+i9veW+iOaFouaIluWksei0pe+8"
-    "mgogICAg5a6J6KOF5Zmo5Lya6Ieq5Yqo5bm26KGM5LiL6L295bm25pat54K557ut5Lyg77yb5pyJ5Luj55CG5pe26K6+572u"
-    "IEhUVFBTX1BST1hZIOWGjei/kOihjOWuieijheWZqOWNs+WPr+OAggoqIOaDs+W9u+W6lemHjeadpe+8mgogICAg5Yig5o6J"
-    "5pW05LiqIElDUEMtTG9jYWwg5paH5Lu25aS577yM5YaN6L+Q6KGMIElDUEMtTG9jYWwtU2V0dXAuZXhl44CCCg=="
+    "QyBMb2NhbOOAjeWbvuaghwrmlrnlvI8gMu+8muWPjOWHu+acrOebruW9leS4i+eahOOAjOWQr+WKqCBJQ1BDIExvY2FsLmJh"
+    "dOOAjQrmlrnlvI8gM++8muWPjOWHuyBpbWFnZXNccnVuLW1lLmJhdO+8iOecn+ato+eahOWQr+WKqOiEmuacrOWcqCBpbWFn"
+    "ZXMg6YeM77yJCgrlkK/liqjlkI7kvJrlvLnlh7rkuKTkuKrnqpflj6PvvJoKICAqIOOAjElDUEMgTG9jYWzjgI3igJTigJRU"
+    "aWdlclZOQyDnqpflj6PvvIzov5nlsLHmmK/omZrmi5/mnLrnmoTlsY/luZXvvJsKICAqIOOAjElDUEMgTG9jYWwgUUVNVeOA"
+    "jeKAlOKAlOWQjuWPsOeahCBRRU1VIOi/m+eoi+eql+WPo++8jOS4jeimgeWFs+Wug++8jOacgOWwj+WMluWNs+WPr+OAggoK"
+    "56ys5LiA5qyh5ZCv5Yqo5Lya55yL5Yiw55m75b2V55WM6Z2i77yI6Ieq5Yqo55m75b2V77yM57qmIDIwIOenkui/m+ahjOmd"
+    "ou+8ieOAggoK5LqM44CB5byA5aeL5LiA5Zy65q+U6LWbCi0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0t"
+    "LS0tLS0tLS0tLQoxLiDmiZPlvIDomZrmi5/mnLrph4znmoTmtY/op4jlmajvvIzov5vlhaXmjqfliLblj7DvvJoKICAgICDo"
+    "mZrmi5/mnLrlhoXvvJpodHRwOi8vMTI3LjAuMC4xOjgwOTEvc2V0dGluZ3MKICAgICDlrr/kuLvmnLrvvJogIGh0dHA6Ly8x"
+    "MjcuMC4wLjE6MTgwOTAvc2V0dGluZ3MKMi4g5aGr5YaZIFFPSiDmr5TotZvnvJblj7fvvIjkvovlpoIgMTIzNu+8ieOAgeS4"
+    "i+S4gOWcuuW8gOWni+aXtumXtOOAgeavlOi1m+aXtumVv+OAgeato+W8j+amnOWNlemTvuaOpQogICDvvIjlvaLlpoIgaHR0"
+    "cHM6Ly9ib2FyZC54Y3BjaW8uY29tL2ljcGMvNDZ0aC9uYW5qaW5n77yJ44CCCjMuIOeCueOAjOS/neWtmOW5tuW6lOeUqOOA"
+    "jeOAguezu+e7n+S8muWvvOWFpemimOmdouOAgemTuua7oeWumOaWueamnOWNle+8m+WvvOWFpeWujOaIkOWJjeamnOWNleaY"
+    "vuekugogICDjgIzpmJ/kvI3lkI3ljZXmraPlnKjlr7zlhaXkuK3vvIzor7fnqI3lkI7igKbigKbjgI3jgIIKNC4g5q+U6LWb"
+    "6aG177yaCiAgICAg6Jma5ouf5py65YaF77yaaHR0cDovLzEyNy4wLjAuMS90ZWFtCiAgICAg5a6/5Li75py677yaICBodHRw"
+    "Oi8vMTI3LjAuMC4xOjE4MDgwL3RlYW0KICAg55m75b2V6LSm5Y+3IGFjY3ViZXLvvIjlr4bnoIEgTGlhbzY2NkDvvIzlj6/l"
+    "nKjmjqfliLblj7DmlLnvvInjgIIKCuS4ieOAgeeql+WPo+S4jumUruebmAotLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0t"
+    "LS0tLS0tLS0tLS0tLS0tLS0tLS0KKiBGMTIgICAgICAgICAgIOaJk+W8gCBWTkMg6I+c5Y2V77yI57yp5pS+44CB5YWo5bGP"
+    "44CB5Y+R6YCB54m55q6K6ZSu77yJCiogQ3RybCtBbHQrRW50ZXIg5YWo5bGPIC8g6YCA5Ye65YWo5bGPCiog5ouW5Yqo5oiW"
+    "5pyA5aSn5YyW56qX5Y+j5pe277yM6Jma5ouf5py65YiG6L6o546H5Lya6Ieq5Yqo6Lef6ZqP56qX5Y+j5aSn5bCPCiog5Y+z"
+    "IFNoaWZ0IOWPr+S7peato+W4uOaJk+Wkp+WGmeWtl+avje+8iOi/meaYr+acrOWuieijheWZqOS4k+mXqOS/rui/h+eahO+8"
+    "iQoqIOm8oOagh+WNoemhv+eahOivne+8muaKiueql+WPo+iwg+Wwj+S4gOeCue+8jOaIluWFs+aOieiZmuaLn+acuumHjOS4"
+    "jeeUqOeahOa1j+iniOWZqOagh+etvgoK5Zub44CB5o+Q5Lqk5Luj56CBCi0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0t"
+    "LS0tLS0tLS0tLS0tLS0tLS0tLQrmlrnlvI8gMe+8iOe7iOerr++8ie+8muiZmuaLn+acuumHjOaJk+W8gOe7iOerrwogICAg"
+    "IGNkIH4vaWNwYy9jMTIzNiAgICAgICAgICAgICMg55uu5b2V5ZCNID0gYyDliqDkuIrov5nlnLrmr5TotZvnmoTmjqfliLbl"
+    "j7DnvJblj7cKICAgICBzdWJtaXQgLS1wcm9ibGVtIEEgc3JjL0EuY3BwCuaWueW8jyAy77yI572R6aG177yJ77ya5q+U6LWb"
+    "6aG15Y+z5LiK6KeSIFN1Ym1pdCDihpIg6YCJ6aKY55uuIOKGkiDjgIzkuIrkvKDmlofku7bjgI3miJbjgIznspjotLTku6Pn"
+    "oIHjgI3vvIwKICAgICDor63oqIDkvJroh6rliqjor4bliKvjgIIKCuS6lOOAgeWFs+acuuOAgemHjeWQr+OAgeWNh+e6pwot"
+    "LS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0KKiDlhbPmnLrvvJromZrmi5/mnLrph4zn"
+    "grnlj7PkuIrop5LnlLXmupAg4oaSIOWFs+acuu+8m+aIluS7u+WKoeeuoeeQhuWZqOe7k+adnyBxZW11LXN5c3RlbS14ODZf"
+    "NjQuZXhlCiog6YeN5ZCv77ya6YeN5paw5Y+M5Ye7IGltYWdlc1xydW4tbWUuYmF0Ciog5Y2H57qn77ya6YeN5paw6L+Q6KGM"
+    "IElDUEMtTG9jYWwtU2V0dXAuZXhl44CC5a6D5Y+q5LiL6L295Y+Y5YyW55qE6ZWc5YOP5YiG54mH77yMCiAg5qCh6aqM6YCa"
+    "6L+H5ZCO6Ieq5Yqo5YGc5o6J5pen6Jma5ouf5py644CB5pu/5o2i56OB55uY5bm25ZCv5Yqo5paw54mI77yI5q+U6LWb5pWw"
+    "5o2u5Zyo56OB55uY6YeM77yM5Lya5LiA6LW35bim6L+H5Y6777yJCgrlha3jgIHnm67lvZXnu5PmnoQKLS0tLS0tLS0tLS0t"
+    "LS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tCklDUEMtTG9jYWxcCiAgUkVBRE1FLnR4dCAgICAgICAgICAg"
+    "IOacrOivtOaYjgogIOWQr+WKqCBJQ1BDIExvY2FsLmJhdCAgIOWPjOWHu+WNs+WQr+WKqO+8iOetieS7t+S6juahjOmdouWb"
+    "vuagh++8iQogIGltYWdlc1wgICAgICAgICAgICAgICDomZrmi5/mnLrno4Hnm5ggaWNwYy5xY293MuOAgeWGheaguCB2bWxp"
+    "bnV644CBaW5pdHJkLmltZ+OAgeWQr+WKqOiEmuacrCBydW4tbWUuYmF0CiAgcWVtdVwgICAgICAgICAgICAgICAgIOS+v+aQ"
+    "uueJiCBRRU1VCiAgdm5jdmlld2VyNjQuZXhlICAgICAgIOWxgOWfn+e9keWuieWFqOeahCBWTkMg5a6i5oi356uvCiAgYWRk"
+    "b25zXCAgICAgICAgICAgICAgIGF1dG9maXQg6Ieq6YCC5bqU6ISa5pys44CB5Y+zIFNoaWZ0IOS/ruWkjQogIGRpc2tc44CB"
+    "N3pleHRyYVwgICAgICAg5a6J6KOF5pyf5Li05pe25paH5Lu277yM5Y+v5b+955WlCgrkuIPjgIHluLjop4Hpl67popgKLS0t"
+    "LS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tCiog56qX5Y+j6buR5bGP44CB5o+Q56S6IHdh"
+    "aXRpbmcgZm9yIFZOQ++8mgogICAg562JIDXigJMxMCDnp5LvvJvku43pu5HlsY/lsLHlhbPmjonkuKTkuKrnqpflj6PvvIzp"
+    "h43mlrDlj4zlh7sgaW1hZ2VzXHJ1bi1tZS5iYXTjgIIKKiDmj5DnpLrnq6/lj6PooqvljaDnlKjvvIgxODA4MC8xODA5MC8x"
+    "ODAyMu+8ie+8mgogICAg5aSa5Y2K5piv5LiK5LiA5qyh55qE6Jma5ouf5py66L+Y5Zyo6LeR77yM5Lu75Yqh566h55CG5Zmo"
+    "57uT5p2fIHFlbXUtc3lzdGVtLXg4Nl82NC5leGUg5YaN5ZCv5Yqo44CCCiog5qac5Y2V56m655m944CB5Y+q5pyJ5LiA5Liq"
+    "IGRlbW8g5q+U6LWb77yaCiAgICDor7TmmI7ov5jmsqHkv53lrZjmr5TotZvphY3nva7vvIzop4HnrKzkuozoioLjgIIKKiDk"
+    "uIvovb3lvojmhaLmiJblpLHotKXvvJoKICAgIOWuieijheWZqOS8muiHquWKqOW5tuihjOS4i+i9veW5tuaWreeCuee7reS8"
+    "oO+8m+acieS7o+eQhuaXtuiuvue9riBIVFRQU19QUk9YWSDlho3ov5DooYzlronoo4XlmajljbPlj6/jgIIKKiDmg7Plvbvl"
+    "upXph43mnaXvvJoKICAgIOWIoOaOieaVtOS4qiBJQ1BDLUxvY2FsIOaWh+S7tuWkue+8jOWGjei/kOihjCBJQ1BDLUxvY2Fs"
+    "LVNldHVwLmV4ZeOAggo="
 )
 
 
@@ -554,6 +557,31 @@ def write_readme() -> None:
         log(f"readme: {target}")
     except Exception as exc:  # noqa: BLE001
         log(f"readme skipped: {exc}")
+
+def desktop_dir() -> Path:
+    """The Desktop the user actually sees (it can be redirected to another drive)."""
+    try:
+        import ctypes
+
+        class GUID(ctypes.Structure):
+            _fields_ = [("Data1", ctypes.c_ulong), ("Data2", ctypes.c_ushort),
+                        ("Data3", ctypes.c_ushort), ("Data4", ctypes.c_ubyte * 8)]
+
+        folderid_desktop = GUID(
+            0xB4BFCC3A, 0xDB2C, 0x424C,
+            (ctypes.c_ubyte * 8)(0xB0, 0x29, 0x7F, 0xE9, 0x9A, 0x87, 0xC6, 0x41))
+        buf = ctypes.c_wchar_p()
+        if ctypes.windll.shell32.SHGetKnownFolderPath(
+                ctypes.byref(folderid_desktop), 0, None, ctypes.byref(buf)) == 0:
+            path = Path(buf.value)
+            ctypes.windll.ole32.CoTaskMemFree(buf)
+            if path.is_dir():
+                return path
+    except Exception:  # noqa: BLE001
+        pass
+    fallback = Path(os.environ.get("USERPROFILE", Path.home())) / "Desktop"
+    return fallback if fallback.is_dir() else Path.home()
+
 
 def shortcut() -> None:
     bat = IMAGES / "run-me.bat"
@@ -586,12 +614,25 @@ def shortcut() -> None:
     addons.mkdir(parents=True, exist_ok=True)
     (addons / "autofit.ps1").write_text(AUTOFIT_PS1, encoding="utf-8")
     (addons / "autofit.vbs").write_text(AUTOFIT_VBS % (addons / "autofit.ps1"), encoding="utf-8")
-    link = Path(os.environ.get("USERPROFILE", Path.home())) / "Desktop" / f"{APP}.lnk"
+    link = desktop_dir() / f"{APP}.lnk"
     ps = (
         "$s=(New-Object -COM WScript.Shell).CreateShortcut('%s');"
         "$s.TargetPath='%s';$s.WorkingDirectory='%s';$s.Save()"
     ) % (link, bat, IMAGES)
     subprocess.run(["powershell", "-NoProfile", "-Command", ps], check=False)
+    # A launcher in the install root: people look there first, and the real
+    # run-me.bat hides one level down inside images\.
+    starter = ROOT / "启动 ICPC Local.bat"
+    try:
+        starter.write_text(
+            "@echo off\r\n"
+            'cd /d "%~dp0"\r\n'
+            'call "images\\run-me.bat"\r\n',
+            encoding="utf-8",
+        )
+        log(f"launcher: {starter}")
+    except Exception as exc:  # noqa: BLE001
+        log(f"launcher skipped: {exc}")
     log(f"shortcut: {link}")
 
 
