@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import base64
 import os
 import shutil
 import socket
@@ -483,6 +484,77 @@ AUTOFIT_VBS = (
 )
 
 
+# The README that lands in the install root: how to start, where the pages are,
+# what to do when something looks wrong.  Base64 keeps the Chinese text intact
+# through pyinstaller on any console encoding.
+README_B64 = (
+    "SUNQQyBMb2NhbCDkvb/nlKjor7TmmI7vvIjnprvnur8gSUNQQyDmr5TotZvnjq/looPvvIkKPT09PT09PT09PT09PT09PT09"
+    "PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09Cgrov5nkuKrmlofku7blpLnlsLHmmK8gSUNQQyBMb2NhbCDnmoTlrono"
+    "o4Xnm67lvZXjgILliKDmjonlroPljbPljbjovb3vvIhWTSDph4znmoTmr5TotZvmlbDmja7kuZ/kvJrkuIDotbfmtojlpLHv"
+    "vInvvIwK5omA5Lul5oOz5L+d55WZ5q+U6LWb6K6w5b2V55qE6K+d77yM5YWI5oqKICVMT0NBTEFQUERBVEElXElDUEMtTG9j"
+    "YWxcaW1hZ2VzXGljcGMucWNvdzIg5aSN5Yi26LWw44CCCgrkuIDjgIHmgI7kuYjlkK/liqgKLS0tLS0tLS0tLS0tLS0tLS0t"
+    "LS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tCuaWueW8jyAx77yI5o6o6I2Q77yJ77ya5qGM6Z2i5LiK55qE44CMSUNQ"
+    "QyBMb2NhbOOAjeWbvuaghwrmlrnlvI8gMu+8muWPjOWHu+acrOebruW9leS4i+eahCBpbWFnZXNccnVuLW1lLmJhdAoK5ZCv"
+    "5Yqo5ZCO5Lya5by55Ye65Lik5Liq56qX5Y+j77yaCiAgKiDjgIxJQ1BDIExvY2Fs44CN4oCU4oCUVGlnZXJWTkMg56qX5Y+j"
+    "77yM6L+Z5bCx5piv6Jma5ouf5py655qE5bGP5bmV77ybCiAgKiDjgIxJQ1BDIExvY2FsIFFFTVXjgI3igJTigJTlkI7lj7Dn"
+    "moQgUUVNVSDov5vnqIvnqpflj6PvvIzkuI3opoHlhbPlroPvvIzmnIDlsI/ljJbljbPlj6/jgIIKCuesrOS4gOasoeWQr+WK"
+    "qOS8mueci+WIsOeZu+W9leeVjOmdou+8iOiHquWKqOeZu+W9le+8jOe6piAyMCDnp5Lov5vmoYzpnaLvvInjgIIKCuS6jOOA"
+    "geW8gOWni+S4gOWcuuavlOi1mwotLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0KMS4g"
+    "5omT5byA6Jma5ouf5py66YeM55qE5rWP6KeI5Zmo77yM6L+b5YWl5o6n5Yi25Y+w77yaCiAgICAg6Jma5ouf5py65YaF77ya"
+    "aHR0cDovLzEyNy4wLjAuMTo4MDkxL3NldHRpbmdzCiAgICAg5a6/5Li75py677yaICBodHRwOi8vMTI3LjAuMC4xOjE4MDkw"
+    "L3NldHRpbmdzCjIuIOWhq+WGmSBRT0og5q+U6LWb57yW5Y+377yI5L6L5aaCIDEyMzbvvInjgIHkuIvkuIDlnLrlvIDlp4vm"
+    "l7bpl7TjgIHmr5TotZvml7bplb/jgIHmraPlvI/mppzljZXpk77mjqUKICAg77yI5b2i5aaCIGh0dHBzOi8vYm9hcmQueGNw"
+    "Y2lvLmNvbS9pY3BjLzQ2dGgvbmFuamluZ++8ieOAggozLiDngrnjgIzkv53lrZjlubblupTnlKjjgI3jgILns7vnu5/kvJrl"
+    "r7zlhaXpopjpnaLjgIHpk7rmu6HlrpjmlrnmppzljZXvvJvlr7zlhaXlrozmiJDliY3mppzljZXmmL7npLoKICAg44CM6Zif"
+    "5LyN5ZCN5Y2V5q2j5Zyo5a+85YWl5Lit77yM6K+356iN5ZCO4oCm4oCm44CN44CCCjQuIOavlOi1m+mhte+8mgogICAgIOiZ"
+    "muaLn+acuuWGhe+8mmh0dHA6Ly8xMjcuMC4wLjEvdGVhbQogICAgIOWuv+S4u+acuu+8miAgaHR0cDovLzEyNy4wLjAuMTox"
+    "ODA4MC90ZWFtCiAgIOeZu+W9lei0puWPtyBhY2N1YmVy77yI5a+G56CBIExpYW82NjZA77yM5Y+v5Zyo5o6n5Yi25Y+w5pS5"
+    "77yJ44CCCgrkuInjgIHnqpflj6PkuI7plK7nm5gKLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0t"
+    "LS0tLS0tCiogRjEyICAgICAgICAgICDmiZPlvIAgVk5DIOiPnOWNle+8iOe8qeaUvuOAgeWFqOWxj+OAgeWPkemAgeeJueau"
+    "iumUru+8iQoqIEN0cmwrQWx0K0VudGVyIOWFqOWxjyAvIOmAgOWHuuWFqOWxjwoqIOaLluWKqOaIluacgOWkp+WMlueql+WP"
+    "o+aXtu+8jOiZmuaLn+acuuWIhui+qOeOh+S8muiHquWKqOi3n+maj+eql+WPo+Wkp+WwjwoqIOWPsyBTaGlmdCDlj6/ku6Xm"
+    "raPluLjmiZPlpKflhpnlrZfmr43vvIjov5nmmK/mnKzlronoo4XlmajkuJPpl6jkv67ov4fnmoTvvIkKKiDpvKDmoIfljaHp"
+    "ob/nmoTor53vvJrmiornqpflj6PosIPlsI/kuIDngrnvvIzmiJblhbPmjonomZrmi5/mnLrph4zkuI3nlKjnmoTmtY/op4jl"
+    "majmoIfnrb4KCuWbm+OAgeaPkOS6pOS7o+eggQotLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0t"
+    "LS0tLS0K5pa55byPIDHvvIjnu4jnq6/vvInvvJromZrmi5/mnLrph4zmiZPlvIDnu4jnq68KICAgICBjZCB+L2ljcGMvYzEy"
+    "MzYgICAgICAgICAgICAjIOebruW9leWQjSA9IGMg5Yqg5LiK6L+Z5Zy65q+U6LWb55qE5o6n5Yi25Y+w57yW5Y+3CiAgICAg"
+    "c3VibWl0IC0tcHJvYmxlbSBBIHNyYy9BLmNwcArmlrnlvI8gMu+8iOe9kemhte+8ie+8muavlOi1m+mhteWPs+S4iuinkiBT"
+    "dWJtaXQg4oaSIOmAiemimOebriDihpIg44CM5LiK5Lyg5paH5Lu244CN5oiW44CM57KY6LS05Luj56CB44CN77yMCiAgICAg"
+    "6K+t6KiA5Lya6Ieq5Yqo6K+G5Yir44CCCgrkupTjgIHlhbPmnLrjgIHph43lkK/jgIHljYfnuqcKLS0tLS0tLS0tLS0tLS0t"
+    "LS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tCiog5YWz5py677ya6Jma5ouf5py66YeM54K55Y+z5LiK6KeS55S1"
+    "5rqQIOKGkiDlhbPmnLrvvJvmiJbku7vliqHnrqHnkIblmajnu5PmnZ8gcWVtdS1zeXN0ZW0teDg2XzY0LmV4ZQoqIOmHjeWQ"
+    "r++8mumHjeaWsOWPjOWHuyBpbWFnZXNccnVuLW1lLmJhdAoqIOWNh+e6p++8mumHjeaWsOi/kOihjCBJQ1BDLUxvY2FsLVNl"
+    "dHVwLmV4ZeOAguWug+WPquS4i+i9veWPmOWMlueahOmVnOWDj+WIhueJh++8jAogIOagoemqjOmAmui/h+WQjuiHquWKqOWB"
+    "nOaOieaXp+iZmuaLn+acuuOAgeabv+aNouejgeebmOW5tuWQr+WKqOaWsOeJiO+8iOavlOi1m+aVsOaNruWcqOejgeebmOmH"
+    "jO+8jOS8muS4gOi1t+W4pui/h+WOu++8iQoK5YWt44CB55uu5b2V57uT5p6ECi0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0t"
+    "LS0tLS0tLS0tLS0tLS0tLS0tLS0tLQpJQ1BDLUxvY2FsXAogIFJFQURNRS50eHQgICAgICAgICAgICDmnKzor7TmmI4KICBp"
+    "bWFnZXNcICAgICAgICAgICAgICAg6Jma5ouf5py656OB55uYIGljcGMucWNvdzLjgIHlhoXmoLggdm1saW51euOAgWluaXRy"
+    "ZC5pbWfjgIHlkK/liqjohJrmnKwKICBxZW11XCAgICAgICAgICAgICAgICAg5L6/5pC654mIIFFFTVUKICB2bmN2aWV3ZXI2"
+    "NC5leGUgICAgICAg5bGA5Z+f572R5a6J5YWo55qEIFZOQyDlrqLmiLfnq68KICBhZGRvbnNcICAgICAgICAgICAgICAgYXV0"
+    "b2ZpdCDoh6rpgILlupTohJrmnKzjgIHlj7MgU2hpZnQg5L+u5aSNCiAgZGlza1zjgIE3emV4dHJhXCAgICAgICDlronoo4Xm"
+    "nJ/kuLTml7bmlofku7bvvIzlj6/lv73nlaUKCuS4g+OAgeW4uOingemXrumimAotLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0t"
+    "LS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0KKiDnqpflj6Ppu5HlsY/jgIHmj5DnpLogd2FpdGluZyBmb3IgVk5D77yaCiAgICDn"
+    "rYkgNeKAkzEwIOenku+8m+S7jem7keWxj+WwseWFs+aOieS4pOS4queql+WPo++8jOmHjeaWsOWPjOWHuyBpbWFnZXNccnVu"
+    "LW1lLmJhdOOAggoqIOaPkOekuuerr+WPo+iiq+WNoOeUqO+8iDE4MDgwLzE4MDkwLzE4MDIy77yJ77yaCiAgICDlpJrljYrm"
+    "mK/kuIrkuIDmrKHnmoTomZrmi5/mnLrov5jlnKjot5HvvIzku7vliqHnrqHnkIblmajnu5PmnZ8gcWVtdS1zeXN0ZW0teDg2"
+    "XzY0LmV4ZSDlho3lkK/liqjjgIIKKiDmppzljZXnqbrnmb3jgIHlj6rmnInkuIDkuKogZGVtbyDmr5TotZvvvJoKICAgIOiv"
+    "tOaYjui/mOayoeS/neWtmOavlOi1m+mFjee9ru+8jOingeesrOS6jOiKguOAggoqIOS4i+i9veW+iOaFouaIluWksei0pe+8"
+    "mgogICAg5a6J6KOF5Zmo5Lya6Ieq5Yqo5bm26KGM5LiL6L295bm25pat54K557ut5Lyg77yb5pyJ5Luj55CG5pe26K6+572u"
+    "IEhUVFBTX1BST1hZIOWGjei/kOihjOWuieijheWZqOWNs+WPr+OAggoqIOaDs+W9u+W6lemHjeadpe+8mgogICAg5Yig5o6J"
+    "5pW05LiqIElDUEMtTG9jYWwg5paH5Lu25aS577yM5YaN6L+Q6KGMIElDUEMtTG9jYWwtU2V0dXAuZXhl44CCCg=="
+)
+
+
+def write_readme() -> None:
+    """Drop a plain-text manual next to the launcher, refreshed on every install."""
+    target = ROOT / "README.txt"
+    try:
+        body = base64.b64decode(README_B64).decode("utf-8")
+        target.write_text(body, encoding="utf-8-sig", newline="\r\n")
+        log(f"readme: {target}")
+    except Exception as exc:  # noqa: BLE001
+        log(f"readme skipped: {exc}")
+
 def shortcut() -> None:
     bat = IMAGES / "run-me.bat"
     bat.write_text(
@@ -597,7 +669,8 @@ def run(manifest: dict, bar: ttk.Progressbar, label: tk.Label) -> None:
         for p in parts:
             p.unlink(missing_ok=True)
 
-        stage("Stage 7/8 — creating desktop shortcut")
+        stage("Stage 7/8 — creating the desktop shortcut and README")
+        write_readme()
         shortcut()
         stage("Stage 8/8 — starting ICPC Local")
         root.after(0, lambda: bar.configure(value=bar["maximum"]))
