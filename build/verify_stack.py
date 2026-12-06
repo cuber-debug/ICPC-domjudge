@@ -308,6 +308,9 @@ def main() -> None:
     team_base = text("overlay/domserver/webapp/templates/team/base.html.twig")
     require("qoj-team-refresh" in team_base,
             "the team page must refresh itself while a verdict is pending")
+    submit_scripts = text("overlay/domserver/webapp/templates/team/partials/submit_scripts.html.twig")
+    require("var formelt = this;" in submit_scripts,
+            "the submit summary must not reference an undefined form")
     nginx_site = text("etc/nginx/domjudge")
     base_twig = text("overlay/domserver/webapp/templates/base.html.twig")
     require("location ^~ /qoj-json/" in nginx_site

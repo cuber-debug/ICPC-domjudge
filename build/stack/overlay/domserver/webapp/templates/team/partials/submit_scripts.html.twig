@@ -271,13 +271,17 @@
         });
 
         $body.on('submit', 'form[name=submit_problem]', function () {
+            var formelt = this;
             var langelt = document.getElementById("submit_problem_language");
+            var fileelt = document.getElementById("submit_problem_code");
+            var probelt = document.getElementById("submit_problem_problem");
+            // The stock page has all three; a theme (or a bad paste) may not, and
+            // an exception here used to kill the submit before it was sent.
+            if (!langelt || !fileelt || !probelt || !fileelt.files || !fileelt.files.length) return true;
             var language = langelt.options[langelt.selectedIndex].value;
             var languagetxt = langelt.options[langelt.selectedIndex].text;
-            var fileelt = document.getElementById("submit_problem_code");
             var filenames = fileelt.files;
             var filename = filenames[0].name;
-            var probelt = document.getElementById("submit_problem_problem");
             var problem = probelt.options[probelt.selectedIndex].value;
             var problemtxt = probelt.options[probelt.selectedIndex].text;
 
@@ -319,7 +323,7 @@
             $('#qoj-submit-summary').remove();
             $('<div id="qoj-submit-summary" class="alert alert-info"></div>')
                 .text(question.replace(/\n+/g, ' '))
-                .insertAfter($(form).find('button[type=submit]').first().parent());
+                .insertAfter($(formelt).find('button[type=submit]').first().parent());
             return true;
         });
 
