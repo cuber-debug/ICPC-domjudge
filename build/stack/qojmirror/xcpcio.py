@@ -390,7 +390,13 @@ def set_contest_window(dj_cid, start_ts, duration_s, frozen_s, practice_s=0):
 
 
 def push(cid, dj_cid, due_start=None, due=True):
-    """Turn xcp_run rows into DOMjudge submissions for the given contest."""
+    """Turn xcp_run rows into DOMjudge submissions for the given contest.
+
+    due_start anchors every run to the local contest clock.  Without it the
+    timestamps fall back to the source event's own start (years in the past for
+    a replayed regional), and the scoreboard shows negative solve times, so the
+    local contest's starttime is the default rather than "now".
+    """
     c = conn()
     try:
         with c.cursor() as cur:
@@ -401,6 +407,12 @@ def push(cid, dj_cid, due_start=None, due=True):
                 return 0
             path, start_ts, duration, _pen, _pq = meta
             start_ts, duration = int(start_ts), int(duration)
+            if due_start is None:
+                cur.execute("SELECT starttime FROM contest WHERE cid=%s", (dj_cid,))
+                row = cur.fetchone()
+                if row and row[0]:
+                    due_start = int(float(row[0]))
+                    print("push: anchoring runs to contest %s start %s" % (dj_cid, due_start))
             # A live contest must not show the future: until the local clock
             # reaches the start time there is nothing to draw, and seeding teams
             # now would put a wall of 0-point rows on an unstarted board.

@@ -322,6 +322,8 @@ def main() -> None:
     require("stale team purge" in xcpcio,
             "a mirrored team from another event is removed with this source")
     require("t.externalid NOT IN" in xcpcio, "the purge keys on the current source")
+    require("anchoring runs to contest" in xcpcio,
+            "replay anchors runs to the local contest clock")
     require("without a problem" in xcpcio,
             "runs that cannot be mapped must be counted and reported, never dropped silently")
     _qc = text("qojconsole/qojconsole.py")
