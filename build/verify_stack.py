@@ -113,6 +113,9 @@ def main() -> None:
             "console must load bridge/API credentials from root-only guest files")
     require('"restart", "qojjudge.service"' in console or '"restart", "qojjudge.service"'.strip('"') in console,
             "a saved contest restarts the judge that caches its id")
+    require("api/cookie.json" in console and "绑定已过期，重新绑定" in console
+            and "榜单回放（最近 6 行）" in console,
+            "the console shows an expired cookie and the replay failures it caused")
     require("def cached_event_name(" in console and "SELECT name FROM xcp_meta" in console,
             "a contest without qoj access still gets the cached event name")
     require("re.fullmatch(r\"[A-Z][A-Z0-9_]{0,15}\", letter)" in console

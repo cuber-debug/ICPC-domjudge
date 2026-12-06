@@ -1,6 +1,7 @@
 #!/home/accuber/.qojenv/.venv/bin/python
 """Local ICPC console: contest settings (QOJ id / start / interval / register url),
 local accounts bound to our DOMjudge team, and help."""
+import html
 import json
 import os
 import sqlite3
@@ -814,7 +815,41 @@ def settings():
     _v_off = _f.get("official_url") if _f else cfg.get("official_url", "")
     _v_dur = _f.get("duration_min") or cfg.get("duration_min", 300)
     _init_tail = switch_log_tail()
-    _init_log_card = ("<div class='card'><h3>初始化日志</h3><pre>%s</pre></div>" % _init_tail
+    def _red(text):
+        """Paint the lines that say something failed, so they are not read as noise."""
+        marks = ("失败", "错误", "不能", "异常", "超时", "failed", "error", "Error",
+                 "Traceback", "Timeout", "refused", "unreachable")
+        out = []
+        for line in (text or "").splitlines():
+            if any(m in line for m in marks):
+                out.append("<span style='color:#dc3545;font-weight:600'>%s</span>"
+                           % html.escape(line))
+            else:
+                out.append(html.escape(line))
+        return "\n".join(out)
+
+    def _replay_status():
+        """Last few replay lines, so a dead replay is visible without journalctl."""
+        try:
+            out = _sp.run(["journalctl", "-u", "qojreplay", "--no-pager", "-n", "6",
+                           "--output", "cat"], capture_output=True, text=True, timeout=10)
+            return (out.stdout or "").strip()
+        except Exception:  # noqa: BLE001
+            return ""
+
+    _replay_tail = _replay_status()
+    try:
+        _judge_tail = (_sp.run(["journalctl", "-u", "qojjudge", "--no-pager", "-n", "5",
+                                "--output", "cat"], capture_output=True, text=True,
+                               timeout=10).stdout or "").strip()
+    except Exception:  # noqa: BLE001
+        _judge_tail = ""
+    _init_log_card = ("<div class='card'><h3>初始化日志</h3><pre>%s</pre>%s</div>"
+                      % (_red(_init_tail),
+                         ("<h4 style='margin-top:1rem'>榜单回放（最近 6 行）</h4><pre>%s</pre>"
+                          % _red(_replay_tail)) if _replay_tail else "")
+                      + (("<h4 style='margin-top:1rem'>判题（最近 5 行）</h4><pre>%s</pre>"
+                          % _red(_judge_tail)) if _judge_tail else "")
                       if _init_tail else
                       "<div class='card'><h3>初始化日志</h3><p class='hint'>还没有初始化记录。</p></div>")
     save_button = ("<button type='submit' name='action' value='save'>保存并应用</button>"
@@ -853,16 +888,32 @@ def settings():
     _ckl, _ckw = _ck_state()
     _our = (cfg.get("our_team") or "").strip()
     _bound = bool(_ckw) and _ckw == _our
+    _expired = (not _bound) and any(k in (_ckl or "") for k in ("过期", "失效", "无效"))
     _mark = ("<b style='color:#28a745;font-size:17px'>✓ 已绑定</b>" if _bound
              else "<b style='color:#dc3545;font-size:17px'>× 未绑定</b>")
-    _who = ("当前绑定账号：<b>%s</b>" % _ckw) if _bound else "先绑定账号：在打开的窗口里登录 QOJ，登录完成后关掉窗口。"
+    _who = ("当前绑定账号：<b>%s</b>（本次校验：%s）" % (_ckw, html.escape(_ckl or "有效")) if _bound
+            else ("<b style='color:#dc3545'>%s</b>。请重新绑定：在打开的窗口里登录 QOJ，登录完成后窗口会自动关掉。"
+                  % html.escape(_ckl or "未绑定")
+                  if _expired else
+                  "先绑定账号：在打开的窗口里登录 QOJ，登录完成后关掉窗口。"))
     _btn = ("<a class='btn' style='background:#f5e6a8;color:#1a1a1a' href='/register'>切换账号</a>"
-            if _bound else "<a class='btn green' href='/register'>绑定账号</a>")
+            if _bound else
+            ("<a class='btn red' href='/register'>绑定已过期，重新绑定</a>" if _expired
+             else "<a class='btn green' href='/register'>绑定账号</a>"))
     body = ("<div class='card'><h3>绑定账号</h3><p>%s &nbsp; %s</p><p>%s</p></div>" % (_mark, _who, _btn)) + body
     if notice:
         safe_notice = json.dumps(notice, ensure_ascii=False).replace("</", "<\\/")
         body += "<script>window.addEventListener('DOMContentLoaded',function(){alert(%s);history.replaceState(null,'',location.pathname);});</script>" % safe_notice
     return page("比赛设置", body)
+
+
+@app.route("/api/cookie.json")
+def api_cookie():
+    """Tell anyone who asks whether the saved QOJ cookie still works."""
+    label, who = _ck_state()
+    expired = ("过期" in (label or "")) or ("失效" in (label or "")) or ("无效" in (label or ""))
+    return jsonify({"ok": bool(who) and not expired, "user": who, "label": label,
+                    "checked_at": time.strftime("%Y-%m-%d %H:%M:%S")})
 
 
 @app.route("/api/first-ac.json")
@@ -1677,4 +1728,11 @@ def cli_submit():
 
 
 if __name__ == "__main__":
+    # Say it out loud once at boot: a dead cookie makes every judging attempt
+    # fail, and that used to be visible only in journalctl.
+    try:
+        _cl, _cw = _ck_state()
+        print("cookie: %s" % _cl, flush=True)
+    except Exception as _exc:  # noqa: BLE001
+        print("cookie: unknown (%s)" % _exc, flush=True)
     app.run(host="127.0.0.1", port=8090, debug=False, threaded=True)
