@@ -780,6 +780,15 @@ def settings():
                 subprocess.Popen([PY, "/opt/qojconsole/qojswitch.py", str(new_cid), str(_ph)],
                                  stdout=open(SWITCH_LOG, "a"), stderr=subprocess.STDOUT,
                                  start_new_session=True)
+                # qojjudge reads the contest id once, at import time.  Without a
+                # restart it keeps judging the previous round (cid 0 on a fresh
+                # install), so a brand new submission answers "No testcases set".
+                try:
+                    subprocess.Popen(["/bin/systemctl", "restart", "qojjudge.service"],
+                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                     start_new_session=True)
+                except Exception as exc:  # noqa: BLE001
+                    log("qojjudge restart failed: %s" % exc)
                 notice = ("已保存：开始 %s / 封榜 %s / 结束 %s。正在导入 QOJ%d 的题面与 PDF；导入完成前榜单不会混入上一场数据。"
                           % (st, fr, en, new_cid))
         except Exception as exc:  # noqa: BLE001

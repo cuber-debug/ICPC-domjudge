@@ -111,6 +111,8 @@ def main() -> None:
     require("DJ_DB_PASS is required in /etc/qojbridge.env" in console
             and "KcUZrQeWM5V4Izkd" not in console and "swMQPlRu8gA0afLD" not in console,
             "console must load bridge/API credentials from root-only guest files")
+    require('"restart", "qojjudge.service"' in console or '"restart", "qojjudge.service"'.strip('"') in console,
+            "a saved contest restarts the judge that caches its id")
     require("def cached_event_name(" in console and "SELECT name FROM xcp_meta" in console,
             "a contest without qoj access still gets the cached event name")
     require("re.fullmatch(r\"[A-Z][A-Z0-9_]{0,15}\", letter)" in console
