@@ -563,19 +563,44 @@ def register_banner(cfg):
     # banner removed on purpose: virtual registration is handled outside
     return ""
 
+def cached_event_name():
+    """Event name already stored by the XCPC.io mirror, if there is one.
+
+    A guest without QOJ cookies cannot read qoj.ac, but the board cache it just
+    seeded still carries the official title; using it keeps 'QOJ 1236' out of the
+    scoreboard header."""
+    try:
+        cfg = load_cfg()
+        src = (cfg.get("xcp_cid") or cfg.get("source_path") or "").strip()
+        if not src:
+            return ""
+        conn = pymysql.connect(**DB)
+        try:
+            with conn.cursor() as c:
+                c.execute("SELECT name FROM xcp_meta WHERE cid=%s LIMIT 1", (src,))
+                row = c.fetchone()
+        finally:
+            conn.close()
+        return (row[0] or "").strip() if row else ""
+    except Exception:  # noqa: BLE001
+        return ""
+
+
 def contest_title(qoj_cid):
-    """Best-effort real QOJ contest name (falls back to 'QOJ <id>')."""
+    """Best-effort real contest name: qoj.ac, then the board cache, then 'QOJ <id>'."""
+    name = ""
     try:
         sys.path.insert(0, "/opt/qojportal")
         import qojapi as _q
         _q.COOKIE_FILE = "/home/accuber/.qoj/cookies.json"
         sess = _q.session()
         html = _q.fetch_contest(sess, int(qoj_cid))
-        name = _q.contest_name(html) or ""
-        return name.strip() or ("QOJ %d" % int(qoj_cid))
+        name = (_q.contest_name(html) or "").strip()
     except Exception as exc:  # noqa: BLE001
         sys.stderr.write("contest_title failed: %s\n" % exc)
-        return "QOJ %d" % int(qoj_cid)
+    if not name:
+        name = cached_event_name()
+    return name or ("QOJ %d" % int(qoj_cid))
 
 
 def ensure_placeholder(qoj_cid, name):
