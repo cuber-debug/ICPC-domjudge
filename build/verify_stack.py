@@ -228,6 +228,7 @@ def main() -> None:
             and "runuser -l accuber" in rootfs and "XDG_CONFIG_HOME=/home/accuber/.config" in rootfs,
             "release image must preload Code extensions under accuber rather than the runner home")
     firstboot = text("firstboot.sh")
+    require("timeout 900 runuser" in firstboot, "playwright download is capped")
     require("playwright install chromium" in firstboot and "PLAYWRIGHT_BROWSERS_PATH" in firstboot
             and "def chrome_binary():" in capture and "PLAYWRIGHT_CACHE" in capture,
             "first boot must preload and dynamically locate Playwright Chromium for /register")

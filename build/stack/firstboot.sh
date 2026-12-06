@@ -47,12 +47,14 @@ fi
 # Preload Playwright Chromium for /register binding, QOJ capture and PDF import.
 # Keep it in accuber's normal cache so every service uses the same offline browser.
 PW_OK=0
+# playwright's own downloader has no timeout of its own; one dead CDN connection
+# used to freeze the whole image build, so each attempt is capped at 15 minutes.
 for attempt in 1 2 3; do
-  if runuser -l "$USER_NAME" -c "HOME=/home/$USER_NAME PLAYWRIGHT_BROWSERS_PATH=/home/$USER_NAME/.cache/ms-playwright $VENV/bin/python -m playwright install chromium"; then
+  if timeout 900 runuser -l "$USER_NAME" -c "HOME=/home/$USER_NAME PLAYWRIGHT_BROWSERS_PATH=/home/$USER_NAME/.cache/ms-playwright $VENV/bin/python -m playwright install chromium"; then
     PW_OK=1
     break
   fi
-  echo "playwright chromium: attempt $attempt failed, retrying" >&2
+  echo "playwright chromium: attempt $attempt failed or timed out, retrying" >&2
   sleep 10
 done
 if [ "$PW_OK" -ne 1 ]; then

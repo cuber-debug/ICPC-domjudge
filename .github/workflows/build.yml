@@ -11,6 +11,9 @@ permissions:
 jobs:
   image:
     runs-on: ubuntu-24.04
+    # A wedged download inside the chroot must fail the job, not hold the queue
+    # for hours; the slowest healthy build so far was 22 minutes.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Verify release stack
