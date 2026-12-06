@@ -1,0 +1,12 @@
+[Unit]
+Description=Keep php (and therefore DOMjudge) on the guest's own clock
+After=php8.2-fpm.service mariadb.service
+Wants=php8.2-fpm.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/qoj-fix-timezone
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

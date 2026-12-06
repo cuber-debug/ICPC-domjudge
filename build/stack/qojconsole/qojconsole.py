@@ -282,6 +282,24 @@ def recompute_cache(cid):
     return done.returncode == 0
 
 
+
+def _reset_workspace():
+    """Wipe the current round's src and let mkws.py lay the skeletons back down."""
+    import shutil
+
+    cfg = load_cfg()
+    qoj_cid = cfg.get("qoj_cid")
+    if not qoj_cid:
+        return
+    ws = "/home/accuber/icpc/c%s" % qoj_cid
+    src = os.path.join(ws, "src")
+    if os.path.isdir(src):
+        shutil.rmtree(src, ignore_errors=True)
+    subprocess.run([PY, "/opt/qojmirror/mkws.py"], capture_output=True, timeout=600)
+    subprocess.run(["chown", "-R", "accuber:accuber", ws], capture_output=True, timeout=120)
+    print("workspace reset: %s (skeletons restored)" % src)
+
+
 def apply_times(cid, when, duration_min):
     ts = int(time.mktime(time.strptime(when, "%Y-%m-%dT%H:%M")))
     freeze = ts + (duration_min - 60) * 60
@@ -317,6 +335,7 @@ def apply_times(cid, when, duration_min):
             # Shifting keeps every contest minute intact, and rows that would now
             # sit in the future are dropped so the replay can release them when
             # their minute actually arrives.
+            restarting = False
             if abs(delta) >= 60:
                 cur.execute("UPDATE submission SET submittime = submittime + %s "
                             "WHERE cid=%s AND externalid LIKE 'xcp:%%'", (delta, cid))
@@ -329,8 +348,15 @@ def apply_times(cid, when, duration_min):
                             "AND s.submittime > UNIX_TIMESTAMP()", (cid,))
                 cur.execute("DELETE FROM submission WHERE cid=%s AND externalid LIKE 'xcp:%%' "
                             "AND submittime > UNIX_TIMESTAMP()", (cid,))
+                # A restart is a new round: the mirrored rows above only cover the
+                # replayed board, so the team's own attempts have to go too, or the
+                # ranking still carries code from the round that just ended.
+                cur.execute("DELETE j FROM judging j JOIN submission s "
+                            "ON s.submitid=j.submitid WHERE s.cid=%s", (cid,))
+                cur.execute("DELETE FROM submission WHERE cid=%s", (cid,))
                 cur.execute("DELETE FROM scorecache WHERE cid=%s", (cid,))
                 cur.execute("DELETE FROM rankcache WHERE cid=%s", (cid,))
+                restarting = True
             elif abs(delta) >= 1:
                 cur.execute("UPDATE submission SET submittime=submittime+%s "
                             "WHERE cid=%s AND externalid LIKE 'xcp:%%'", (delta, cid))
@@ -341,9 +367,15 @@ def apply_times(cid, when, duration_min):
             # a team's own attempt can never sit before the start line
             cur.execute("UPDATE submission SET submittime=%s WHERE cid=%s AND submittime<%s",
                         (ts, cid, ts))
-
     finally:
         conn.close()
+    if restarting:
+        # the operator asked for a fresh round: the code in ~/icpc/c<N>/src belongs
+        # to the round that ended, so put the skeletons back
+        try:
+            _reset_workspace()
+        except Exception as exc:  # noqa: BLE001 - a restart must not fail on this
+            print("workspace reset failed: %s" % exc)
     if abs(delta) >= 1:
         recompute_cache(cid)
     return (datetime.fromtimestamp(ts), datetime.fromtimestamp(freeze),

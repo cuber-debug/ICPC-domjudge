@@ -542,9 +542,15 @@ def main() -> None:
             "deploy-stack.sh must refresh the workspace docs")
     require("def repair_statements(" in djimport and "still no statement for" in djimport,
             "djimport repairs and reports missing statements")
+    tzfix = (STACK / "usr" / "local" / "bin" / "qoj-fix-timezone").read_text(encoding="utf-8")
+    require("zzzz-qoj-timezone.ini" in tzfix and "date.timezone" in tzfix and
+            "qoj-fix-timezone" in firstboot,
+            "the image keeps php on the guest clock")
     require("submittime = submittime + %s" in console and
             "the operator's start rebuilds the rows" in console,
             "a saved start re-anchors the board instead of moving the window")
+    require("def _reset_workspace(" in console and "DELETE FROM submission WHERE cid=%s" in console,
+            "a restart clears the round and its workspace")
 
     print("stack verification passed: safe config, credentials, timers, overlay, installer integrity")
 

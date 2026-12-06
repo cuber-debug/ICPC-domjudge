@@ -1,0 +1,32 @@
+#!/bin/bash
+# DOMjudge renders every timestamp with PHP's zone.  An image whose php.ini still
+# says UTC shows the whole schedule eight hours off and the operator reports the
+# contest start as wrong, while the console (php-cli) looks fine on the guest.
+# Keep every php version and both SAPIs on the guest's own clock.
+set -u
+
+TZ_NAME=$(timedatectl show -p Timezone --value 2>/dev/null || true)
+if [ -z "$TZ_NAME" ] || [ "$TZ_NAME" = "UTC" ]; then
+    TZ_NAME=$(cat /etc/timezone 2>/dev/null || echo UTC)
+fi
+[ -n "$TZ_NAME" ] || exit 0
+[ "$TZ_NAME" = "UTC" ] && exit 0
+
+changed=0
+for ini in /etc/php/*/fpm/php.ini /etc/php/*/cli/php.ini; do
+    [ -f "$ini" ] || continue
+    sed -i -E "s|^[[:space:]]*;?[[:space:]]*date\.timezone[[:space:]]*=.*|date.timezone = ${TZ_NAME}|" "$ini"
+    changed=1
+done
+
+# conf.d is parsed after php.ini, so this also overrides a leftover value.
+for confdir in /etc/php/*/fpm/conf.d /etc/php/*/cli/conf.d; do
+    [ -d "$confdir" ] || continue
+    printf '[PHP]\ndate.timezone = %s\n' "$TZ_NAME" > "$confdir/zzzz-qoj-timezone.ini"
+done
+
+for svc in $(systemctl list-unit-files 'php*-fpm.service' --no-legend 2>/dev/null | awk '{print $1}'); do
+    systemctl restart "$svc" 2>/dev/null || true
+done
+
+echo "php timezone set to ${TZ_NAME}"
