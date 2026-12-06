@@ -16,6 +16,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import time
 import tempfile
 import threading
 import tkinter as tk
@@ -358,6 +359,25 @@ def require_whpx() -> None:
     )
 
 
+def _forget_running_vm(target: Path, attempts: int = 20) -> None:
+    """Windows refuses to replace a disk a running qemu still holds open.
+
+    An installer run can start the VM at the end and then be re-run while it is
+    still up, so stop the guest first and give the handle a moment to go away.
+    """
+    if os.name != "nt":
+        return
+    subprocess.run(["taskkill", "/IM", "qemu-system-x86_64.exe", "/F"],
+                   capture_output=True)
+    for _ in range(attempts):
+        try:
+            with target.open("ab"):
+                pass
+            return
+        except OSError:
+            time.sleep(0.5)
+
+
 def assemble(parts: list[Path], out: Path) -> None:
     """Atomically rebuild the disk from the verified release parts.
 
@@ -369,7 +389,17 @@ def assemble(parts: list[Path], out: Path) -> None:
         for p in parts:
             with p.open("rb") as src:
                 shutil.copyfileobj(src, dst, CHUNK)
-    tmp.replace(out)
+    _forget_running_vm(out)
+    last = None
+    for attempt in range(10):
+        try:
+            tmp.replace(out)
+            return
+        except PermissionError as exc:          # WINERROR 5 / 32 on a busy disk
+            last = exc
+            log(f"  {out.name} is busy, retrying ({attempt + 1}/10)")
+            time.sleep(1.0)
+    raise RuntimeError(f"could not replace {out}: {last}")
 
 
 AUTOFIT_PS1 = r"""

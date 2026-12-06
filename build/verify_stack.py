@@ -404,6 +404,8 @@ def main() -> None:
     require("DISK = ROOT" not in installer, "installer retains an unbootable disk location")
     require('not meta.get("url") or not meta.get("sha256")' in installer,
             "installer must reject unhashed release assets")
+    require("_forget_running_vm" in installer and "is busy, retrying" in installer,
+            "installer replaces a disk a running guest may still hold")
     require('assembling verified {out.name}' in installer and 'image already assembled' not in installer,
             "installer must rebuild the disk from verified release parts")
     require("max_attempts = 100" in installer and 'incomplete response ({done}/{total} bytes)' in installer
