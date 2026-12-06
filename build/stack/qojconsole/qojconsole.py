@@ -310,17 +310,25 @@ def apply_times(cid, when, duration_min):
                            activatetime_string='', deactivatetime_string='',
                            starttime_enabled=1 WHERE cid=%s""",
                         (ts, freeze, end, end, activate, end + 120, cid))
-            # Restarting a contest pushes the start into the future.  Shifting the
-            # seeded rows along would park them ahead of "now" and the board would
-            # show a full ranking for a contest that has not begun; drop them and
-            # let the replay release the source again from the new start.
-            # A restart may keep the same contest; the rows of the round that just
-            # ended still have to go, or the board opens with the old ranking.
-            restarting = abs(delta) >= 60
-            if restarting:
+            # The operator's start time wins: the operator's start rebuilds the rows,
+            # the rows never drag the window.  Shifting keeps every contest minute
+            # intact; rows that would sit in the future are dropped so the replay
+            # can release them when their minute arrives.
+            # Shifting keeps every contest minute intact, and rows that would now
+            # sit in the future are dropped so the replay can release them when
+            # their minute actually arrives.
+            if abs(delta) >= 60:
+                cur.execute("UPDATE submission SET submittime = submittime + %s "
+                            "WHERE cid=%s AND externalid LIKE 'xcp:%%'", (delta, cid))
+                cur.execute("UPDATE judging j JOIN submission s ON s.submitid=j.submitid "
+                            "SET j.starttime=j.starttime+%s, j.endtime=j.endtime+%s "
+                            "WHERE s.cid=%s AND s.externalid LIKE 'xcp:%%'",
+                            (delta, delta, cid))
                 cur.execute("DELETE j FROM judging j JOIN submission s ON s.submitid=j.submitid "
-                            "WHERE s.cid=%s", (cid,))
-                cur.execute("DELETE FROM submission WHERE cid=%s", (cid,))
+                            "WHERE s.cid=%s AND s.externalid LIKE 'xcp:%%' "
+                            "AND s.submittime > UNIX_TIMESTAMP()", (cid,))
+                cur.execute("DELETE FROM submission WHERE cid=%s AND externalid LIKE 'xcp:%%' "
+                            "AND submittime > UNIX_TIMESTAMP()", (cid,))
                 cur.execute("DELETE FROM scorecache WHERE cid=%s", (cid,))
                 cur.execute("DELETE FROM rankcache WHERE cid=%s", (cid,))
             elif abs(delta) >= 1:
@@ -330,9 +338,13 @@ def apply_times(cid, when, duration_min):
                             "SET j.starttime=j.starttime+%s, j.endtime=j.endtime+%s "
                             "WHERE s.cid=%s AND s.externalid LIKE 'xcp:%%'",
                             (delta, delta, cid))
+            # a team's own attempt can never sit before the start line
+            cur.execute("UPDATE submission SET submittime=%s WHERE cid=%s AND submittime<%s",
+                        (ts, cid, ts))
+
     finally:
         conn.close()
-    if abs(delta) >= 1 or restarting:
+    if abs(delta) >= 1:
         recompute_cache(cid)
     return (datetime.fromtimestamp(ts), datetime.fromtimestamp(freeze),
             datetime.fromtimestamp(end))

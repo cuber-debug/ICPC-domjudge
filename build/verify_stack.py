@@ -542,6 +542,9 @@ def main() -> None:
             "deploy-stack.sh must refresh the workspace docs")
     require("def repair_statements(" in djimport and "still no statement for" in djimport,
             "djimport repairs and reports missing statements")
+    require("submittime = submittime + %s" in console and
+            "the operator's start rebuilds the rows" in console,
+            "a saved start re-anchors the board instead of moving the window")
 
     print("stack verification passed: safe config, credentials, timers, overlay, installer integrity")
 
