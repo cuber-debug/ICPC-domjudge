@@ -29,15 +29,21 @@ if [ ! -x "$VENV/bin/python" ]; then
   # The image is baked inside a chroot that borrows the runner's network; a
   # single blip there used to cost a whole 40 minute build.
   ok=0
-  for attempt in 1 2 3; do
-    if "$VENV/bin/pip" install -q --retries 10 --timeout 60 \
-        --index-url https://pypi.tuna.tsinghua.edu.cn/simple \
-        flask pymysql requests beautifulsoup4 lxml pyyaml curl_cffi playwright; then
-      ok=1
-      break
-    fi
-    echo "python packages: attempt $attempt failed, retrying" >&2
-    sleep 10
+  # Mirror first (fast from cn), then the public index: one unreachable mirror
+  # used to burn two hours of the build before failing.
+  for index in https://pypi.tuna.tsinghua.edu.cn/simple \
+               https://mirrors.aliyun.com/pypi/simple \
+               https://pypi.org/simple; do
+    for attempt in 1 2; do
+      if timeout 600 "$VENV/bin/pip" install -q --retries 3 --timeout 30 \
+          --index-url "$index" \
+          flask pymysql requests beautifulsoup4 lxml pyyaml curl_cffi playwright; then
+        ok=1
+        break 2
+      fi
+      echo "python packages: $index attempt $attempt failed, retrying" >&2
+      sleep 5
+    done
   done
   if [ "$ok" -ne 1 ]; then
     echo "python packages could not be installed (network?)" >&2

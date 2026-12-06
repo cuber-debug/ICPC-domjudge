@@ -229,6 +229,8 @@ def main() -> None:
             "release image must preload Code extensions under accuber rather than the runner home")
     firstboot = text("firstboot.sh")
     require("timeout 900 runuser" in firstboot, "playwright download is capped")
+    require("https://pypi.org/simple" in firstboot,
+            "python packages fall back to the public index")
     require("playwright install chromium" in firstboot and "PLAYWRIGHT_BROWSERS_PATH" in firstboot
             and "def chrome_binary():" in capture and "PLAYWRIGHT_CACHE" in capture,
             "first boot must preload and dynamically locate Playwright Chromium for /register")
