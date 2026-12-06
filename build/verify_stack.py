@@ -113,6 +113,9 @@ def main() -> None:
             "console must load bridge/API credentials from root-only guest files")
     require('"restart", "qojjudge.service"' in console or '"restart", "qojjudge.service"'.strip('"') in console,
             "a saved contest restarts the judge that caches its id")
+    relay = text("etc/nginx/qojconsole-relay") if (ROOT / "stack/etc/nginx/qojconsole-relay").exists() else ""
+    require("listen 8091" in relay and "127.0.0.1:8090" in relay,
+            "the console relay is shipped so the host can open 18090")
     require("api/cookie.json" in console and "绑定已过期，重新绑定" in console
             and "榜单回放（最近 6 行）" in console,
             "the console shows an expired cookie and the replay failures it caused")

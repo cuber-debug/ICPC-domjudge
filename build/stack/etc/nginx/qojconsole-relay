@@ -1,0 +1,17 @@
+# The console only listens on 127.0.0.1:8090, but the installer forwards host
+# 18090 to guest 8091, so a loopback-only listener is not reachable from the
+# host.  This relay is the bridge that makes 18090/settings work.
+server {
+    listen 8091;
+    listen [::]:8091;
+    absolute_redirect off;
+    server_name _;
+    client_max_body_size 64m;
+
+    location / {
+        proxy_pass http://127.0.0.1:8090;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_read_timeout 300s;
+    }
+}

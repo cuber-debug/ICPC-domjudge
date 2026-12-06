@@ -80,6 +80,11 @@ systemctl daemon-reload
 # nginx
 install -m 644 "$HERE/etc/nginx/domjudge" /etc/nginx/sites-available/domjudge
 ln -sf /etc/nginx/sites-available/domjudge /etc/nginx/sites-enabled/domjudge
+# the console answers on 127.0.0.1:8090 only; the host reaches it through
+# guest 8091 (host 18090), so the relay has to exist as well.
+install -m 644 "$HERE/etc/nginx/qojconsole-relay" /etc/nginx/sites-available/qojconsole-relay
+ln -sf /etc/nginx/sites-available/qojconsole-relay /etc/nginx/sites-enabled/qojconsole-relay
+ln -sf /etc/nginx/sites-available/domjudge /etc/nginx/sites-enabled/domjudge
 install -m 644 "$HERE/etc/nginx/conf.d/upload.conf" /etc/nginx/conf.d/upload.conf
 rm -f /etc/nginx/sites-enabled/default
 
