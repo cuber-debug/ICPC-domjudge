@@ -283,6 +283,9 @@ def main() -> None:
             and '/qoj-first-ac.json' in nginx_domjudge and '/api/first-ac.json' in nginx_domjudge,
             "scorecache first-AC API must be exposed through DOMjudge nginx")
     scoreboard_page = text("overlay/domserver/webapp/templates/partials/scoreboard.html.twig")
+    require("qoj-starred-filter" in scoreboard_page
+            and "searchParams.get('all') === '0'" in scoreboard_page,
+            "the scoreboard hides starred teams unless the box is checked")
     require('id="qojscoreboard-refresh"' in scoreboard_page and "window.location.reload()" in scoreboard_page,
             "public scoreboard must refresh after asynchronous replay and rankcache updates")
     require('id="qojstar-persist"' in scoreboard_page and "qoj-scoreboard-stars" in scoreboard_page
@@ -311,6 +314,8 @@ def main() -> None:
     require("qoj-team-refresh" in team_base,
             "the team page must refresh itself while a verdict is pending")
     submit_scripts = text("overlay/domserver/webapp/templates/team/partials/submit_scripts.html.twig")
+    require("qojInitMode" in submit_scripts and "粘贴框是空的" in submit_scripts,
+            "paste mode starts with the hidden file input no longer required")
     require("var formelt = this;" in submit_scripts,
             "the submit summary must not reference an undefined form")
     nginx_site = text("etc/nginx/domjudge")

@@ -188,6 +188,34 @@
         {% endif %} {# not static and filterValues*length>1 #}
 
         {% include 'partials/scoreboard_table.html.twig' with {displayRank: true, showLegends: true} %}
+<script id="qoj-starred-filter">
+// DOMjudge filters by category sortorder, and both categories stay at sortorder 0
+// so the board is one table.  Do the "显示打星队伍" toggle here instead: when it is
+// unchecked (all=0), hide every row whose badge says 打星.
+(function () {
+    function starred(row) {
+        return (row.textContent || '').indexOf('打星') !== -1;
+    }
+
+    function apply() {
+        var url = new URL(window.location.href);
+        if (url.searchParams.get('all') === '0') {
+            document.querySelectorAll('tr[id^="team:"]').forEach(function (row) {
+                if (starred(row)) {
+                    row.style.display = 'none';
+                }
+            });
+        }
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', apply);
+    } else {
+        apply();
+    }
+    new MutationObserver(apply).observe(document.body, {childList: true, subtree: true});
+})();
+</script>
 
     {% endif %} {# not scoreboard is null and not jury #}
 

@@ -17,15 +17,16 @@
                 {# Which problem page opened this form, so the dropdown can preselect it. #}
                 <div id="qoj-submit-meta" data-problem="{% if problem is defined and problem is not null %}{{ problem.probid }}{% endif %}"></div>
                 <div class="form-group">
-                    <div class="btn-group btn-group-sm" role="group" id="submit-mode-switch">
-                        <button type="button" class="btn btn-secondary active" data-mode="file">
+                    <div class="btn-group w-100" role="group" id="submit-mode-switch">
+                        <button type="button" class="btn btn-outline-secondary" data-mode="file">
                             <i class="fas fa-file-upload"></i> 上传文件</button>
-                        <button type="button" class="btn btn-outline-secondary" data-mode="paste">
+                        <button type="button" class="btn btn-secondary active" data-mode="paste">
                             <i class="fas fa-paste"></i> 粘贴代码</button>
                     </div>
+                    <small class="form-text text-muted">粘贴代码会自动识别语言；要交 .cpp 文件就点左边。</small>
                 </div>
-                <div id="submit-mode-file">{{ form_row(form.code) }}</div>
-                <div id="submit-mode-paste" class="form-group" style="display:none">
+                <div id="submit-mode-file" style="display:none">{{ form_row(form.code) }}</div>
+                <div id="submit-mode-paste" class="form-group">
                     <label for="paste-code">源代码</label>
                     <textarea id="paste-code" class="form-control" rows="14" spellcheck="false"
                               placeholder="在这里粘贴源代码，将自动识别语言；无法识别时请自行选择"></textarea>

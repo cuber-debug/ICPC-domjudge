@@ -168,6 +168,15 @@
         $body.on('click', '#submit-mode-switch button', function (event) {
             event.preventDefault(); qojSetSubmitMode($(this).data('mode') === 'paste');
         });
+        // Paste is the mode the page opens in. The file input is hidden then, so
+        // it must stop being required: otherwise the browser refuses to submit a
+        // form whose only visible required control it cannot focus.
+        (function qojInitMode() {
+            var $paste = $('#submit-mode-paste');
+            if ($paste.length && $paste.css('display') !== 'none') {
+                qojSetSubmitMode(true);
+            }
+        })();
         // A required dropdown left empty blocks the submit without any visible
         // feedback (the browser tooltip is easy to miss), which reads as "the
         // button does nothing". Preselect what we can and say what is missing.
@@ -189,7 +198,21 @@
             var meta = document.getElementById('qoj-submit-meta');
             var problem = document.getElementById('submit_problem_problem');
             var pid = meta && meta.getAttribute('data-problem');
-            if (pid && problem && !problem.value) {
+            if (!pid || !problem) return;
+            var known = false;
+            for (var i = 0; i < problem.options.length; i++) {
+                if (problem.options[i].value === pid) { known = true; break; }
+            }
+            // The problem row is hidden when the page was opened for one problem.
+            // If that id is not in the list (an old link, a re-imported problem),
+            // an empty required control would block the submit without showing
+            // anything - so bring the row back and let the player pick.
+            var row = problem.closest('.form-group');
+            if (!known) {
+                if (row) row.style.display = '';
+                return;
+            }
+            if (!problem.value) {
                 problem.value = pid;
                 $(problem).trigger('change');
             }
@@ -254,7 +277,16 @@
         $body.on('submit', 'form[name=submit_problem]', function (event) {
             var form = this, textarea = document.getElementById('paste-code');
             var paste = textarea && $.trim(textarea.value) !== '';
-            if (!paste || form.dataset.qojPasteSent === '1') return;
+            if (!paste || form.dataset.qojPasteSent === '1') {
+                var mode = document.getElementById('submit-mode-paste');
+                var file = document.getElementById('submit_problem_code');
+                var inPasteMode = mode && mode.style.display !== 'none';
+                if (inPasteMode && (!paste) && (!file || !file.files || !file.files.length)) {
+                    event.preventDefault();
+                    qojHint('粘贴框是空的，或者先点左边的「上传文件」选一个源文件。');
+                }
+                return;
+            }
             var language = document.getElementById('submit_problem_language');
             var problem = document.getElementById('submit_problem_problem');
             if (!language || !language.value || !problem || !problem.value) return;
