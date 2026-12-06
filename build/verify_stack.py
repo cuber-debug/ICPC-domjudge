@@ -538,8 +538,10 @@ def main() -> None:
             "the stack must be inside the image before setup.sh installs the manual")
     require('"$HERE/workspace/usage.html"' in (STACK / "firstboot.sh").read_text(encoding="utf-8"),
             "firstboot.sh must install the manual too, for a guest that already booted")
-    require("workspace docs refreshed" in (ROOT.parent / "tools/deploy-stack.sh").read_text(encoding="utf-8"),
+    require("workspace docs refreshed" in (ROOT.parent / "tools" / "deploy-stack.sh").read_text(encoding="utf-8"),
             "deploy-stack.sh must refresh the workspace docs")
+    require("def repair_statements(" in djimport and "still no statement for" in djimport,
+            "djimport repairs and reports missing statements")
 
     print("stack verification passed: safe config, credentials, timers, overlay, installer integrity")
 

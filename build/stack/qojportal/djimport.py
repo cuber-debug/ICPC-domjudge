@@ -232,6 +232,42 @@ def make_zip(letter, pid, title, timelimit, memlimit, pdf_path):
     return buf
 
 
+def repair_statements(cid, ws):
+    """Fill in statements the API import left empty, straight from the workspace PDFs.
+
+    DOMjudge keeps the statement in problem.problemtext; a problem created through
+    another path (an older placeholder, a manual insert) stays text-less and the
+    team page simply shows no 'text' button, which looks like 'the problems never
+    finished downloading'.  Anything still empty gets the PDF we already fetched.
+    """
+    import subprocess as _sp
+    q = ("SELECT cp.shortname, cp.probid, COALESCE(LENGTH(p.problemtext), 0) "
+         "FROM contestproblem cp JOIN problem p ON p.probid = cp.probid "
+         "WHERE cp.cid = %d ORDER BY cp.shortname" % int(cid))
+    out = _sp.run(["mysql", "-N", "-B", "domjudge", "-e", q],
+                  capture_output=True, text=True).stdout
+    fixed, missing = [], []
+    for line in out.splitlines():
+        parts = line.split("\t")
+        if len(parts) < 3:
+            continue
+        letter, probid, length = parts[0], parts[1], int(parts[2] or 0)
+        if length:
+            continue
+        pdf = os.path.join(ws, "statements", "%s.pdf" % letter)
+        if not os.path.exists(pdf):
+            missing.append(letter)
+            continue
+        sql = ("UPDATE problem SET problemtext = LOAD_FILE('%s'), problemtext_type = 'pdf' "
+               "WHERE probid = %s" % (pdf.replace("'", "''"), probid))
+        _sp.run(["mysql", "domjudge", "-e", sql], check=False, capture_output=True)
+        fixed.append(letter)
+    if fixed:
+        print("statements repaired from the workspace: %s" % " ".join(fixed))
+    if missing:
+        print("!! still no statement for: %s (QOJ download failed for these)" % " ".join(missing))
+    return len(fixed), missing
+
 def main():
     cfg = json.load(open(os.path.join(WS, "contest.json")))
     cid_qoj = cfg["cid"]
@@ -323,8 +359,10 @@ def main():
         if isinstance(cp, dict):
             print("  %s  %-55s tl=%s" % (cp.get("short_name") or cp.get("label"),
                                          (cp.get("name") or "")[:55], cp.get("time_limit")))
+    repaired, still_missing = repair_statements(cid, WS)
+    print("statements: %d repaired, %d still missing" % (repaired, len(still_missing)))
     print("\nteam UI: http://localhost/team   jury UI: http://localhost/jury")
-    return 0
+    return 1 if still_missing else 0
 
 
 if __name__ == "__main__":
