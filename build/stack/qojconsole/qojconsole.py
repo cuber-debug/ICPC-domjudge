@@ -248,6 +248,18 @@ def save_cfg(cfg):
     os.makedirs(os.path.dirname(CFG_PATH), exist_ok=True)
     with open(CFG_PATH, "w", encoding="utf-8") as f:
         json.dump(cfg, f, ensure_ascii=False, indent=2)
+    # This console runs as root, but qojreplay runs as the desktop user.  A config
+    # file left root-owned is unreadable there: the replay then dies with
+    # "PermissionError: /etc/qojmirror/config.json" and the board stays empty
+    # while the operator sees "队伍名单正在导入中".
+    if os.geteuid() == 0:
+        try:
+            import pwd as _pwd
+            _pw = _pwd.getpwnam("accuber")
+            os.chown(CFG_PATH, _pw.pw_uid, _pw.pw_gid)
+            os.chmod(CFG_PATH, 0o600)
+        except Exception:  # noqa: BLE001 - never fail a save over cosmetics
+            pass
 
 
 def db():
@@ -726,6 +738,24 @@ def _fmt_ts(ts):
     return time.strftime("%m-%d %H:%M", time.localtime(ts))
 
 
+def _switch_alive():
+    """True while a qojswitch.py worker is still importing."""
+    try:
+        for pid in os.listdir("/proc"):
+            if not pid.isdigit():
+                continue
+            try:
+                with open("/proc/%s/cmdline" % pid, "rb") as fh:
+                    cmd = fh.read().replace(b"\0", b" ").decode("utf-8", "replace")
+            except OSError:
+                continue
+            if "qojswitch.py" in cmd:
+                return True
+    except OSError:
+        pass
+    return False
+
+
 @app.route("/settings", methods=["GET", "POST"])
 def settings():
     cfg = load_cfg()
@@ -871,6 +901,8 @@ def settings():
                 cfg["registered"] = False
                 cfg["initialized_for"] = 0
                 cfg["initializing_for"] = new_cid
+                cfg["initializing_since"] = int(time.time())
+                cfg.pop("last_init_error", None)
                 save_cfg(cfg)
                 # Only mirrored rows/caches are cleared. Local submissions stay
                 # intact; never run xcpcio reset here because it deletes every
@@ -899,6 +931,19 @@ def settings():
         return redirect(url_for("settings", notice=notice))
 
     notice = request.args.get("notice", "")
+    # An import that died (no qoj.ac cookie, killed worker, reboot) used to leave
+    # initializing_for set forever: the console then believes a switch is in
+    # flight, refuses to retry, and the operator sees an empty board with no way
+    # out.  Clear it once the worker is gone and the switch is clearly stale.
+    if cfg.get("initializing_for"):
+        _since = int(cfg.get("initializing_since") or 0)
+        if not _switch_alive() and (_since and _since + 300 < time.time()):
+            cfg.pop("initializing_for", None)
+            cfg.pop("initializing_since", None)
+            cfg["last_init_error"] = cfg.get("last_init_error") or (
+                "上次导入没有留下结果（超过 5 分钟无进展），已解除初始化锁；请检查 qoj.ac 登录后重新保存。")
+            cfg["last_init_error_at"] = int(time.time())
+            save_cfg(cfg)
     phase, state_row = contest_state(cfg["cid"])
     times = contest_times(cfg["cid"])
     # Read the window straight from the contest row on every render: the operator
@@ -927,6 +972,10 @@ def settings():
         "<div class='hint'>%s</div></div>"
         % (_tint, _edge, state_text, cfg.get("cid"), _fmt_ts(_st), _fmt_ts(_st + (int(cfg.get("duration_min") or 300) - 60) * 60),
            _fmt_ts(_en), state_hint))
+    if cfg.get("last_init_error"):
+        state_card += ("<div class='card' style='background:#fdecea;border-left:8px solid #dc3545;"
+                       "padding:10px 14px;margin-top:8px'><div class='hint'>上次导入失败：%s</div></div>"
+                       % html.escape(cfg["last_init_error"]))
     start_val = "" if phase == "ended" else (cfg.get("start") or "").replace(" ", "T")
     _f = request.form if request.method == "POST" else {}
     _v_cid = _f.get("qoj_cid") or cfg["qoj_cid"]

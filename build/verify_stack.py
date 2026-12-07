@@ -176,6 +176,14 @@ def main() -> None:
             and "DJ_CID" not in qojswitch,
             "a QOJ switch must target its explicit placeholder and archive old imported contests safely")
     require("initializing_for" in console and "qojswitch.py", "contest settings must mark imports in progress")
+    require('os.chown(CFG_PATH, _pw.pw_uid, _pw.pw_gid)' in console,
+            "the root console must hand the config back to the desktop user, or "
+            "the replay dies with PermissionError and no teams ever appear")
+    require("cfg.pop(\"initializing_for\", None)" in qojswitch and "_switch_alive()" in console,
+            "a failed import must release the initializing lock, or the console "
+            "refuses to retry and the board stays empty with no way out")
+    require("last_init_error" in console and "上次导入失败" in console,
+            "the settings card must say that the previous import failed")
     require("replay waiting: QOJ import is not ready" in replay
             and "initialized_for" in replay,
             "replay must wait for statement import before replacing an XCPC board")

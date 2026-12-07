@@ -45,6 +45,21 @@ def main():
              "https://qoj.ac/contest/%d" % qoj_cid, "--dir", ws])
     if rc != 0:
         print("SYNC_FAILED rc=%d" % rc)
+        # Leave a trace the console can show, and drop the "initializing" flag:
+        # otherwise one failed import (typically "not logged in to qoj.ac") keeps
+        # the console convinced a switch is in flight and saving again never retries.
+        try:
+            cfg_path = "/etc/qojmirror/config.json"
+            with open(cfg_path, encoding="utf-8") as f:
+                cfg = json.load(f)
+            cfg.pop("initializing_for", None)
+            cfg.pop("initializing_since", None)
+            cfg["last_init_error"] = "qojsync init 失败（rc=%d），详见 /var/log/qojswitch.log" % rc
+            cfg["last_init_error_at"] = int(_time.time())
+            with open(cfg_path, "w", encoding="utf-8") as f:
+                json.dump(cfg, f, ensure_ascii=False, indent=2, sort_keys=True)
+        except Exception as exc:  # noqa: BLE001
+            print("could not record the failure: %s" % exc)
         return 1
     code = (
         "import sys, os; sys.path.insert(0, %r); import djimport as D; "

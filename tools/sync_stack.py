@@ -30,6 +30,7 @@ PAYLOADS = [
     ("build/stack/overlay/domserver/webapp/templates/team/partials/submit_scripts.html.twig",
      "/opt/domjudge/domserver/webapp/templates/team/partials/submit_scripts.html.twig", "644"),
     ("build/stack/qojconsole/qojconsole.py", "/opt/qojconsole/qojconsole.py", "644"),
+    ("build/stack/qojconsole/qojswitch.py", "/opt/qojconsole/qojswitch.py", "755"),
 ]
 
 TARGETS = {
