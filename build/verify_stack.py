@@ -137,6 +137,9 @@ def main() -> None:
     require("api/cookie.json" in console and "绑定已过期，重新绑定" in console
             and "榜单回放（最近 6 行）" in console,
             "the console shows an expired cookie and the replay failures it caused")
+    require("value='reopen'" in console and "撤销结束（恢复计时）" in console
+            and "下一场已经开始导入，无法撤销结束。" in console,
+            "an accidental 结束该比赛 can be undone from the console")
     require("def cached_event_name(" in console and "SELECT name FROM xcp_meta" in console,
             "a contest without qoj access still gets the cached event name")
     require("re.fullmatch(r\"[A-Z][A-Z0-9_]{0,15}\", letter)" in console

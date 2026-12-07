@@ -772,6 +772,41 @@ def settings():
                 notice = ("补题模式已开启：比赛时间保持 %s ~ %s 不变；之后提交只出现在 Submissions，不计入榜单。"
                           % (time.strftime("%F %H:%M", time.localtime(int(row[0]))),
                              time.strftime("%F %H:%M", time.localtime(int(row[1])))))
+            elif action == "reopen":
+                # One misclick on 结束该比赛 must not cost a live round: put the
+                # window back exactly as the operator saved it, as long as that
+                # window still has time left and no next round started importing.
+                if phase != "ended":
+                    raise ValueError("比赛尚未结束，不需要恢复计时。")
+                if cfg.get("initializing_for") or cfg.get("initialized_for") != cfg.get("qoj_cid"):
+                    raise ValueError("下一场已经开始导入，无法撤销结束。")
+                start_text = (cfg.get("start") or "").strip()
+                if not start_text:
+                    raise ValueError("缺少保存过的开始时间，无法恢复计时。")
+                dur = int(cfg.get("duration_min") or 300)
+                _ts = int(time.mktime(time.strptime(start_text, "%Y-%m-%d %H:%M")))
+                _end = _ts + dur * 60
+                if _end <= time.time():
+                    raise ValueError("按保存的时长，这场比赛已经自然结束，无法恢复计时。")
+                _freeze = _ts + (dur - 60) * 60
+                _activate = min(_ts - 1800, int(time.time()) - 60)
+                conn = db()
+                try:
+                    with conn.cursor() as cur:
+                        cur.execute("UPDATE contest SET starttime=%s, freezetime=%s, endtime=%s, "
+                                    "unfreezetime=%s, activatetime=%s, deactivatetime=%s, "
+                                    "starttime_string='', freezetime_string='', endtime_string='', "
+                                    "unfreezetime_string='', activatetime_string='', "
+                                    "deactivatetime_string='' WHERE cid=%s",
+                                    (_ts, _freeze, _end, _end, _activate, _end + 120, cfg["cid"]))
+                finally:
+                    conn.close()
+                recompute_cache(cfg["cid"])
+                activate_contest(cfg["cid"])
+                notice = ("已恢复比赛计时：%s → %s（封榜 %s）。"
+                          % (time.strftime("%F %H:%M", time.localtime(_ts)),
+                             time.strftime("%F %H:%M", time.localtime(_end)),
+                             time.strftime("%F %H:%M", time.localtime(_freeze))))
             elif action == "clear":
                 n = clear_display(cfg["cid"])
                 notice = "已清空 %d 条镜像提交，榜单与方块已重置。" % n
@@ -918,6 +953,9 @@ def settings():
     revive_button = ("<button type='submit' name='action' value='revive' class='gray' "
                      "onclick=\"return confirm('开启补题？比赛时间与最终榜单保持不变。')\">比赛已结束？我要补题！</button>"
                      if phase == "ended" else "")
+    reopen_button = ("<button type='submit' name='action' value='reopen' formnovalidate class='gray' "
+                     "onclick=\"return confirm('恢复比赛计时？仅用于误点了“结束该比赛”、且比赛时长还没走完的情况。')\">撤销结束（恢复计时）</button>"
+                     if phase == "ended" else "")
     body = register_banner(cfg) + """<h2>比赛设置</h2>
 <div class="card">
 <p><b>%s</b></p><p class="hint">%s</p>
@@ -931,12 +969,12 @@ def settings():
 <input type="url" name="official_url" value="%s" required placeholder="https://board.xcpcio.com/... 或 https://qoj.ac/results/...">
 <label>比赛时长（分钟，封榜提前 60 分钟；结束时间 = 开始时间 + 时长）</label>
 <input type="number" name="duration_min" min="60" max="720" step="10" value="%s" required>
-%s%s%s
+%s%s%s%s
 </form>
 <p class="hint">换比赛时会导入新题面并清空旧回显。</p>
 </div>""" % (state_text, state_hint,
                ("%s → %s（封榜 %s）" % (times[0], times[2], times[1])) if times else "未设置",
-               _v_cid, _v_start, _v_off, _v_dur, save_button, end_button, revive_button)
+               _v_cid, _v_start, _v_off, _v_dur, save_button, end_button, revive_button, reopen_button)
     body += _init_log_card
     _slog = submit_log_tail()
     if _slog:
