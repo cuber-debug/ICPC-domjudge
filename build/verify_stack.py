@@ -93,6 +93,9 @@ def main() -> None:
             and 'if starred:' in xcpcio
             and 'team.get("unofficial")' in xcpcio,
             "a starred team must be recognized from '*', official=0 and unofficial=1 alike")
+    require('text = (local_text(name) or "").strip()' in xcpcio,
+            "localized team names must be flattened before stripping the star "
+            "(a dict here aborts the whole import and empties the board)")
     require('cfg.get("organizations")' in xcpcio and "organization_id" in xcpcio
             and "organization mapping unavailable" in xcpcio,
             "XCPC organization-id feeds must resolve school names from organizations.json")

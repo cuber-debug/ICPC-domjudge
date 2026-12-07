@@ -193,8 +193,13 @@ def _groups(value):
 
 
 def _strip_star(name):
-    """board-data prefixes a starred team's name with '*'; show it without."""
-    text = (name or "").strip()
+    """board-data prefixes a starred team's name with '*'; show it without.
+
+    The newer feeds hand the name over as a localized object, so normalise it
+    first or ``.strip()`` blows up on a dict and the whole import dies - the
+    board then has zero rows and looks like it is still importing.
+    """
+    text = (local_text(name) or "").strip()
     while text[:1] in ("*", "＊"):
         text = text[1:].lstrip()
     return text
