@@ -108,14 +108,23 @@ def public_domjudge_url():
     return HOST_DOMJUDGE_URL if forwarded.endswith(":18090") else GUEST_DOMJUDGE_URL
 
 
+def product_version():
+    """The release this image was built from, so a bug report names its build."""
+    try:
+        with open("/etc/icpc-version", encoding="utf-8") as _fh:
+            return _fh.read().strip() or "dev"
+    except OSError:
+        return "dev"
+
+
 def page(title, body):
     # Replace public-link tokens in both the page chrome and route-specific body.
     html = ("<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>%s</title>%s"
-            "<header><a class='brand' href='%s'>ICPC 本地控制台</a>"
+            "<header><a class='brand' href='%s'>ICPC 本地控制台</a><span class='ver'>v%s</span>"
             "<span class='nav'>"
             "<a class='navlink' href='__PUBLIC_DOMJUDGE__/team' target='_blank'>回到比赛</a>"
-            "</span><style>.nav a.btn{margin-left:16px;margin-top:0;text-decoration:none;display:inline-block}.nav a.navlink{color:#fff;text-decoration:none;font-weight:600;font-size:15px;margin-left:24px}.nav a.btn.green{background:#28a745;color:#fff}.nav a.btn.yellow{background:#e0a800;color:#1a1a1a}a.brand,a.brand:visited{color:#fff;text-decoration:none;font-weight:700;font-size:17px}</style></header>"
-            "<main>%s</main>" % (title, CSS, url_for("settings"), body))
+            "</span><style>.nav a.btn{margin-left:16px;margin-top:0;text-decoration:none;display:inline-block}.nav a.navlink{color:#fff;text-decoration:none;font-weight:600;font-size:15px;margin-left:24px}.nav a.btn.green{background:#28a745;color:#fff}.nav a.btn.yellow{background:#e0a800;color:#1a1a1a}a.brand,a.brand:visited{color:#fff;text-decoration:none;font-weight:700;font-size:17px}.ver{color:#c9d1d9;font-size:13px;margin-left:8px;opacity:.85}</style></header>"
+            "<main>%s</main>" % (title, CSS, url_for("settings"), product_version(), body))
     return html.replace("__PUBLIC_DOMJUDGE__", public_domjudge_url())
 
 

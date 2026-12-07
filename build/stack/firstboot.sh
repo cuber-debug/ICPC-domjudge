@@ -90,6 +90,7 @@ rm -f /etc/nginx/sites-enabled/default
 
 # config template (host name / QOJ contest are filled in by the user in the console)
 mkdir -p /etc/qojmirror
+install -m 644 "$HERE/etc/icpc-version" /etc/icpc-version 2>/dev/null || true
 [ -f /etc/qojmirror/config.json ] || cp "$HERE/config.sample.json" /etc/qojmirror/config.json
 # qojconsole owns this configuration. QOJ virtual registration is intentionally retired:
 # submissions are judged through qojjudge and standings through qojreplay/XCPC.io.

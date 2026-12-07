@@ -335,6 +335,12 @@ def main() -> None:
             and "function setRank(row, rank, compact)" in scoreboard_page
             and "cell.dataset.qojOriginalRank" in scoreboard_page,
             "the scoreboard hides starred teams unless the box is checked and compacts visible ranks")
+    submission_list = text("overlay/domserver/webapp/templates/team/partials/submission_list.html.twig")
+    require("_elapsed = _start ? (submission.submittime - _start) : 0" in submission_list
+            and "(_elapsed / 3600) | round(0, 'floor')" in submission_list,
+            "the team's own submission list must show elapsed time (0:09), not the wall clock")
+    require("icpc-version" in firstboot and 'product_version()' in console,
+            "the console must name the release the image was built from")
     require("比赛已开始，榜单数据正在写入" in scoreboard_page and "data-end=" in scoreboard_page,
             "an empty board tells the operator whether the round has started")
     require('id="qojscoreboard-refresh"' in scoreboard_page and "window.location.reload()" in scoreboard_page,

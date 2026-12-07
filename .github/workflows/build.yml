@@ -18,6 +18,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: Verify release stack
         run: python3 build/verify_stack.py
+      - name: Stamp release version
+        # The image must name the release it was built from; the tag is the only
+        # source of truth, so bake it in before the rootfs is assembled.
+        run: echo "${GITHUB_REF_NAME#v}" > build/stack/etc/icpc-version
+
       - name: Build rootfs
         run: |
           set +e
