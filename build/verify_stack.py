@@ -268,9 +268,13 @@ def main() -> None:
     files = [p for p in overlays if p.is_file()]
     names = {p.name for p in files}
     require(len(files) >= 11, f"expected at least 11 DOMjudge overlay files, found {len(files)}")
-    require({"SubmitProblemType.php", "submit.html.twig", "SubmissionController.php"} <= names,
-            "the submit page overlay must ship the form type, the paste-enabled template and the "
+    require({"SubmitProblemType.php", "submit.html.twig", "submit_modal.html.twig", "SubmissionController.php"} <= names,
+            "the submit page overlay must ship the form type, both paste-enabled templates and the "
             "controller whose /team/submit route tolerates a missing problem segment")
+    submit_modal = text("overlay/domserver/webapp/templates/team/submit_modal.html.twig")
+    require('id="submit-mode-switch"' in submit_modal and 'id="paste-code"' in submit_modal
+            and 'data-mode="paste"' in submit_modal and 'form_row(form.code)' in submit_modal,
+            "the AJAX submit modal must offer both paste-code and upload-file modes")
     countdown = text("overlay/domserver/webapp/templates/partials/menu_countdown.html.twig")
     require("qoj-countdown-int" in countdown and "countdownString" not in countdown,
             "the navbar countdown must print whole seconds; Utils::printtimediff leaks a float")

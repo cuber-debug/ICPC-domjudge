@@ -116,7 +116,7 @@ visudo -cf /etc/sudoers.d/qoj-recompute
 cp -a "$HERE/overlay/." /opt/domjudge/
 cd /opt/domjudge/domserver/webapp
 php bin/console lint:twig templates/team/base.html.twig templates/team/submit.html.twig \
-  templates/team/partials/submit_scripts.html.twig templates/partials/scoreboard.html.twig \
+  templates/team/partials/submit_scripts.html.twig templates/team/submit_modal.html.twig templates/partials/scoreboard.html.twig \
   templates/partials/scoreboard_table.html.twig templates/partials/scoreboard_summary.html.twig \
   templates/partials/menu_countdown.html.twig
 php -l src/Form/Type/SubmitProblemType.php
