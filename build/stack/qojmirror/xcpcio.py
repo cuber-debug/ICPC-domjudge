@@ -229,6 +229,13 @@ def _store(cid, path, cfg, teams, runs):
     name = local_text(cfg.get("contest_name"))
     start = int(cfg.get("start_time") or 0)
     end = int(cfg.get("end_time") or 0)
+    # XCPCIO's newer feeds encode these epoch values in milliseconds.  Normalize
+    # both endpoints before calculating minutes; otherwise a five-hour round is
+    # stored as 300000 minutes and every millisecond run looks days away.
+    if start > 10**11:
+        start //= 1000
+    if end > 10**11:
+        end //= 1000
     duration = int(round((end - start) / 60.0)) if start and end else 300
     print("name=%r start=%d duration=%dmin teams=%d runs=%d"
           % (name, start, duration, len(teams), len(runs)))

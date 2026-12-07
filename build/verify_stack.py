@@ -93,6 +93,11 @@ def main() -> None:
     require("FROM_UNIXTIME(%s)" not in xcpcio and "problemset time buckets" in xcpcio
             and "submit_base = int(due_start)" in xcpcio,
             "XCPC replay timestamps must remain Unix seconds in the local contest window")
+    require("if start > 10**11:" in xcpcio and "if end > 10**11:" in xcpcio
+            and "start //= 1000" in xcpcio and "end //= 1000" in xcpcio,
+            "XCPC millisecond contest endpoints must be normalized before deriving replay duration")
+    require("UNIX_TIMESTAMP(FROM_UNIXTIME(starttime))" in replay,
+            "replay must read DOMjudge DECIMAL clock values as Unix timestamps")
     require("def _store(cid, path, cfg, teams, runs):" in xcpcio and "merged_teams, merged_runs" in xcpcio
             and ("local_text(_strip_star(t.get(\"name\")))" in xcpcio
                  or "local_text(t.get(\"name\"))" in xcpcio),

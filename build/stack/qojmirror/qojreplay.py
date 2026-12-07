@@ -48,7 +48,7 @@ def main():
     try:
         con = xcpcio.conn()
         with con.cursor() as cur:
-            cur.execute('SELECT UNIX_TIMESTAMP(starttime) FROM contest WHERE cid=%s',
+            cur.execute('SELECT UNIX_TIMESTAMP(FROM_UNIXTIME(starttime)) FROM contest WHERE cid=%s',
                         (int(cfg['cid']),))
             row = cur.fetchone()
         con.close()
