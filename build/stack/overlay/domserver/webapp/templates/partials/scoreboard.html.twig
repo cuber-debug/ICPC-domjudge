@@ -197,15 +197,29 @@
         return (row.textContent || '').indexOf('打星') !== -1;
     }
 
-    function apply() {
-        var url = new URL(window.location.href);
-        if (url.searchParams.get('all') === '0') {
-            document.querySelectorAll('tr[id^="team:"]').forEach(function (row) {
-                if (starred(row)) {
-                    row.style.display = 'none';
-                }
-            });
+    function setRank(row, rank, compact) {
+        var cell = row.querySelector('td.scorepl');
+        if (!cell) return;
+        if (cell.dataset.qojOriginalRank === undefined) {
+            cell.dataset.qojOriginalRank = cell.textContent.trim();
         }
+        var wanted = compact ? String(rank) : cell.dataset.qojOriginalRank;
+        if (cell.textContent.trim() !== wanted) cell.textContent = wanted;
+    }
+
+    function apply() {
+        var compact = new URL(window.location.href).searchParams.get('all') === '0';
+        var rank = 1;
+        document.querySelectorAll('tr[id^="team:"]').forEach(function (row) {
+            var hidden = compact && starred(row);
+            row.style.display = hidden ? 'none' : '';
+            if (!hidden) {
+                // The visible official board must not retain rank gaps left by
+                // hidden starred rows; the full board keeps DOMjudge's rank.
+                setRank(row, rank, compact);
+                rank += 1;
+            }
+        });
     }
 
     if (document.readyState === 'loading') {

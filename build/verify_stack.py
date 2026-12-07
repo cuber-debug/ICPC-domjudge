@@ -306,8 +306,10 @@ def main() -> None:
             "scorecache first-AC API must be exposed through DOMjudge nginx")
     scoreboard_page = text("overlay/domserver/webapp/templates/partials/scoreboard.html.twig")
     require("qoj-starred-filter" in scoreboard_page
-            and "searchParams.get('all') === '0'" in scoreboard_page,
-            "the scoreboard hides starred teams unless the box is checked")
+            and "searchParams.get('all') === '0'" in scoreboard_page
+            and "function setRank(row, rank, compact)" in scoreboard_page
+            and "cell.dataset.qojOriginalRank" in scoreboard_page,
+            "the scoreboard hides starred teams unless the box is checked and compacts visible ranks")
     require('id="qojscoreboard-refresh"' in scoreboard_page and "window.location.reload()" in scoreboard_page,
             "public scoreboard must refresh after asynchronous replay and rankcache updates")
     require('id="qojstar-persist"' in scoreboard_page and "qoj-scoreboard-stars" in scoreboard_page
