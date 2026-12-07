@@ -323,10 +323,10 @@ def main() -> None:
     require("qoj-starred-filter" in scoreboard_page
             and "searchParams.get('all') === '0'" in scoreboard_page
             and "function setRank(row, rank, compact)" in scoreboard_page
-    require("比赛已开始，榜单数据正在写入" in scoreboard_page and "data-end=" in scoreboard_page,
-            "an empty board tells the operator whether the round has started")
             and "cell.dataset.qojOriginalRank" in scoreboard_page,
             "the scoreboard hides starred teams unless the box is checked and compacts visible ranks")
+    require("比赛已开始，榜单数据正在写入" in scoreboard_page and "data-end=" in scoreboard_page,
+            "an empty board tells the operator whether the round has started")
     require('id="qojscoreboard-refresh"' in scoreboard_page and "window.location.reload()" in scoreboard_page,
             "public scoreboard must refresh after asynchronous replay and rankcache updates")
     require('id="qojstar-persist"' in scoreboard_page and "qoj-scoreboard-stars" in scoreboard_page
