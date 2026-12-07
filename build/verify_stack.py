@@ -176,6 +176,8 @@ def main() -> None:
             and "DJ_CID" not in qojswitch,
             "a QOJ switch must target its explicit placeholder and archive old imported contests safely")
     require("initializing_for" in console and "qojswitch.py", "contest settings must mark imports in progress")
+    require("还没有绑定 QOJ 账号" in console,
+            "saving an event without a QOJ session must say so up front, not fail 40s later")
     require('os.chown(CFG_PATH, _pw.pw_uid, _pw.pw_gid)' in console,
             "the root console must hand the config back to the desktop user, or "
             "the replay dies with PermissionError and no teams ever appear")

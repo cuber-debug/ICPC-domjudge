@@ -899,6 +899,12 @@ def settings():
                 st, fr, en = apply_times(_ph, start_text, cfg["duration_min"])
                 cfg["start"] = start_text.replace("T", " ")
                 cfg["registered"] = False
+                # Starting an import without a QOJ session fails 40 seconds later
+                # deep inside qojsync, leaving the operator with an empty board and
+                # no obvious cause.  Refuse early, with the one action that fixes it.
+                if not os.path.exists("/home/accuber/.qoj/cookies.json"):
+                    raise ValueError("还没有绑定 QOJ 账号：请先在上方“先绑定账号”里登录一次 QOJ，"
+                                     "再保存比赛配置。")
                 cfg["initialized_for"] = 0
                 cfg["initializing_for"] = new_cid
                 cfg["initializing_since"] = int(time.time())
