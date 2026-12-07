@@ -423,7 +423,7 @@ def push(cid, dj_cid, due_start=None, due=True):
             # A live contest must not show the future: until the local clock
             # reaches the start time there is nothing to draw, and seeding teams
             # now would put a wall of 0-point rows on an unstarted board.
-            cur.execute("SELECT UNIX_TIMESTAMP(starttime) FROM contest WHERE cid=%s", (dj_cid,))
+            cur.execute("SELECT UNIX_TIMESTAMP(FROM_UNIXTIME(starttime)) FROM contest WHERE cid=%s", (dj_cid,))
             _row = cur.fetchone()
             _local_start = float(_row[0]) if _row and _row[0] else 0.0
             if due and _local_start and _local_start > time.time():
@@ -547,12 +547,20 @@ def push(cid, dj_cid, due_start=None, due=True):
             submit_base = int(due_start) if due_start is not None else start_ts
             runs = cur.fetchall()
             span = max([int(r[4] or 0) for r in runs] or [0])
-            duration_s = int(meta[2] or 0) * 60 or 5 * 3600
-            # A 2019 board reports 'timestamp: 60' (seconds) while a newer one
-            # reports milliseconds; dividing both by 1000 printed every solve as
-            # minute 0, which is a board full of zeroes.  Pick the unit the data
-            # itself implies.
-            unit = 1000 if span > duration_s * 400 else 1
+            duration_s = int(meta[2] or 0) * 60
+            # Never let malformed source metadata turn milliseconds into days.
+            # ICPC/CCPC/CCPC regional rounds are between 30 minutes and 12 hours;
+            # outside that range the source duration cannot safely classify run
+            # timestamps, so use the conventional five-hour fallback.
+            if not 30 * 60 <= duration_s <= 12 * 3600:
+                print("push: implausible source duration %ss; using 5h for timestamp units" % duration_s)
+                duration_s = 5 * 3600
+            # Older boards report seconds; newer boards report milliseconds. A
+            # partial snapshot can contain only early attempts, so the old 400x
+            # threshold wrongly treated a 10-minute millisecond feed as seconds.
+            # A span over two contest lengths (or two minutes at minimum) cannot
+            # be a valid seconds-based ICPC clock and is therefore milliseconds.
+            unit = 1000 if span > max(duration_s * 2, 120000) else 1
 
             # Some boards put a time only on the accepted runs; a rejected
             # attempt carries 0 and would otherwise appear at minute 0 for every
