@@ -195,6 +195,11 @@ network:
         name: "en*"
       dhcp4: true
       dhcp6: false
+      # QEMU's DHCP DNS proxy (10.0.2.3) can intermittently time out for
+      # public login endpoints. Keep DHCP for the address and route, but
+      # query two independent public resolvers directly.
+      nameservers:
+        addresses: [223.5.5.5, 1.1.1.1]
 NETPLAN
 chmod 600 /etc/netplan/01-qemu-dhcp.yaml
 # qemu-vdagent provides host clipboard integration under Xorg.  Force Xorg

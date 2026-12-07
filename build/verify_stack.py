@@ -228,8 +228,9 @@ def main() -> None:
     require("WaylandEnable=false" in rootfs,
             "GDM must use Xorg so qemu-vdagent clipboard sharing works reliably")
     require("01-qemu-dhcp.yaml" in rootfs and 'name: "en*"' in rootfs and "dhcp4: true" in rootfs
+            and "223.5.5.5" in rootfs and "1.1.1.1" in rootfs
             and "chmod 600 /etc/netplan/01-qemu-dhcp.yaml" in rootfs,
-            "QEMU virtio networking must request DHCP safely for localhost port forwarding")
+            "QEMU virtio networking must retain DHCP routing and use reliable public DNS")
     require("usermod -aG sudo accuber" in rootfs and "accuber:icpc-local" in rootfs,
             "guest SSH validation requires a documented login-capable accuber account")
     require("install_vscode_extension formulahendry.code-runner" in rootfs
