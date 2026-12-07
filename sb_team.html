@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <!-- DOMjudge version 8.2.3 -->
+    <meta charset="utf-8">
+    <title>DOMjudge Login</title>
+    <link rel="icon" href="/favicon.ico?v=8.2.3">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+
+    <link rel="stylesheet" href="/css/bootstrap.min.css?v=8.2.3">
+    <link rel="stylesheet" href="/css/fontawesome-all.min.css?v=8.2.3">
+    <script src="/js/jquery.min.js?v=8.2.3"></script>
+    <script src="/js/bootstrap.bundle.min.js?v=8.2.3"></script>
+
+    <script src="/js/domjudge.js?v=8.2.3"></script>
+            <link rel="stylesheet" href="/style_login.css?v=8.2.3">
+    <script id="qoj-json-helper">
+(function () {
+  if (window.qojJson) { return; }
+  var direct = window.location.protocol + '//' + window.location.hostname + ':8090/api/';
+  window.qojJson = function (name) {
+    return fetch('/qoj-json/' + name, {cache: 'no-store', credentials: 'same-origin'})
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .catch(function () { return null; })
+      .then(function (data) {
+        if (data) { return data; }
+        return fetch(direct + name, {cache: 'no-store'})
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .catch(function () { return null; });
+      });
+  };
+})();
+</script>
+</head>
+<body>
+
+        
+    <div class="form-signin" id="loginform">
+        <img class="mb-4" src="/images/DOMjudgelogo.svg?v=8.2.3" alt="DOMjudge" width="72">
+                                
+        <br class="clearfix">
+
+        
+        <div class="main-login ml-2 regularLoginform ">
+            <h1 class="h3 mb-3 font-weight-normal">Please sign in</h1>
+            <form action="/login" method="post">
+                <input type="hidden" name="_csrf_token" value="07f6871dc9c3d1ac81c2ff1.tjf9CtGvTVwC7-rUZDuySnQ8am1vSKPE3LdDceQJ41k.-HufTbL9NDRht56QV3_bG0YJEwwhAeGei9UEJbBGgBvGdbpwqM0lEDqDiQ">
+                <div class="login-content">
+                    
+                    <div class="form-group">
+                        <label for="username" class="sr-only">Username</label>
+                        <input type="text" id="username" name="_username" class="form-control"
+                               placeholder="Username" required autofocus>
+                    </div>
+                    <div class="form-group">
+                        <label for="inputPassword" class="sr-only">Password</label>
+                        <input type="password" id="inputPassword" name="_password"
+                               class="form-control" spellcheck="false"
+                               placeholder="Password" required autocomplete="current-password">
+                    </div>
+                </div>
+                <button class="btn btn-lg btn-primary btn-block" type="submit">Sign in</button>
+                            </form>
+        </div>
+
+        <p class="mt-5 mb-3 small text-muted" id="dj_version">DOMjudge 8.2.3</p>
+    </div>
+
+<div class="text-center mt-3"><a class="btn btn-outline-secondary btn-sm" href="http://localhost:8090/settings">&larr; 返回 ICPC 本地控制台</a></div>
+
+<script>
+            var domjudge_base_url = "";
+        $(function () {
+        $('body').on('change', '.custom-file-input', function () {
+            var files = this.files;
+            var fileNames = [];
+            for (var i = 0; i < files.length; i++) {
+                fileNames.push(files.item(i).name);
+            }
+            $(this).next('.custom-file-label').html(fileNames.join(", "));
+            $(this).next('.custom-file-label').removeClass('text-muted');
+        });
+
+        /* toggle refresh if set */
+                /* Enable page refresh if set if wanted by the page, and wanted by the user */
+        
+        initializeAjaxModals();
+    });
+</script>
+        </body>

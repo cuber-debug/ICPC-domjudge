@@ -227,6 +227,9 @@ def enroll_team_in_current_contest(teamid, cid=None):
         conn.close()
 
 
+LEGACY_CFG_KEYS = ("xcp_url",)  # the pre-xcpcio mirror stored its board URL here
+
+
 def load_cfg():
     cfg = dict(DEFAULT_CFG)
     try:
@@ -234,6 +237,10 @@ def load_cfg():
             cfg.update(json.load(f) or {})
     except Exception:
         pass
+    # Drop keys that no longer mean anything so the next save rewrites a clean
+    # file instead of carrying a stale board URL from an earlier contest.
+    for _k in LEGACY_CFG_KEYS:
+        cfg.pop(_k, None)
     return cfg
 
 

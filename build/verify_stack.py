@@ -50,6 +50,12 @@ def main() -> None:
     config = json.loads(text("config.sample.json"))
     require(config["source_kind"] == "disabled", "sample source must be disabled")
     require(config["auto_register"] is False, "sample auto-registration must be off")
+    _console_cfg = text("qojconsole/qojconsole.py")
+    require("xcp_url" not in config
+            and 'LEGACY_CFG_KEYS = ("xcp_url",)' in _console_cfg
+            and "cfg.pop(_k, None)" in _console_cfg,
+            "the retired xcp_url field must stay retired: the sample must not carry it and the "
+            "console must scrub it on load, so a stale board URL cannot leak into a new contest")
     _tz = ROOT.parent / "tools" / "fix-timezone.sh"
     if _tz.exists():
         tz = _tz.read_text(encoding="utf-8")

@@ -37,7 +37,7 @@ read -r CFG_CID CFG_SOURCE CFG_URL CFG_QOJ <<<"$(python3 - "$CONFIG" <<'PY'
 import io, json, sys
 cfg = json.load(io.open(sys.argv[1], encoding="utf-8"))
 source = (cfg.get("xcp_cid") or cfg.get("source_path") or "").strip()
-url = (cfg.get("official_url") or cfg.get("xcp_url") or "").strip()
+url = (cfg.get("official_url") or "").strip()
 if source and not url:
     url = "https://board.xcpcio.com/" + source.strip("/")
 print(cfg.get("cid") or "", source, url, cfg.get("qoj_cid") or 0)
