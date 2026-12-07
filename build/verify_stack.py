@@ -106,6 +106,8 @@ def main() -> None:
             "XCPC official and unofficial payloads must merge before one atomic source replacement")
     require("externalid LIKE 'xcp:%'" in xcpcio and "dj_teams.get(str(team_id))" in xcpcio,
             "XCPC runs must resolve teams by stable external ID, not display name")
+    require('"ACCEPTED": "correct"' in xcpcio and '"CORRECT": "correct"' in xcpcio,
+            "XCPC sources that call an accepted run CORRECT must score it as a solve")
     require('source_cfg.get("problems", [])' in xcpcio and 'p.get("label")' in xcpcio
             and "sorting observed run IDs swaps those columns" in xcpcio,
             "XCPC problem labels must follow config order, not numeric source IDs")

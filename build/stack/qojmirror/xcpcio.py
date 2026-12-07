@@ -344,7 +344,7 @@ def board(cid, ratio, view):
     return rank
 
 
-VERDICT = {"ACCEPTED": "correct", "WRONG_ANSWER": "wrong-answer",
+VERDICT = {"ACCEPTED": "correct", "CORRECT": "correct", "WRONG_ANSWER": "wrong-answer",
            "TIME_LIMIT_EXCEEDED": "timelimit", "RUNTIME_ERROR": "run-error",
            "COMPILATION_ERROR": "compiler-error", "MEMORY_LIMIT_EXCEEDED": "memory-limit",
            "OUTPUT_LIMIT_EXCEEDED": "output-limit", "PRESENTATION_ERROR": "presentation-error"}
