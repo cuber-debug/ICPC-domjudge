@@ -359,6 +359,14 @@ def main() -> None:
             "paste mode starts with the hidden file input no longer required")
     require("var formelt = this;" in submit_scripts,
             "the submit summary must not reference an undefined form")
+    require("ajaxComplete shown.bs.modal" in submit_scripts
+            and "if ($paste.length && $paste.css('display') !== 'none') { qojSetSubmitMode(true); }"
+            in submit_scripts,
+            "the AJAX submit dialog must switch to paste mode, or its hidden "
+            "required file input silently blocks every submit")
+    require("请先选择语言" in submit_scripts and "请先选择题目" in submit_scripts,
+            "a paste submit without a language or problem must say what is missing "
+            "instead of doing nothing")
     nginx_site = text("etc/nginx/domjudge")
     base_twig = text("overlay/domserver/webapp/templates/base.html.twig")
     require("location ^~ /qoj-json/" in nginx_site

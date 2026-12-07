@@ -256,6 +256,13 @@
         $(document).on('change', '#submit_problem_code', qojFileLanguage);
         $(qojPreselect);
         $(document).on('ajaxComplete', qojPreselect);
+        // The dialog is injected by AJAX, so the initial mode setup above never
+        // ran for it: the hidden file input kept `required` and the browser
+        // refused every submit without a word - "the button does nothing".
+        $(document).on('ajaxComplete shown.bs.modal', function () {
+            var $paste = $('#submit-mode-paste');
+            if ($paste.length && $paste.css('display') !== 'none') { qojSetSubmitMode(true); }
+        });
         $body.on('click', 'form[name=submit_problem] button[type=submit]', function () {
             var problem = document.getElementById('submit_problem_problem');
             var textarea = document.getElementById('paste-code');
@@ -289,7 +296,25 @@
             }
             var language = document.getElementById('submit_problem_language');
             var problem = document.getElementById('submit_problem_problem');
-            if (!language || !language.value || !problem || !problem.value) return;
+            // Auto-detect is the default and leaves the select empty.  Refusing
+            // silently there looked exactly like a dead button, so guess from
+            // the buffer and, if that fails, say what is missing.
+            if (language && !language.value) {
+                var guess = detectPastedLanguage(textarea.value);
+                for (var gi = 0; guess && gi < language.options.length; gi++) {
+                    if (language.options[gi].value === guess) { language.selectedIndex = gi; break; }
+                }
+            }
+            if (!language || !language.value) {
+                event.preventDefault();
+                qojHint('请先选择语言（粘贴内容自动识别失败时手动选一项），再点 Submit。');
+                return;
+            }
+            if (!problem || !problem.value) {
+                event.preventDefault();
+                qojHint('请先选择题目，再点 Submit。');
+                return;
+            }
             // Hand the pasted source to the form as a real file and let the
             // browser submit it: one request, the server redirects to /team, and
             // a failure still shows DOMjudge's own error page.
@@ -364,6 +389,11 @@
 
         window.initSubmitModal = function ($elem) {
             $('[data-entry-point]').hide();
+            // DOMjudge calls this right after the dialog is injected.  Without
+            // it the hidden file input keeps `required`, and clicking Submit
+            // does nothing at all.
+            var $paste = $('#submit-mode-paste');
+            if ($paste.length && $paste.css('display') !== 'none') { qojSetSubmitMode(true); }
         };
     });
 </script>

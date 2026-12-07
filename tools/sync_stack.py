@@ -27,6 +27,8 @@ PAYLOADS = [
      "/opt/domjudge/domserver/webapp/templates/team/submit.html.twig", "644"),
     ("build/stack/qojmirror/xcpcio.py", "/opt/qojmirror/xcpcio.py", "644"),
     ("build/stack/qojmirror/qojreplay.py", "/opt/qojmirror/qojreplay.py", "644"),
+    ("build/stack/overlay/domserver/webapp/templates/team/partials/submit_scripts.html.twig",
+     "/opt/domjudge/domserver/webapp/templates/team/partials/submit_scripts.html.twig", "644"),
     ("build/stack/qojconsole/qojconsole.py", "/opt/qojconsole/qojconsole.py", "644"),
 ]
 
@@ -89,13 +91,17 @@ def main(argv=None):
     for _, dst, _mode, size in uploaded:
         print("uploaded %s (%d bytes)" % (dst, size))
 
+    # Installing and dropping the twig cache always happens; only the service
+    # restart is optional, so a running contest can pick up template fixes
+    # without touching php-fpm.
     inner = " && ".join("install -m %s %s %s" % (m, t, d) for t, d, m, _ in uploaded)
+    inner += (" && cd /opt/domjudge/domserver/webapp"
+              " && php bin/console lint:twig templates/partials/scoreboard.html.twig"
+              " templates/team/submit.html.twig templates/team/submit_modal.html.twig"
+              " templates/team/partials/submit_scripts.html.twig"
+              " && rm -rf var/cache/prod/twig")
     if not args.skip_restart:
-        inner += (" && cd /opt/domjudge/domserver/webapp"
-                  " && php bin/console lint:twig templates/partials/scoreboard.html.twig"
-                  " templates/team/submit.html.twig templates/team/submit_modal.html.twig"
-                  " && rm -rf var/cache/prod/twig"
-                  " && systemctl restart qojconsole.service && sleep 2"
+        inner += (" && systemctl restart qojconsole.service && sleep 2"
                   " && systemctl is-active qojconsole.service php8.2-fpm qojjudge")
     out = sudo(c, password, inner + " 2>&1 | tail -8")
     print(out.strip())
@@ -110,7 +116,8 @@ def main(argv=None):
         _, o, _ = c.exec_command(
             "printf '%s\\n' | sudo -S cat /opt/domjudge/domserver/etc/initial_admin_password.secret "
             "2>/dev/null | tail -1" % password, timeout=60)
-        admin = o.read().decode().strip().splitlines()[-1] if o.read else ""
+        secret = o.read().decode("utf-8", "replace").strip().splitlines()
+        admin = secret[-1] if secret else ""
         cmd = ("curl -s --max-time 30 -u admin:%s "
                "'http://127.0.0.1/api/contests/%d/scoreboard?strict=false' | "
                "python3 -c \"import sys,json;r=json.load(sys.stdin)['rows'];"
