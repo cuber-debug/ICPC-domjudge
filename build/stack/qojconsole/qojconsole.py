@@ -715,6 +715,17 @@ def switch_log_card():
             tail.replace("&", "&amp;").replace("<", "&lt;"))
     return "<div class='card'><h3>初始化日志</h3>%s</div>" % body
 
+def _fmt_ts(ts):
+    """Local clock for a contest window field, '-' when unset."""
+    try:
+        ts = int(ts)
+    except (TypeError, ValueError):
+        return "-"
+    if ts <= 0:
+        return "-"
+    return time.strftime("%m-%d %H:%M", time.localtime(ts))
+
+
 @app.route("/settings", methods=["GET", "POST"])
 def settings():
     cfg = load_cfg()
@@ -890,15 +901,32 @@ def settings():
     notice = request.args.get("notice", "")
     phase, state_row = contest_state(cfg["cid"])
     times = contest_times(cfg["cid"])
+    # Read the window straight from the contest row on every render: the operator
+    # has to see that a round is still live, not a cached "started" label.
+    _now = int(time.time())
+    _st = int(float(state_row[0])) if state_row and state_row[0] else 0
+    _en = int(float(state_row[1])) if state_row and state_row[1] else 0
     if phase == "upcoming":
         state_text = "比赛即将进行"
         state_hint = "当前比赛尚未开始。若要改为下一场，请先点击“结束该比赛”。"
+        _tint, _edge = "#e8f4fd", "#17a2b8"
     elif phase == "running":
-        state_text = "比赛正在进行"
-        state_hint = "比赛正在进行。为避免覆盖正在回放的成绩，须先明确结束本场。"
+        _left = max(0, _en - _now)
+        state_text = "比赛正在进行（剩余 %d 分钟）" % (_left // 60)
+        state_hint = ("本场还没结束：保存下一场被锁定。要结束本场请点下面的“结束该比赛”；"
+                      "误点后可用“撤销结束（恢复计时）”还原。")
+        _tint, _edge = "#fff4d6", "#e0a800"
     else:
         state_text = "比赛已结束"
-        state_hint = "可以开启补题，或填写下一场配置并保存应用。"
+        state_hint = "可以撤销结束、开启补题，或填写下一场配置并保存应用。"
+        _tint, _edge = "#fdecea", "#dc3545"
+    state_card = (
+        "<div class='card' style='background:%s;border-left:8px solid %s;padding:14px 16px'>"
+        "<div style='font-size:22px;font-weight:700;margin-bottom:6px'>%s</div>"
+        "<div class='hint' style='margin-bottom:6px'>DOMjudge 场次 cid=%s · 开始 %s · 封榜 %s · 结束 %s</div>"
+        "<div class='hint'>%s</div></div>"
+        % (_tint, _edge, state_text, cfg.get("cid"), _fmt_ts(_st), _fmt_ts(_st + (int(cfg.get("duration_min") or 300) - 60) * 60),
+           _fmt_ts(_en), state_hint))
     start_val = "" if phase == "ended" else (cfg.get("start") or "").replace(" ", "T")
     _f = request.form if request.method == "POST" else {}
     _v_cid = _f.get("qoj_cid") or cfg["qoj_cid"]
@@ -958,7 +986,7 @@ def settings():
                      if phase == "ended" else "")
     body = register_banner(cfg) + """<h2>比赛设置</h2>
 <div class="card">
-<p><b>%s</b></p><p class="hint">%s</p>
+%s
 <p class="hint">当前 DOMjudge 比赛时间：%s</p>
 <form method="post">
 <label>QOJ 比赛编号（网址 <code>/contest/4694</code> 里的数字）</label>
@@ -972,7 +1000,7 @@ def settings():
 %s%s%s%s
 </form>
 <p class="hint">换比赛时会导入新题面并清空旧回显。</p>
-</div>""" % (state_text, state_hint,
+</div>""" % (state_card,
                ("%s → %s（封榜 %s）" % (times[0], times[2], times[1])) if times else "未设置",
                _v_cid, _v_start, _v_off, _v_dur, save_button, end_button, revive_button, reopen_button)
     body += _init_log_card

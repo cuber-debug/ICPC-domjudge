@@ -140,6 +140,9 @@ def main() -> None:
     require("value='reopen'" in console and "撤销结束（恢复计时）" in console
             and "下一场已经开始导入，无法撤销结束。" in console,
             "an accidental 结束该比赛 can be undone from the console")
+    require("比赛正在进行（剩余 %d 分钟）" in console and "state_card" in console
+            and "def _fmt_ts(ts):" in console,
+            "the settings page states the live contest window instead of a cached label")
     require("def cached_event_name(" in console and "SELECT name FROM xcp_meta" in console,
             "a contest without qoj access still gets the cached event name")
     require("re.fullmatch(r\"[A-Z][A-Z0-9_]{0,15}\", letter)" in console
@@ -320,6 +323,8 @@ def main() -> None:
     require("qoj-starred-filter" in scoreboard_page
             and "searchParams.get('all') === '0'" in scoreboard_page
             and "function setRank(row, rank, compact)" in scoreboard_page
+    require("比赛已开始，榜单数据正在写入" in scoreboard_page and "data-end=" in scoreboard_page,
+            "an empty board tells the operator whether the round has started")
             and "cell.dataset.qojOriginalRank" in scoreboard_page,
             "the scoreboard hides starred teams unless the box is checked and compacts visible ranks")
     require('id="qojscoreboard-refresh"' in scoreboard_page and "window.location.reload()" in scoreboard_page,

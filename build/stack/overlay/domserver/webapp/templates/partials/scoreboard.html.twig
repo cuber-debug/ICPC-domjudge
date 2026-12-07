@@ -65,7 +65,8 @@
 
     {# Shown before the start, or while the re-seed has not written any team yet. #}
     <div id="qoj-importing" class="alert alert-info" role="status"
-         data-start="{{ current_contest.starttime is empty ? 0 : current_contest.starttime|date('U') }}" hidden>
+         data-start="{{ current_contest.starttime is empty ? 0 : current_contest.starttime|date('U') }}"
+         data-end="{{ current_contest.endtime is empty ? 0 : current_contest.endtime|date('U') }}" hidden>
         队伍名单正在导入中，请稍后……
     </div>
 
@@ -250,10 +251,18 @@
   // not the ranking yet - say so instead of showing a stale or empty table.
   if (!rows.length || (start && now < start)) {
     box.hidden = false;
-    // Nothing about the ranking may sit under the notice: not the table, and
-    // not the per-category team lists DOMjudge prints before the start.
-    var hide = document.querySelectorAll('table.scoreboard, .card-deck, .nodata');
+    // The old wording ("importing") was read as a bug during a live round. Say
+    // which of the two cases this is, and what the operator should check.
+    box.textContent = (start && now < start)
+      ? '比赛尚未开始：开赛后这里会自动出现实时榜单。'
+      : '比赛已开始，榜单数据正在写入（正常 1 分钟内出现）。若超过 3 分钟仍为空，请在控制台“初始化日志”里查看导入进度。';
+    // Nothing about the ranking may sit under the notice: the per-category team
+    // lists DOMjudge prints before the start, and the table itself while it is
+    // still empty or the contest has not started.
+    var hide = document.querySelectorAll('.card-deck, .nodata');
     for (var i = 0; i < hide.length; i++) { hide[i].style.display = 'none'; }
+    var table = document.querySelector('table.scoreboard');
+    if (table && (!rows.length || (start && now < start))) { table.style.display = 'none'; }
   }
 })();
 </script>
