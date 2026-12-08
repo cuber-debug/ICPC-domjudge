@@ -280,11 +280,12 @@ def parallel_download(url: str, dest: Path, want: str | None, progress=None,
             raise OSError("sha256 mismatch after parallel download")
         part.replace(dest)
     except Exception as exc:  # noqa: BLE001 - fall back to the single-stream path
-        log(f"{dest.name}: parallel download failed ({exc}); falling back")
+        # Keep the chunk files: on a slow link they hold hours of progress and
+        # the next installer run resumes from their current size.
+        log(f"{dest.name}: parallel download failed ({exc}); keeping partial chunks")
         return None
-    finally:
-        for span in spans:
-            chunk_path(span[0]).unlink(missing_ok=True)
+    for span in spans:
+        chunk_path(span[0]).unlink(missing_ok=True)
     log(f"downloaded {dest.name} over {len(spans)} connections")
     return dest
 
