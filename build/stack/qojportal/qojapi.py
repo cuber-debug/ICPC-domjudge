@@ -169,11 +169,15 @@ def contest_id(url_or_id):
 
 
 def parse_contest(html_text, cid):
-    """Return list of {letter, pid, title} in problem order."""
+    """Return list of {letter, pid, title} in problem order.
+
+    QOJ links may end with /statement/en (login-only contests) or with the
+    bare problem id (mirror contests), so a trailing path segment is allowed.
+    """
     rows = []
     pat = re.compile(
         r'<td[^>]*>\s*([A-Z])\s*</td>\s*<td>\s*'
-        r'<a href="[^"]*/contest/%d/problem/(\d+)"[^>]*>(.*?)</a>' % cid, re.S)
+        r'<a href="[^"]*/contest/%d/problem/(\d+)(?:/[^"]*)?"[^>]*>(.*?)</a>' % cid, re.S)
     for m in pat.finditer(html_text):
         letter, pid, title = m.group(1), int(m.group(2)), m.group(3)
         title = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", title)).strip()

@@ -158,6 +158,8 @@ def main() -> None:
     require('j.error || FAIL_TIP' in console and 'if c.get("name") and c.get("value")' in capture
             and 'if c.get("name") and c.get("value")' in qojapi,
             "QOJ binding must show its real error and retain authenticated cookie names")
+    require('/statement/en' in qojapi and '(?:/[^"]*)?' in qojapi,
+            "contest problem links may carry a /statement/ suffix; parse them all")
     djimport = text("qojportal/djimport.py")
     qojswitch = text("qojconsole/qojswitch.py")
     require("DJ_API_PASS is required in /etc/qojbridge.env" in djimport and "KcUZrQeWM5V4Izkd" not in djimport
