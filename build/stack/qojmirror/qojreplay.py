@@ -27,6 +27,15 @@ def main():
     # but a contest that already carries its problems is not a placeholder any
     # more, even when initialized_for was never stamped on an older guest.
     if int(cfg.get('initialized_for') or 0) != int(cfg.get('qoj_cid') or 0):
+        # ``initializing_for`` is a transactional fence written before the
+        # statement importer starts. A placeholder can gain its problems before
+        # qojswitch stamps initialized_for; allowing it here lets the minute
+        # timer seed an old board into a new contest during that hand-off.
+        if cfg.get('initializing_for'):
+            print('replay waiting: QOJ import is still initializing '
+                  '(initialized_for=%r qoj_cid=%r, initializing_for=%r)' %
+                  (cfg.get('initialized_for'), cfg.get('qoj_cid'), cfg.get('initializing_for')))
+            return
         try:
             con = xcpcio.conn()
             with con.cursor() as cur:

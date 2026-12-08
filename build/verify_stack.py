@@ -187,8 +187,11 @@ def main() -> None:
     require("last_init_error" in console and "上次导入失败" in console,
             "the settings card must say that the previous import failed")
     require("replay waiting: QOJ import is not ready" in replay
+            and "QOJ import is still initializing" in replay
             and "initialized_for" in replay,
-            "replay must wait for statement import before replacing an XCPC board")
+            "replay must wait for the complete statement-import transaction before replacing an XCPC board")
+    require('cfg["replay_all"] = False' in console,
+            "a fresh contest must not inherit the previous event's full-board replay mode")
     # a fresh image must not show the two sample teams
     require("firstboot hides the sample teams",
             "UPDATE team SET enabled=0 WHERE name IN ('DOMjudge', 'Example teamname')" in firstboot,

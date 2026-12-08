@@ -895,10 +895,10 @@ def settings():
                 # XCPC replay cache must never reuse the previous event's key.
                 # source_path is the stable contest identity from the XCPC URL.
                 cfg["xcp_cid"] = _path if _kind == "xcpcio" else ""
-                # Preserve an explicit operator choice. The default is a live
-                # simulation: rows appear only when their XCPCIO elapsed time is
-                # due, instead of exposing the future official result at once.
-                cfg.setdefault("replay_all", False)
+                # A new contest always begins as a live simulation. Carrying the
+                # previous event's one-shot reference-board mode across this
+                # boundary reveals its final result before the new clock starts.
+                cfg["replay_all"] = False
                 # Always initialize a distinct placeholder first.  Applying the new
                 # window to the old active cid made the old scoreboard 'delayed'.
                 # The selected cid is published before the worker starts, so the
