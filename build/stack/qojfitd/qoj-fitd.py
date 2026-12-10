@@ -6,7 +6,14 @@ guest only ever sees the fixed mode list from its EDID, so SetDesktopSize from
 the viewer is accepted and then ignored.  The host therefore watches the viewer
 window and calls /fit?w=..&h=.. here; we add the mode with gtf and switch to it,
 which gives a pixel-exact 1:1 picture in the window and no scaling artefacts.
+
+VMware owns the same problem from the other side: with "stretch guest" on it
+up-scales a 1280x800 framebuffer to the window and everything looks soft.  The
+same endpoint fixes it once the view-mode watcher points at the VMware guest, so
+the size that worked last is remembered and re-applied when the daemon starts
+after a reboot.
 """
+import os
 import re
 import subprocess
 import threading
@@ -20,6 +27,7 @@ ENV = {
     "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
 }
 DEFAULT_OUTPUT = "Virtual-1"
+STATE = "/var/lib/qoj-fitd/last"
 
 
 def output_name():
@@ -49,8 +57,32 @@ def current():
     return (int(m.group(1)), int(m.group(2))) if m else (0, 0)
 
 
+def remember(w, h):
+    """The last fitted size, so a reboot comes back pixel-exact."""
+    try:
+        os.makedirs(os.path.dirname(STATE), exist_ok=True)
+        with open(STATE, "w", encoding="ascii") as f:
+            f.write("%d %d\n" % (w, h))
+    except OSError:
+        pass
+
+
+def remembered():
+    try:
+        with open(STATE, encoding="ascii") as f:
+            w, h = (int(x) for x in f.read().split()[:2])
+        return (w, h)
+    except (OSError, ValueError):
+        return (0, 0)
+
+
 def mode_name(w, h, rate=60):
-    """Name of an existing mode of that size, adding one from gtf when needed."""
+    """Name of an exact-size mode, adding one when the driver lacks it.
+
+    gtf rounds widths to a multiple of 8; the mode is rebuilt with its timings
+    shifted by the rounding difference so the viewer never has to scale by a
+    pixel or two (which still softens the whole screen).
+    """
     out = xrr("--query").stdout or ""
     for line in out.splitlines():
         m = re.match(r"\s*(\S+)\s+%dx%d\b" % (w, h), line)
@@ -61,8 +93,22 @@ def mode_name(w, h, rate=60):
     m = re.search(r'Modeline\s+"([^"]+)"\s+(.+)$', line, re.M)
     if not m:
         return None, "gtf could not describe %dx%d" % (w, h)
-    name, params = m.group(1), m.group(2)
-    xrr("--newmode", name, *params.split())
+    parts = m.group(2).split()
+    try:
+        clock = float(parts[0])
+        hd, hs, he, ht = (int(x) for x in parts[1:5])
+        vd, vs, ve, vt = (int(x) for x in parts[5:9])
+    except (IndexError, ValueError):
+        return None, "could not parse the gtf modeline for %dx%d" % (w, h)
+    dw, dh = w - hd, h - vd
+    if dw or dh:
+        hs, he, ht = hs + dw, he + dw, ht + dw
+        vs, ve, vt = vs + dh, ve + dh, vt + dh
+        clock = clock * (ht * vt) / ((ht - dw) * (vt - dh))
+        hd, vd = w, h
+    name = "%dx%d_%d_exact" % (w, h, rate)
+    xrr("--newmode", name, "%.2f" % clock, str(hd), str(hs), str(he), str(ht),
+        str(vd), str(vs), str(ve), str(vt), *parts[9:])
     xrr("--addmode", output_name(), name)
     return name, ""
 
@@ -82,15 +128,29 @@ def fit(w, h):
             why = (res.stderr or res.stdout).strip()[:200]
             continue
         # mutter re-applies its own monitor config after a moment; only believe the
-        # screen when it actually reports the new size.  gtf rounds the width to a
-        # multiple of 8, so accept a couple of pixels of slack.
+        # screen when it actually reports the new size.
         for _ in range(6):
             got = current()
-            if got == (w, h) or (abs(got[0] - w) <= 4 and abs(got[1] - h) <= 4):
+            if got == (w, h):
+                remember(w, h)
                 return "fitted %dx%d" % got, 200
             time.sleep(0.3)
         why = "mode %s did not stick (screen is %dx%d)" % (name, *current())
     return why or "could not fit %dx%d" % (w, h), 500
+
+
+def restore():
+    """Re-apply the last fitted size after boot, before anyone asks."""
+    w, h = remembered()
+    if not (w and h):
+        return
+    for _ in range(20):
+        if current() == (w, h):
+            return
+        body, code = fit(w, h)
+        if code == 200:
+            return
+        time.sleep(1)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -123,6 +183,8 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    # the X session may still be coming up when the daemon starts
+    threading.Thread(target=restore, daemon=True).start()
     # autofit asks every couple of seconds and X can be slow under emulation;
     # one queued request must never block the next one.
     srv = ThreadingHTTPServer(("", 8099), Handler)
