@@ -184,6 +184,25 @@ def build_workspace(cfg, cid):
                 pass
     ensure_tasks(ws, [(letter, title) for letter, title, _pid in letters])
 
+    # qojsync's manifest is the authoritative upstream problem list.  Never
+    # replace it with a partial or stale database projection after an import.
+    manifest_path = os.path.join(ws, "contest.json")
+    try:
+        with open(manifest_path, encoding="utf-8") as f:
+            upstream = json.load(f)
+        if int(upstream.get("cid") or 0) == int(cfg.get("qoj_cid") or 0):
+            upstream_pairs = {
+                (p.get("letter"), int(p["pid"]))
+                for p in upstream.get("problems", []) if p.get("letter") and p.get("pid")
+            }
+            database_pairs = {(letter, pid) for letter, _title, pid in letters if pid}
+            if upstream_pairs and upstream_pairs != database_pairs:
+                raise RuntimeError(
+                    "refusing to replace complete QOJ manifest: upstream=%s database=%s"
+                    % (sorted(upstream_pairs), sorted(database_pairs)))
+    except FileNotFoundError:
+        pass
+
     contest = {
         "cid": cfg.get("qoj_cid"),
         "alias": cfg.get("alias"),
@@ -199,8 +218,10 @@ def build_workspace(cfg, cid):
             for l, t, pid in letters
         ],
     }
-    with open(os.path.join(ws, "contest.json"), "w", encoding="utf-8") as f:
+    manifest_tmp = manifest_path + ".tmp"
+    with open(manifest_tmp, "w", encoding="utf-8") as f:
         json.dump(contest, f, ensure_ascii=False, indent=1)
+    os.replace(manifest_tmp, manifest_path)
 
     user, pw = acct(cid)
     first = letters[0][0] if letters else "A"

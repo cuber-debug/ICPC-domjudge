@@ -167,6 +167,16 @@ def main() -> None:
             "contest importer must load the generated API secret and dynamically locate Chromium")
     require("DJ_DB_PASS is required in /etc/qojbridge.env" in qojswitch and "swMQPlRu8gA0afLD" not in qojswitch,
             "contest switcher must not ship a fallback database secret")
+    require("def ini_quote(value):" in djimport
+            and '"name=%s" % ini_quote(_t)' in djimport
+            and "statement_limits(pid, cid_qoj)" in djimport
+            and "LIMITS_FAILED" in djimport
+            and "ok != len(problems)" in djimport
+            and "FINAL_RECONCILIATION_FAILED" in djimport
+            and "raise SystemExit(D.main())" in qojswitch
+            and "题面导入不完整" in qojswitch
+            and "mark_success(target_cid, qoj_cid)" in qojswitch,
+            "a partial QOJ import must fail without publishing or overwriting the workspace")
     require("usage: qojswitch.py <qoj_cid> <domjudge_cid>" in qojswitch
             and "Do not reset the contest here" in qojswitch
             and "def reset_contest" not in qojswitch
@@ -222,6 +232,9 @@ def main() -> None:
     mkws = text("qojmirror/mkws.py")
     judge = text("qojjudge/qojjudge.py")
     require("--defaults-file=/opt/qojjudge/.my.cnf" in mkws, "workspace builder misses DB credentials")
+    require("refusing to replace complete QOJ manifest" in mkws
+            and "os.replace(manifest_tmp, manifest_path)" in mkws,
+            "workspace rebuild must preserve the authoritative full QOJ manifest atomically")
     require('"pid": pid' in mkws and "def qoj_problem_id(probid):" in judge
             and "qoj_problem_map().get(letter)" in judge and 'DJ_STALE", "3"' in judge
             and "tpl.format(cid=int(cid), penalty=1200)" in judge,

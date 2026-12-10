@@ -31,6 +31,39 @@ def sh(cmd, timeout=1800):
     return p.returncode
 
 
+def record_failure(message):
+    """Release the settings lock and expose the exact failed stage."""
+    try:
+        cfg_path = "/etc/qojmirror/config.json"
+        with open(cfg_path, encoding="utf-8") as f:
+            cfg = json.load(f)
+        cfg.pop("initializing_for", None)
+        cfg.pop("initializing_since", None)
+        # Keep the last completed contest marked usable.  When switching to a
+        # different qoj_cid it no longer matches, while a retry of the same
+        # contest must not hide a previously complete board.
+        cfg["last_init_error"] = message
+        cfg["last_init_error_at"] = int(_time.time())
+        with open(cfg_path, "w", encoding="utf-8") as f:
+            json.dump(cfg, f, ensure_ascii=False, indent=2, sort_keys=True)
+    except Exception as exc:  # noqa: BLE001
+        print("could not record the failure: %s" % exc)
+
+
+def mark_success(target_cid, qoj_cid):
+    cfg_path = "/etc/qojmirror/config.json"
+    with open(cfg_path, encoding="utf-8") as f:
+        cfg = json.load(f)
+    cfg["cid"] = target_cid
+    cfg["initialized_for"] = qoj_cid
+    cfg.pop("initializing_for", None)
+    cfg.pop("initializing_since", None)
+    cfg.pop("last_init_error", None)
+    cfg.pop("last_init_error_at", None)
+    with open(cfg_path, "w", encoding="utf-8") as f:
+        json.dump(cfg, f, ensure_ascii=False, indent=2, sort_keys=True)
+
+
 def main():
     if len(sys.argv) != 3:
         raise SystemExit("usage: qojswitch.py <qoj_cid> <domjudge_cid>")
@@ -48,36 +81,33 @@ def main():
         # Leave a trace the console can show, and drop the "initializing" flag:
         # otherwise one failed import (typically "not logged in to qoj.ac") keeps
         # the console convinced a switch is in flight and saving again never retries.
-        try:
-            cfg_path = "/etc/qojmirror/config.json"
-            with open(cfg_path, encoding="utf-8") as f:
-                cfg = json.load(f)
-            cfg.pop("initializing_for", None)
-            cfg.pop("initializing_since", None)
-            cfg["last_init_error"] = "qojsync init 失败（rc=%d），详见 /var/log/qojswitch.log" % rc
-            cfg["last_init_error_at"] = int(_time.time())
-            with open(cfg_path, "w", encoding="utf-8") as f:
-                json.dump(cfg, f, ensure_ascii=False, indent=2, sort_keys=True)
-        except Exception as exc:  # noqa: BLE001
-            print("could not record the failure: %s" % exc)
+        record_failure("qojsync init 失败（rc=%d），详见 /var/log/qojswitch.log" % rc)
         return 1
     code = (
         "import sys, os; sys.path.insert(0, %r); import djimport as D; "
-        "D.WS = %r; D.STMT_DIR = os.path.join(%r, 'statements'); "
-        "sys.argv = ['djimport']; D.main()" % (BRIDGE, ws, ws)
+        "D.WS = %r; D.STMT_DIR = os.path.join(%r, '.statement-html'); "
+        "sys.argv = ['djimport']; raise SystemExit(D.main())" % (BRIDGE, ws, ws)
     )
     rc = sh([PY, "-c", code])
     print("IMPORT_RC=%d" % rc, flush=True)
-    if rc == 0:
-        cid = fix_times(target_cid, qoj_cid)
-        print("contest_id=%s" % cid, flush=True)
-        subprocess.run(["/usr/bin/python3", "/opt/qojmirror/mkws.py"],
-                       capture_output=True, text=True, timeout=300)
-        print("workspace rebuilt", flush=True)
-        subprocess.run(["systemctl", "restart", "qojjudge.service"])
-        print("qojmirror intentionally remains disabled", flush=True)
-        print("services restarted", flush=True)
-    return rc
+    if rc != 0:
+        record_failure("题面导入不完整（rc=%d），未重建工作区；详见 /var/log/qojswitch.log" % rc)
+        return rc
+    cid = fix_times(target_cid, qoj_cid)
+    print("contest_id=%s" % cid, flush=True)
+    rc = sh(["/usr/bin/python3", "/opt/qojmirror/mkws.py"], timeout=300)
+    if rc != 0:
+        record_failure("工作区重建失败（rc=%d）；详见 /var/log/qojswitch.log" % rc)
+        return rc
+    print("workspace rebuilt", flush=True)
+    rc = sh(["systemctl", "restart", "qojjudge.service"], timeout=120)
+    if rc != 0:
+        record_failure("qojjudge 重启失败（rc=%d）；详见 /var/log/qojswitch.log" % rc)
+        return rc
+    mark_success(target_cid, qoj_cid)
+    print("qojmirror intentionally remains disabled", flush=True)
+    print("services restarted; import marked complete", flush=True)
+    return 0
 
 
 
@@ -123,8 +153,6 @@ def fix_times(target_cid, qoj_cid):
     finally:
         conn.close()
     cfg["cid"] = target_cid
-    cfg["initialized_for"] = qoj_cid
-    cfg.pop("initializing_for", None)
     with open(cfg_path, "w", encoding="utf-8") as f:
         json.dump(cfg, f, ensure_ascii=False, indent=2)
     print("config cid -> %s (qoj %s); old imported contests archived" % (target_cid, qoj_cid), flush=True)

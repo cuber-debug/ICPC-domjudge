@@ -40,7 +40,7 @@ def call(method, path, **kw):
         kw["data"] = {"json": json.dumps(payload)}
     r = S.request(method, BASE + path, **kw)
     if r.status_code >= 300:
-        return {"__error__": "%s %s -> %s %s" % (method, path, r.status_code, r.text[:300])}
+        return {"__error__": "%s %s -> %s %s" % (method, path, r.status_code, r.text[:1200])}
     txt = r.text.strip()
     if not txt:
         return {}
@@ -190,33 +190,79 @@ window.MathJax = {tex:{inlineMath:[['$','$'],['\\\\(','\\\\)']],displayMath:[['$
     return None
 
 
-def statement_limits(pid):
-    p = os.path.join(STMT_DIR, "%d.html" % pid)
-    if not os.path.exists(p):
-        return None, None
-    h = open(p, encoding="utf-8", errors="ignore").read()
-    tl = re.search(r"Time Limit:\s*([\d.]+)\s*s", h)
-    ml = re.search(r"Memory Limit:\s*(\d+)\s*MB", h)
-    return (int(round(float(tl.group(1)))) if tl else None,
-            int(ml.group(1)) if ml else None)
+def _limits_from_html(h):
+    tl = re.search(r"Time Limit:\s*([0-9]+(?:\.[0-9]+)?)\s*s", h)
+    ml = re.search(r"Memory Limit:\s*([0-9]+)\s*MB", h)
+    values = (float(tl.group(1)) if tl else None,
+              int(ml.group(1)) if ml else None)
+    return values if all(value and value > 0 for value in values) else (None, None)
+
+
+def statement_limits(pid, cid):
+    """Read exact QOJ limits, caching the statement HTML beside the workspace.
+
+    The workspace statements directory normally contains A.pdf, B.pdf, ...;
+    treating it as a cache of <pid>.html silently produced 1s/1024MB defaults.
+    Fetching the public statement page is cheap and lets a temporary QOJ error
+    fail the import instead of publishing a contest with invented limits.
+    """
+    cache = os.path.join(WS, ".statement-html")
+    path = os.path.join(cache, "%d.html" % pid)
+    if os.path.exists(path):
+        h = open(path, encoding="utf-8", errors="ignore").read()
+        limits = _limits_from_html(h)
+        if all(limits):
+            return limits
+    try:
+        from curl_cffi import requests as _creq
+        ss = _creq.Session(impersonate="chrome")
+        try:
+            cookies = json.load(open("/home/accuber/.qoj/cookies.json"))
+            if isinstance(cookies, dict):
+                cookies = [cookies]
+            for cookie in cookies:
+                if cookie.get("name") and cookie.get("value"):
+                    ss.cookies.set(cookie["name"], cookie["value"])
+        except Exception:
+            pass
+        for lang in ("default", "zh_cn"):
+            url = ("https://qoj.ac/contest/%d/problem/%d/statement/%s"
+                   % (int(cid), int(pid), lang))
+            response = ss.get(url, timeout=40)
+            if response.status_code != 200 or "uoj-article" not in response.text:
+                continue
+            limits = _limits_from_html(response.text)
+            if all(limits):
+                os.makedirs(cache, exist_ok=True)
+                with open(path, "w", encoding="utf-8") as fh:
+                    fh.write(response.text)
+                return limits
+    except Exception as exc:  # noqa: BLE001
+        print("limits fetch failed for pid %s: %s" % (pid, str(exc)[:160]))
+    return None, None
+
+
+def ini_quote(value):
+    """Quote a PHP INI value (apostrophes, ! and words like 'on' are special)."""
+    return '"%s"' % str(value).replace("\\", "\\\\").replace('"', '\\"')
 
 
 def make_zip(letter, pid, title, timelimit, memlimit, pdf_path):
     buf = io.BytesIO()
-    _t = " ".join(str(title).split()).replace("=", "-")
+    _t = " ".join(str(title).split())
     ini = "\n".join([
-        "name=%s" % _t,
-        "timelimit=%d" % timelimit,
-        "externalid=qoj-%d" % pid,
-        "short-name=%s" % letter,
-        "color=%s" % COLORS[(ord(letter) - 65) % len(COLORS)],
+        "name=%s" % ini_quote(_t),
+        "timelimit=%s" % ("%g" % float(timelimit)),
+        "externalid=%s" % ini_quote("qoj-%d" % pid),
+        "short-name=%s" % ini_quote(letter),
+        "color=%s" % ini_quote(COLORS[(ord(letter) - 65) % len(COLORS)]),
         "points=1",
         "allow_submit=true",
         "allow_judge=true",
         "",
     ])
     yaml = "\n".join([
-        'name: "%s"' % title.replace('"', "'"),
+        "name: %s" % json.dumps(str(title), ensure_ascii=False),
         "limits:",
         "  memory: %d" % memlimit,
         "validation: default",
@@ -244,10 +290,13 @@ def repair_statements(cid, ws):
     q = ("SELECT cp.shortname, cp.probid, COALESCE(LENGTH(p.problemtext), 0) "
          "FROM contestproblem cp JOIN problem p ON p.probid = cp.probid "
          "WHERE cp.cid = %d ORDER BY cp.shortname" % int(cid))
-    out = _sp.run(["mysql", "-N", "-B", "domjudge", "-e", q],
-                  capture_output=True, text=True).stdout
-    fixed, missing = [], []
-    for line in out.splitlines():
+    probe = _sp.run(["mysql", "-N", "-B", "domjudge", "-e", q],
+                    capture_output=True, text=True)
+    if probe.returncode != 0:
+        print("statement database query failed: %s" % probe.stderr.strip()[:300])
+        return 0, ["database-query-failed"]
+    attempted = []
+    for line in probe.stdout.splitlines():
         parts = line.split("\t")
         if len(parts) < 3:
             continue
@@ -256,16 +305,29 @@ def repair_statements(cid, ws):
             continue
         pdf = os.path.join(ws, "statements", "%s.pdf" % letter)
         if not os.path.exists(pdf):
-            missing.append(letter)
             continue
         sql = ("UPDATE problem SET problemtext = LOAD_FILE('%s'), problemtext_type = 'pdf' "
                "WHERE probid = %s" % (pdf.replace("'", "''"), probid))
-        _sp.run(["mysql", "domjudge", "-e", sql], check=False, capture_output=True)
-        fixed.append(letter)
+        update = _sp.run(["mysql", "domjudge", "-e", sql], capture_output=True, text=True)
+        if update.returncode != 0:
+            print("statement repair failed for %s: %s" % (letter, update.stderr.strip()[:200]))
+            continue
+        attempted.append(letter)
+    verify = _sp.run(["mysql", "-N", "-B", "domjudge", "-e", q],
+                     capture_output=True, text=True)
+    if verify.returncode != 0:
+        print("statement verification failed: %s" % verify.stderr.strip()[:300])
+        return 0, ["database-verify-failed"]
+    missing = []
+    for line in verify.stdout.splitlines():
+        parts = line.split("\t")
+        if len(parts) >= 3 and not int(parts[2] or 0):
+            missing.append(parts[0])
+    fixed = [letter for letter in attempted if letter not in missing]
     if fixed:
         print("statements repaired from the workspace: %s" % " ".join(fixed))
     if missing:
-        print("!! still no statement for: %s (QOJ download failed for these)" % " ".join(missing))
+        print("!! still no statement for: %s (QOJ download or database repair failed)" % " ".join(missing))
     return len(fixed), missing
 
 def main():
@@ -273,6 +335,11 @@ def main():
     cid_qoj = cfg["cid"]
     shortname = "qoj%d" % cid_qoj
     problems = cfg["problems"]
+    letters = [p.get("letter") for p in problems]
+    if (not problems or any(not p.get("letter") or not p.get("pid") for p in problems)
+            or len(set(letters)) != len(letters)):
+        print("MANIFEST_INVALID: every problem needs a unique letter and QOJ pid")
+        return 1
 
     cid = None
     for c in call("GET", "/contests") or []:
@@ -309,11 +376,8 @@ def main():
             have[cp.get("short_name") or cp.get("label")] = cp.get("id")
 
     ok = 0
+    failed = []
     print("FN", html_to_pdf.__module__, html_to_pdf.__code__.co_firstlineno, flush=True)
-    fn_module = html_to_pdf.__module__
-    from playwright.sync_api import sync_playwright
-    _pw_main = sync_playwright().start()
-    _br_main = _pw_main.chromium.launch(headless=True, args=["--no-sandbox"])
     for p in problems:
         time.sleep(3)  # QOJ rate limit
         letter, title = p["letter"], p["title"]
@@ -332,16 +396,19 @@ def main():
                 print("DBG pid lookup failed %s: %s" % (letter, _e))
         if not pid:
             print("%s: cannot resolve qoj pid, skipped" % letter)
+            failed.append(letter)
             continue
         pdf = os.path.join(WS, "statements", "%s.pdf" % letter)
         print("DBG WS=%s %s pid=%s exists=%s" % (WS, letter, pid, os.path.exists(pdf)))
         if not os.path.exists(pdf):
-            pdf = html_to_pdf(cid, pid, letter, browser=_br_main)
+            pdf = html_to_pdf(cid, pid, letter)
             if not pdf:
                 print("%s: NO_PDF (page fallback failed) -> importing without statement" % letter)
-        tl, ml = statement_limits(pid)
-        tl = tl or 1
-        ml = ml or 1024
+        tl, ml = statement_limits(pid, cid_qoj)
+        if not tl or not ml:
+            print("%s LIMITS_FAILED: refusing to invent time/memory limits" % letter)
+            failed.append(letter)
+            continue
         buf = make_zip(letter, pid, title, tl, ml, pdf)
         data = {}
         if letter in have:
@@ -349,20 +416,33 @@ def main():
         res = call("POST", "/contests/%s/problems" % cid, data=data,
                    files={"zip": ("%s.zip" % letter, buf.getvalue(), "application/zip")})
         if isinstance(res, dict) and "__error__" in res:
-            print("%s FAILED: %s" % (letter, res["__error__"][:200]))
+            print("%s FAILED: %s" % (letter, res["__error__"][:1200]))
+            failed.append(letter)
             continue
         ok += 1
         print("%s ok (tl=%ss ml=%sMB) probid=%s" % (letter, tl, ml, res.get("problem_id")))
 
     print("\n=== %d/%d problems in contest %s ===" % (ok, len(problems), cid))
-    for cp in call("GET", "/contests/%s/problems" % cid) or []:
+    final_letters = set()
+    final_problems = call("GET", "/contests/%s/problems" % cid)
+    if not isinstance(final_problems, list):
+        print("FINAL_RECONCILIATION_FAILED: %s" % final_problems)
+        failed.append("final-reconciliation")
+        final_problems = []
+    for cp in final_problems:
         if isinstance(cp, dict):
-            print("  %s  %-55s tl=%s" % (cp.get("short_name") or cp.get("label"),
+            final_letter = cp.get("short_name") or cp.get("label")
+            final_letters.add(final_letter)
+            print("  %s  %-55s tl=%s" % (final_letter,
                                          (cp.get("name") or "")[:55], cp.get("time_limit")))
+    missing_cards = sorted({p["letter"] for p in problems} - final_letters)
+    if missing_cards:
+        print("MISSING_PROBLEMS: %s" % " ".join(missing_cards))
     repaired, still_missing = repair_statements(cid, WS)
     print("statements: %d repaired, %d still missing" % (repaired, len(still_missing)))
     print("\nteam UI: http://localhost/team   jury UI: http://localhost/jury")
-    return 1 if still_missing else 0
+    incomplete = bool(failed or missing_cards or still_missing or ok != len(problems))
+    return 1 if incomplete else 0
 
 
 if __name__ == "__main__":
