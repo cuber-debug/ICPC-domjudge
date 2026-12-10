@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# Re-import the current contest's problems and statements from the workspace
+# cache.  The desktop icon runs this through passwordless sudo
+# (/etc/sudoers.d/qoj-reimport); it is meant for the case where the console
+# import failed and the operator just wants to retry without touching Settings.
+set -u -o pipefail
+
+if [ "$#" -gt 0 ]; then
+    echo "用法: qoj-reimport   （不接受参数）" >&2
+    exit 2
+fi
+if [ "$(id -u)" -ne 0 ]; then
+    echo "需要 root 权限：请从桌面图标运行，或执行 sudo qoj-reimport" >&2
+    exit 2
+fi
+
+CFG=/etc/qojmirror/config.json
+ENVF=/etc/qojbridge.env
+LOG=/home/accuber/qoj-reimport.log
+PY=/home/accuber/.qojenv/.venv/bin/python
+
+pause() {
+    if [ -t 0 ]; then
+        read -r -p "按回车关闭窗口..." _ || true
+    fi
+}
+fail() {
+    echo "错误: $*" >&2
+    echo >&2
+    pause
+    exit 1
+}
+
+[ -f "$CFG" ] || fail "找不到 $CFG"
+[ -f "$ENVF" ] || fail "找不到 $ENVF（桥接环境变量缺失）"
+
+QOJ_CID=$(python3 -c 'import json;print(json.load(open("/etc/qojmirror/config.json")).get("initialized_for") or "-")')
+DJ_CID=$(python3 -c 'import json;print(json.load(open("/etc/qojmirror/config.json")).get("cid") or "-")')
+[ "$QOJ_CID" != "-" ] && [ "$DJ_CID" != "-" ] || \
+    fail "还没有成功导入过比赛：请先在设置页点一次「保存并应用」"
+
+WS=/home/accuber/icpc/c$QOJ_CID
+[ -f "$WS/contest.json" ] || \
+    fail "本地缓存 $WS/contest.json 不存在，请先在设置页重新保存一次"
+
+set -a
+# shellcheck disable=SC1090
+. "$ENVF"
+set +a
+export HOME=/home/accuber
+export QOJ_WS="$WS"
+
+echo "=================================================================="
+echo " 重新导入  QOJ $QOJ_CID  ->  DOMjudge cid $DJ_CID"
+echo " 工作目录: $WS"
+echo " 日志:     $LOG"
+echo "=================================================================="
+echo
+
+"$PY" -c 'import sys; sys.path.insert(0, "/opt/qojportal"); import djimport as D; sys.argv = ["djimport"]; raise SystemExit(D.main())' 2>&1 | tee "$LOG"
+rc=${PIPESTATUS[0]}
+chown accuber:accuber "$LOG" 2>/dev/null || true
+chmod 644 "$LOG" 2>/dev/null || true
+
+echo
+if [ "$rc" -eq 0 ]; then
+    echo "✅ 导入成功。"
+else
+    echo "❌ 导入失败（返回码 $rc），日志已保存到 $LOG"
+fi
+
+if command -v mysql >/dev/null 2>&1 && [ -f /opt/qojjudge/.my.cnf ]; then
+    mysql --defaults-file=/opt/qojjudge/.my.cnf --batch --skip-column-names domjudge <<SQL 2>/dev/null | sed 's/^/  /'
+SELECT CONCAT('题目数: ', COUNT(*)) FROM contestproblem WHERE cid=$DJ_CID;
+SELECT CONCAT('题面数: ', COUNT(*)) FROM problem p
+  JOIN contestproblem cp ON cp.probid = p.probid
+ WHERE cp.cid = $DJ_CID AND p.problemtext IS NOT NULL;
+SQL
+fi
+echo "控制台: http://127.0.0.1:8091/settings"
+pause
+exit "$rc"

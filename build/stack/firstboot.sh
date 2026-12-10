@@ -131,6 +131,33 @@ if [ -f "$HERE/workspace/usage.html" ]; then
     "/home/$USER_NAME/icpc/ICPC-Local-使用说明.html"
 fi
 
+# One-click retry when the console's statement import failed.  The helper re-runs
+# djimport against the cached QOJ workspace, so a flaky fetch can be retried
+# without going back through Settings; only this fixed root-owned script is
+# passwordless, and it accepts no arguments.
+install -m 755 "$HERE/usr/local/bin/qoj-reimport" /usr/local/bin/qoj-reimport
+printf '%s\n' "$USER_NAME ALL=(root) NOPASSWD: /usr/local/bin/qoj-reimport" > /etc/sudoers.d/qoj-reimport
+chmod 440 /etc/sudoers.d/qoj-reimport
+visudo -cf /etc/sudoers.d/qoj-reimport
+DESK_NAME=Desktop
+if grep -qi '^LANG=zh' /etc/default/locale 2>/dev/null || [ -d "/home/$USER_NAME/桌面" ]; then
+  DESK_NAME=桌面
+fi
+install -d -o "$USER_NAME" -g "$USER_NAME" -m 755 "/home/$USER_NAME/$DESK_NAME"
+cat > "/home/$USER_NAME/$DESK_NAME/重新导入题面.desktop" <<'DESKTOP'
+[Desktop Entry]
+Type=Application
+Name=重新导入题面
+Name[en]=Re-import statements
+Comment=题面导入失败时点击这里，从本机缓存重新导入
+Exec=/usr/bin/sudo -n /usr/local/bin/qoj-reimport
+Icon=software-update-available
+Terminal=true
+Categories=Utility;
+DESKTOP
+chown "$USER_NAME:$USER_NAME" "/home/$USER_NAME/$DESK_NAME/重新导入题面.desktop"
+chmod 755 "/home/$USER_NAME/$DESK_NAME/重新导入题面.desktop"
+
 # CLI helpers
 install -m 755 "$HERE/usr/local/bin/submit" /usr/local/bin/submit
 install -m 755 "$HERE/usr/local/bin/qojbackup" /usr/local/bin/qojbackup

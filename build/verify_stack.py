@@ -550,6 +550,15 @@ def main() -> None:
     require("qoj-fitd.py" in firstboot and "/usr/local/lib/qoj-fitd.py" in firstboot
             and "qoj-fitd" in firstboot,
             "firstboot must install and enable the screen-fit daemon")
+    require("qoj-reimport" in firstboot and "NOPASSWD: /usr/local/bin/qoj-reimport" in firstboot
+            and "visudo -cf /etc/sudoers.d/qoj-reimport" in firstboot,
+            "firstboot must install the one-click re-import helper and its passwordless rule")
+    reimport = (STACK / "usr/local/bin/qoj-reimport").read_text(encoding="utf-8")
+    require("QOJ_WS" in reimport and "djimport" in reimport and "qoj-reimport.log" in reimport
+            and "重新导入题面.desktop" in firstboot,
+            "the desktop re-import helper must reuse the cached workspace, log, and ship its launcher")
+    require("contestproblem" in reimport and "contest_problem" not in reimport,
+            "the desktop re-import helper must query DOMjudge's contestproblem table")
     require("-cpu qemu64,+ssse3,+sse4.1,+sse4.2,+popcnt -smp 6 -m 8192" in installer
             # -no-reboot made a guest reboot look like a VM crash; it must stay out
             and "-no-reboot" not in installer,
