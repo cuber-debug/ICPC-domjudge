@@ -179,6 +179,23 @@ for f in 重新导入题面 重新导入排名榜; do
   chown "$USER_NAME:$USER_NAME" "/home/$USER_NAME/$DESK_NAME/$f.desktop"
   chmod 755 "/home/$USER_NAME/$DESK_NAME/$f.desktop"
 done
+# A desktop file is still shown as "Untrusted Desktop File" until the owner
+# marks it trusted in the gvfs metadata store; that store belongs to the desktop
+# session, so root cannot write it.  Install a login helper for the live
+# desktop and try the same marking once here for images created with a session.
+install -m 755 "$HERE/usr/local/bin/qoj-desktop-trust" /usr/local/bin/qoj-desktop-trust
+install -d -o "$USER_NAME" -g "$USER_NAME" -m 755 "/home/$USER_NAME/.config/autostart"
+cat > "/home/$USER_NAME/.config/autostart/qoj-desktop-trust.desktop" <<'DESKTOP'
+[Desktop Entry]
+Type=Application
+Name=QOJ desktop trust
+Comment=Mark the one-click repair launchers as trusted so a double click runs them
+Exec=/usr/local/bin/qoj-desktop-trust
+X-GNOME-Autostart-enabled=true
+NoDisplay=true
+DESKTOP
+chown "$USER_NAME:$USER_NAME" "/home/$USER_NAME/.config/autostart/qoj-desktop-trust.desktop"
+runuser -l "$USER_NAME" -c "dbus-run-session -- /usr/local/bin/qoj-desktop-trust" >/dev/null 2>&1 || true
 
 # CLI helpers
 install -m 755 "$HERE/usr/local/bin/submit" /usr/local/bin/submit

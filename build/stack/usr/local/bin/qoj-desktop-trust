@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# GNOME refuses to run a .desktop launcher until the desktop user has marked it
+# trusted (double click shows "Untrusted Desktop File").  Trust lives in the
+# per-user gvfs metadata store, so it cannot be written by a root-run firstboot:
+# this helper is started at login with the user's session bus and is harmless to
+# run again at any time.
+set -u
+
+for name in 重新导入题面 重新导入排名榜; do
+    for dir in "$HOME/桌面" "$HOME/Desktop"; do
+        f="$dir/$name.desktop"
+        [ -f "$f" ] || continue
+        chmod 755 "$f" 2>/dev/null || true
+        gio set -t string "$f" metadata::trusted true 2>/dev/null || true
+    done
+done

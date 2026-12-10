@@ -562,6 +562,12 @@ def main() -> None:
             and "Exec=/usr/local/bin/qoj-reimport-board\n" in firstboot
             and "Terminal=false" in firstboot,
             "firstboot must ship both desktop launchers without a terminal window")
+    # GNOME shows an unmarked launcher as "Untrusted Desktop File" and refuses to
+    # run it; trust is per-user gvfs metadata, so a login helper does the marking.
+    trust = (STACK / "usr/local/bin/qoj-desktop-trust").read_text(encoding="utf-8")
+    require("qoj-desktop-trust" in firstboot and "qoj-desktop-trust.desktop" in firstboot
+            and "metadata::trusted" in trust,
+            "firstboot must install the login helper that marks the desktop launchers trusted")
     reimport = (STACK / "usr/local/bin/qoj-reimport").read_text(encoding="utf-8")
     core = (STACK / "usr/local/bin/qoj-reimport-core").read_text(encoding="utf-8")
     require("zenity --progress" in reimport and "--text-info" in reimport
