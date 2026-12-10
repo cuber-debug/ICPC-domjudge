@@ -4,7 +4,7 @@
 桌面窗口，里面预装整套 ICPC 竞赛环境（DOMjudge + QOJ 回放/判题桥 +
 VS Code + 浏览器）。
 
-当前发布版：**v0.3.4**（[最新 Release](https://github.com/cuber-debug/ICPC-domjudge/releases/latest)）。
+当前发布版：**v0.3.5**（[最新 Release](https://github.com/cuber-debug/ICPC-domjudge/releases/latest)）。
 
 ## 下载与首次启动
 
