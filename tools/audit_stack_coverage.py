@@ -17,6 +17,10 @@ def guest_path(rel):
         return "/" + rel[len("overlay/"):]
     if rel.startswith("etc/nginx/") and rel.count("/") == 2 and not rel.startswith("etc/nginx/conf.d/"):
         return "/etc/nginx/sites-available/" + rel[len("etc/nginx/"):]
+    # qoj-fitd is a libexec daemon, not an /opt package: firstboot installs it
+    # to /usr/local/lib so the service's ExecStart path stays stable.
+    if rel.startswith("qojfitd/"):
+        return "/usr/local/lib/" + rel[len("qojfitd/"):]
     if rel.startswith(PREFIXES):
         return "/opt/" + rel
     if rel.startswith("etc/") or rel.startswith("usr/"):

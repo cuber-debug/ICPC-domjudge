@@ -33,6 +33,14 @@ PAYLOADS = [
      "/opt/domjudge/domserver/webapp/templates/team/partials/submission_list.html.twig", "644"),
     ("build/stack/qojconsole/qojconsole.py", "/opt/qojconsole/qojconsole.py", "644"),
     ("build/stack/qojconsole/qojswitch.py", "/opt/qojconsole/qojswitch.py", "755"),
+    # Import hardening (v0.3.4/v0.3.5): the switcher must see the importer's
+    # failure and neither side may invent limits or drop problems silently.
+    ("build/stack/qojportal/djimport.py", "/opt/qojportal/djimport.py", "755"),
+    ("build/stack/qojmirror/mkws.py", "/opt/qojmirror/mkws.py", "755"),
+    # CLI helpers and the appliance-only window-fit daemon.
+    ("build/stack/usr/local/bin/qojbackup", "/usr/local/bin/qojbackup", "755"),
+    ("build/stack/qojfitd/qoj-fitd.py", "/usr/local/lib/qoj-fitd.py", "755"),
+    ("build/stack/etc/systemd/system/qoj-fitd.service", "/etc/systemd/system/qoj-fitd.service", "644"),
 ]
 
 TARGETS = {
@@ -98,6 +106,7 @@ def main(argv=None):
     # restart is optional, so a running contest can pick up template fixes
     # without touching php-fpm.
     inner = " && ".join("install -m %s %s %s" % (m, t, d) for t, d, m, _ in uploaded)
+    inner += " && systemctl daemon-reload"
     inner += (" && cd /opt/domjudge/domserver/webapp"
               " && php bin/console lint:twig templates/partials/scoreboard.html.twig"
               " templates/team/submit.html.twig templates/team/submit_modal.html.twig"
