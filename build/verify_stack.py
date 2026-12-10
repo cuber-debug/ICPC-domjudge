@@ -579,8 +579,10 @@ def main() -> None:
             and '"sha256": digest(release_dir / VNC_VIEWER_ASSET)' in manifest_builder,
             "release manifests must contain bundled QEMU and VNC viewer hashes")
     require("Fetch bundled QEMU installer" in workflow and "qemu-w64-setup-20260811.exe" in workflow
-            and "releases/download/v0.1.2/qemu-w64-setup-20260811.exe" in workflow
+            and "releases/download/$tag/qemu-w64-setup-20260811.exe" in workflow
+            and "for tag in v0.3.3 v0.3.2" in workflow
             and "qemu.weilnetz.de" not in workflow
+            and "--max-time 600" in workflow
             and "f98a8aeb5f7faea9765b6dee28316c266cd179d80354a2fed8e50176f9a2e59f" in workflow
             and "Fetch bundled local VNC viewer" in workflow and "vncviewer64-1.15.0.exe" in workflow
             and "fe55c1a0ff15c6ee8aa3f77ac98318504b6ab50257182f7df6a12f9b2d90e1f3" in workflow
