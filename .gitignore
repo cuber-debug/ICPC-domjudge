@@ -4,6 +4,7 @@ build/dist/
 build/*.qcow2
 build/*.qcow2.*
 build/out/
+build/_gui/
 launcher/build/
 launcher/dist/
 *.spec.bak

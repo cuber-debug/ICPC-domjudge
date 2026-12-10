@@ -131,12 +131,21 @@ if [ -f "$HERE/workspace/usage.html" ]; then
     "/home/$USER_NAME/icpc/ICPC-Local-使用说明.html"
 fi
 
-# One-click retry when the console's statement import failed.  The helper re-runs
-# djimport against the cached QOJ workspace, so a flaky fetch can be retried
-# without going back through Settings; only this fixed root-owned script is
-# passwordless, and it accepts no arguments.
+# One-click repairs when a console import failed: statements (re-run djimport
+# against the cached QOJ workspace) and the scoreboard (re-seed the XCPC.io
+# replay onto the Settings contest clock).  The desktop entries run as the
+# desktop user; only the two fixed root cores are passwordless, accept no
+# arguments, and report through zenity dialogs instead of a terminal that closes
+# before the operator can read the result.
 install -m 755 "$HERE/usr/local/bin/qoj-reimport" /usr/local/bin/qoj-reimport
-printf '%s\n' "$USER_NAME ALL=(root) NOPASSWD: /usr/local/bin/qoj-reimport" > /etc/sudoers.d/qoj-reimport
+install -m 755 "$HERE/usr/local/bin/qoj-reimport-core" /usr/local/bin/qoj-reimport-core
+install -m 755 "$HERE/usr/local/bin/qoj-reimport-board" /usr/local/bin/qoj-reimport-board
+install -m 755 "$HERE/usr/local/bin/qoj-reimport-board-core" /usr/local/bin/qoj-reimport-board-core
+install -m 644 "$HERE/usr/local/lib/qoj-reimport-board.py" /usr/local/lib/qoj-reimport-board.py
+printf '%s\n' \
+  "$USER_NAME ALL=(root) NOPASSWD: /usr/local/bin/qoj-reimport-core" \
+  "$USER_NAME ALL=(root) NOPASSWD: /usr/local/bin/qoj-reimport-board-core" \
+  > /etc/sudoers.d/qoj-reimport
 chmod 440 /etc/sudoers.d/qoj-reimport
 visudo -cf /etc/sudoers.d/qoj-reimport
 DESK_NAME=Desktop
@@ -149,14 +158,27 @@ cat > "/home/$USER_NAME/$DESK_NAME/重新导入题面.desktop" <<'DESKTOP'
 Type=Application
 Name=重新导入题面
 Name[en]=Re-import statements
-Comment=题面导入失败时点击这里，从本机缓存重新导入
-Exec=/usr/bin/sudo -n /usr/local/bin/qoj-reimport
+Comment=题面导入失败时点击这里，从本机缓存重新导入（完成后弹窗提示）
+Exec=/usr/local/bin/qoj-reimport
 Icon=software-update-available
-Terminal=true
+Terminal=false
 Categories=Utility;
 DESKTOP
-chown "$USER_NAME:$USER_NAME" "/home/$USER_NAME/$DESK_NAME/重新导入题面.desktop"
-chmod 755 "/home/$USER_NAME/$DESK_NAME/重新导入题面.desktop"
+cat > "/home/$USER_NAME/$DESK_NAME/重新导入排名榜.desktop" <<'DESKTOP'
+[Desktop Entry]
+Type=Application
+Name=重新导入排名榜
+Name[en]=Re-import standings
+Comment=排名榜异常时点击这里，按设置的比赛时间重新导入（超出比赛时间则显示终榜）
+Exec=/usr/local/bin/qoj-reimport-board
+Icon=office-calendar
+Terminal=false
+Categories=Utility;
+DESKTOP
+for f in 重新导入题面 重新导入排名榜; do
+  chown "$USER_NAME:$USER_NAME" "/home/$USER_NAME/$DESK_NAME/$f.desktop"
+  chmod 755 "/home/$USER_NAME/$DESK_NAME/$f.desktop"
+done
 
 # CLI helpers
 install -m 755 "$HERE/usr/local/bin/submit" /usr/local/bin/submit

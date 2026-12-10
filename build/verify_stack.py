@@ -550,15 +550,35 @@ def main() -> None:
     require("qoj-fitd.py" in firstboot and "/usr/local/lib/qoj-fitd.py" in firstboot
             and "qoj-fitd" in firstboot,
             "firstboot must install and enable the screen-fit daemon")
-    require("qoj-reimport" in firstboot and "NOPASSWD: /usr/local/bin/qoj-reimport" in firstboot
+    # Desktop repairs: statement import and scoreboard re-seed.  Both ship as a
+    # user-facing zenity wrapper plus a fixed passwordless root core.
+    require("qoj-reimport-core" in firstboot and "qoj-reimport-board-core" in firstboot
+            and "NOPASSWD: /usr/local/bin/qoj-reimport-core" in firstboot
+            and "NOPASSWD: /usr/local/bin/qoj-reimport-board-core" in firstboot
             and "visudo -cf /etc/sudoers.d/qoj-reimport" in firstboot,
-            "firstboot must install the one-click re-import helper and its passwordless rule")
+            "firstboot must install both one-click re-import cores and their passwordless rules")
+    require("重新导入题面.desktop" in firstboot and "重新导入排名榜.desktop" in firstboot
+            and "Exec=/usr/local/bin/qoj-reimport\n" in firstboot
+            and "Exec=/usr/local/bin/qoj-reimport-board\n" in firstboot
+            and "Terminal=false" in firstboot,
+            "firstboot must ship both desktop launchers without a terminal window")
     reimport = (STACK / "usr/local/bin/qoj-reimport").read_text(encoding="utf-8")
-    require("QOJ_WS" in reimport and "djimport" in reimport and "qoj-reimport.log" in reimport
-            and "重新导入题面.desktop" in firstboot,
-            "the desktop re-import helper must reuse the cached workspace, log, and ship its launcher")
-    require("contestproblem" in reimport and "contest_problem" not in reimport,
-            "the desktop re-import helper must query DOMjudge's contestproblem table")
+    core = (STACK / "usr/local/bin/qoj-reimport-core").read_text(encoding="utf-8")
+    require("zenity --progress" in reimport and "--text-info" in reimport
+            and "sudo -n" in reimport and "qoj-reimport.log" in reimport,
+            "the statement wrapper must run the core and report through zenity dialogs and a log")
+    require("QOJ_WS" in core and "djimport" in core and "contestproblem" in core
+            and "contest_problem" not in core,
+            "the statement core must reuse the cached workspace and query contestproblem")
+    board = (STACK / "usr/local/bin/qoj-reimport-board").read_text(encoding="utf-8")
+    seed = (STACK / "usr/local/lib/qoj-reimport-board.py").read_text(encoding="utf-8")
+    require("zenity --progress" in board and "qoj-reimport-board.log" in board,
+            "the standings wrapper must report through zenity dialogs and a log")
+    require("set_contest_window" in seed and "due=False" in seed and "终榜" in seed
+            and "deactivatetime" in seed and "practice" in seed
+            and 'source_kind' in seed,
+            "the standings core must align the Settings window, seed the final board "
+            "past the end, respect practice deadlines, and dispatch by source kind")
     require("-cpu qemu64,+ssse3,+sse4.1,+sse4.2,+popcnt -smp 6 -m 8192" in installer
             # -no-reboot made a guest reboot look like a VM crash; it must stay out
             and "-no-reboot" not in installer,

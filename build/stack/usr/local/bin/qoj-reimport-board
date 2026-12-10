@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Desktop entry point for "重新导入排名榜".  The privileged re-seed is the fixed
+# root script qoj-reimport-board-core; this half runs as the desktop user and
+# reports the outcome in a dialog (the terminal used to close before it could be
+# read).
+set -u
+
+TITLE="重新导入排名榜"
+LOG="/home/accuber/qoj-reimport-board.log"
+CORE="/usr/local/bin/qoj-reimport-board-core"
+AUTO=0
+for arg in "$@"; do
+    [ "$arg" = "--auto" ] && AUTO=1
+done
+
+have_gui() {
+    [ "$AUTO" -eq 0 ] || return 1
+    command -v zenity >/dev/null 2>&1 || return 1
+    [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] || return 1
+    return 0
+}
+
+notify() {  # notify <info|error> <text>
+    if have_gui; then
+        zenity --"$1" --title="$TITLE" --width=660 --text="$2" 2>/dev/null || true
+    else
+        printf '%s\n' "$2"
+    fi
+}
+
+sudo -n "$CORE" >"$LOG" 2>&1 &
+COREPID=$!
+PROGRESS=""
+if have_gui; then
+    { while kill -0 "$COREPID" 2>/dev/null; do printf '.'; sleep 0.5; done; } | \
+        zenity --progress --pulsate --no-cancel --title="$TITLE" --width=480 \
+               --text="正在按设置的比赛时间重新导入排名榜，请稍候……" >/dev/null 2>&1 &
+    PROGRESS=$!
+fi
+wait "$COREPID"
+rc=$?
+if [ -n "$PROGRESS" ]; then
+    wait "$PROGRESS" 2>/dev/null || true
+fi
+
+if [ "$rc" -eq 0 ]; then
+    detail=$(grep -E "比赛 cid|榜单源|pushed .* runs|本次新增|终榜|补题|注意|官方榜单缓存" "$LOG" | tail -n 10)
+    [ -n "$detail" ] || detail="（日志里没有摘要，请查看完整日志）"
+    msg=$(printf '✅ 排名榜重新导入完成。\n\n%s\n\n日志：%s' "$detail" "$LOG")
+    notify info "$msg"
+else
+    detail=$(tail -n 14 "$LOG" 2>/dev/null)
+    [ -n "$detail" ] || detail="（日志为空）"
+    msg=$(printf '❌ 排名榜重新导入未完成（返回码 %s）。\n\n%s\n\n完整日志：%s' "$rc" "$detail" "$LOG")
+    notify error "$msg"
+fi
+
+if have_gui; then
+    if zenity --question --title="$TITLE" --width=430 --text="是否查看完整导入日志？" \
+              --ok-label="查看日志" --cancel-label="关闭" 2>/dev/null; then
+        zenity --text-info --title="$TITLE — 日志" --filename="$LOG" \
+               --width=860 --height=580 2>/dev/null || true
+    fi
+fi
+exit "$rc"

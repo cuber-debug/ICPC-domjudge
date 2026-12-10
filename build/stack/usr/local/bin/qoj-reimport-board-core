@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Privileged half of the desktop "重新导入排名榜" action.  Loads the bridge
+# credentials and runs the re-seed; the desktop wrapper qoj-reimport-board shows
+# the result in a dialog.  This exact path is the only thing
+# /etc/sudoers.d/qoj-reimport allows besides qoj-reimport-core.
+set -u -o pipefail
+
+if [ "$#" -gt 0 ]; then
+    echo "用法: qoj-reimport-board-core   （不接受参数）" >&2
+    exit 2
+fi
+if [ "$(id -u)" -ne 0 ]; then
+    echo "需要 root 权限：请从桌面图标运行" >&2
+    exit 2
+fi
+
+ENVF=/etc/qojbridge.env
+PY=/home/accuber/.qojenv/.venv/bin/python
+LIB=/usr/local/lib/qoj-reimport-board.py
+
+[ -f "$ENVF" ] || { echo "错误: 找不到 $ENVF（桥接环境变量缺失）" >&2; exit 1; }
+[ -f "$LIB" ] || { echo "错误: 找不到 $LIB" >&2; exit 1; }
+
+set -a
+# shellcheck disable=SC1090
+. "$ENVF"
+set +a
+export HOME=/home/accuber
+exec "$PY" "$LIB"
