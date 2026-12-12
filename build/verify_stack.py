@@ -426,11 +426,15 @@ def main() -> None:
     require("UPDATE submission SET submittime=submittime+%s" in _qc and "def recompute_cache" in _qc,
             "moving the contest window must move the seeded runs too, or every cell "
             "keeps the old minute")
-    require("UPDATE contest SET open_to_all_teams=0 WHERE cid=%s" in xcpcio
-            and "open_to_all_teams=0, " in _qc
-            and "UNIX_TIMESTAMP()+7*86400,1,0,0,0,0," in _qc,
+    require("UPDATE contest SET open_to_all_teams=0, public=1 WHERE cid=%s" in xcpcio
+            and "open_to_all_teams=0, public=1, " in _qc
+            and "UNIX_TIMESTAMP()+7*86400,1,0,0,0,1," in _qc,
             "a mirrored contest must stay closed to all teams: otherwise every enabled "
             "account (leftover demo teams) is ranked on the board and may submit into it")
+    require("public { return 302 /login;" not in text("etc/nginx/domjudge")
+            and "public { return 404;" not in text("etc/nginx/domjudge"),
+            "the nginx site must not shadow /public: the mirror's front end and the "
+            "team page's authoritative-row fetch both live there")
     _fs = ROOT.parent / "tools" / "reseed-board.sh"
     fix_sichuan = _fs.read_text(encoding="utf-8") if _fs.exists() else ""
     require(bool(fix_sichuan), "tools/reseed-board.sh must ship: it is what refills a board")

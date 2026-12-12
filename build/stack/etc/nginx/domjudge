@@ -50,8 +50,6 @@ server {
         expires off;
     }
 
-    location = /public { return 302 /login; }
-    location ^~ /public { return 404; }
     listen 80;
     location = / { return 302 /team; }
     listen [::]:80;

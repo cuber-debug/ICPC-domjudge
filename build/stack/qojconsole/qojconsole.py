@@ -699,7 +699,7 @@ def ensure_placeholder(qoj_cid, name):
                     c.execute("UPDATE contest SET externalid=%s WHERE cid=%s", (ext, row[0]))
             if row:
                 c.execute("UPDATE contest SET name=%s, shortname=%s, enabled=1, "
-                          "open_to_all_teams=0, "
+                           "open_to_all_teams=0, public=1, "
                           "activatetime=UNIX_TIMESTAMP()-3600, "
                           "deactivatetime=UNIX_TIMESTAMP()+7*86400 WHERE cid=%s",
                           (name, "qoj%d" % int(qoj_cid), row[0]))
@@ -713,7 +713,7 @@ def ensure_placeholder(qoj_cid, name):
                       "deactivatetime_string, unfreezetime_string) VALUES "
                       "(%s,%s,%s,UNIX_TIMESTAMP()-3600,UNIX_TIMESTAMP()+60,"
                       "UNIX_TIMESTAMP()+3600,UNIX_TIMESTAMP()+7200,"
-                      "UNIX_TIMESTAMP()+7*86400,1,0,0,0,0,'','','','','','')",
+                      "UNIX_TIMESTAMP()+7*86400,1,0,0,0,1,'','','','','','')",
                       (ext, name, "qoj%d" % int(qoj_cid)))
             cid = c.lastrowid
         conn.commit()

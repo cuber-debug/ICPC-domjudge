@@ -472,7 +472,11 @@ def push(cid, dj_cid, due_start=None, due=True):
             # contestteam.  With DOMjudge's "open to all teams" mode every enabled
             # account (leftover demo teams from earlier tests) would be ranked on
             # the mirrored board and could submit into a live contest.
-            cur.execute("UPDATE contest SET open_to_all_teams=0 WHERE cid=%s", (dj_cid,))
+            # The mirror's front end is the anonymous scoreboard: the big screen
+            # and the team page's authoritative-row fetch both read /public, so a
+            # mirrored contest is public even while it stays closed to submission.
+            cur.execute("UPDATE contest SET open_to_all_teams=0, public=1 WHERE cid=%s",
+                        (dj_cid,))
             cur.execute("SELECT teamid, name FROM team")
             # CREATE_MISSING: xcp teams that domjudge has never seen are created here
             cur.execute("SELECT team_id, name, org, groups FROM xcp_team WHERE cid=%s", (cid,))
