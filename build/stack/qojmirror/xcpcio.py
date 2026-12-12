@@ -495,10 +495,13 @@ def push(cid, dj_cid, due_start=None, due=True):
                 if "unofficial" in _groups:
                     _cat = 4
                 else:
+                    # Everything that is not unofficial is 正式.  Official xcpcio
+                    # groups are contest-specific labels (代码之战, 编程之星,
+                    # 计算之巅), so a literal "official" never appears in them.
                     _cat = 3
-                    if "official" not in _groups:
-                        # No group in the source is not a reason to drop the team:
-                        # that used to lose the team *and* every run it made.
+                    if not _groups:
+                        # A team with no group at all is still a team: dropping it
+                        # used to lose the team *and* every run it made.
                         print("team has no XCPC.io group, treating as official:", _tid, _nm)
                 _ext = "xcp:" + _tid
                 cur.execute("UPDATE team SET name=%s, display_name=%s, categoryid=%s "
