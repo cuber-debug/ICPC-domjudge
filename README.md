@@ -4,7 +4,7 @@
 桌面窗口，里面预装整套 ICPC 竞赛环境（DOMjudge + QOJ 回放/判题桥 +
 VS Code + 浏览器）。
 
-当前发布版：**v0.3.5**（[最新 Release](https://github.com/cuber-debug/ICPC-domjudge/releases/latest)）。
+当前发布版：**v0.3.6**（[最新 Release](https://github.com/cuber-debug/ICPC-domjudge/releases/latest)）。
 
 ## 下载与首次启动
 
@@ -52,6 +52,8 @@ VS Code + 浏览器）。
   也可以切回上传文件；提交后直接在榜单看到判题结果。
 - **新一轮换新工作区**：保存下一轮比赛时旧场次归档，`~/icpc/c<编号>/src` 重建为
   `A.cpp`…`N.cpp` 骨架并交还给 `accuber` 用户，不留上一场代码。
+- **镜像比赛只认登记队伍**：回放导入的比赛不再对全部队伍开放，残留测试队不会混进
+  榜单或提交；`/public` 前端恢复可用（v0.3.6 修复）。
 - **可自检**：客机内自带验收脚本，见下文「验收与自检」。
 
 ## 从 Windows 访问来宾系统（可选）
