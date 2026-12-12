@@ -468,6 +468,11 @@ def push(cid, dj_cid, due_start=None, due=True):
             # keep 正式/打星 as distinct categories (badges, filters, legend) while
             # ranking them as one contest.
             cur.execute("UPDATE team_category SET sortorder=0 WHERE categoryid IN (3,4)")
+            # The contest is closed: the scoreboard and the submit endpoint follow
+            # contestteam.  With DOMjudge's "open to all teams" mode every enabled
+            # account (leftover demo teams from earlier tests) would be ranked on
+            # the mirrored board and could submit into a live contest.
+            cur.execute("UPDATE contest SET open_to_all_teams=0 WHERE cid=%s", (dj_cid,))
             cur.execute("SELECT teamid, name FROM team")
             # CREATE_MISSING: xcp teams that domjudge has never seen are created here
             cur.execute("SELECT team_id, name, org, groups FROM xcp_team WHERE cid=%s", (cid,))
