@@ -1170,7 +1170,20 @@ def api_pulse():
                     cur.execute("SELECT COUNT(*) FROM judging j JOIN submission s ON s.submitid=j.submitid "
                                 "WHERE s.cid=%s AND j.result IS NOT NULL", (cid,))
                     judged = cur.fetchone()[0]
-                    token = "%s-%s-%s-%s" % (cid, n, int(last or 0), judged)
+                    # A standings digest: a judged transition alone (re-judge,
+                    # judge-failed, a verdict that does not move the ranking)
+                    # must not reload every open board.  The token only moves
+                    # when the mirrored ranking itself changed.
+                    cur.execute("SELECT COUNT(*), COALESCE(SUM(points_public),0), "
+                                "COALESCE(SUM(totaltime_public),0), "
+                                "COALESCE(SUM(is_correct_public),0) "
+                                "FROM rankcache WHERE cid=%s", (cid,))
+                    teams, points, totaltime, correct = cur.fetchone()
+                    token = "%s-%s-%s-%s-%s-%s-%s" % (cid, n, int(last or 0), judged,
+                                                      int(teams or 0), int(points or 0),
+                                                      int(correct or 0))
+                    if totaltime is None:
+                        totaltime = 0
         finally:
             conn.close()
     except Exception as exc:  # noqa: BLE001

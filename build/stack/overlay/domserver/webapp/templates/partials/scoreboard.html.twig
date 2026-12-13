@@ -307,10 +307,10 @@ html:not(.qojmedals-ready) table.scoreboard tr > td { background: transparent !i
   var seen = null;
   function delay() {
     // While one of the shown submissions is still PENDING, the verdict can land
-    // any second: look every two seconds instead of five.  Otherwise keep the
+    // any second: look every 1.5 seconds instead of five.  Otherwise keep the
     // slow tick so a quiet board is not repainted for nothing.
     var pending = document.querySelector('table.scoreboard .score_pending');
-    return pending ? 2000 : 5000;
+    return pending ? 1500 : 5000;
   }
   function tick() {
     var url = new URL(window.location.href);

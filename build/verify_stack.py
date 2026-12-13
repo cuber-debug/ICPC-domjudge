@@ -243,6 +243,9 @@ def main() -> None:
     require("sc.pending_public=1, sc.pending_restricted=1" in judge
             and "UPDATE scorecache sc JOIN submission" in judge,
             "QOJ judge bridge must mark active submissions pending in both scoreboards")
+    require("wait = 1" in judge and "wait = 3" in judge and "wait = POLL" in judge,
+            "verdict polling must adapt: 1s up front (fast verdict = fast board), "
+            "3s through the first minute, POLL for the long tail")
     require("submit-all-wave" not in mkws, "unsafe bulk submit task remains")
 
     rootfs = (ROOT / "rootfs.sh").read_text(encoding="utf-8")
@@ -384,6 +387,10 @@ def main() -> None:
             and "team_category tc" in console
             and "/qoj-json/" in nginx_domjudge,
             "starred-team visibility and official medal bands must persist through navigation and refresh")
+    require("pending ? 1500 : 5000" in scoreboard_page
+            and "score_pending" in scoreboard_page,
+            "the board must poll every 1.5s while a pending cell is on it "
+            "(a verdict can land any second), 5s when quiet")
     require("td.scorepl.qojmedal-gold" in scoreboard_page and "td.scorepl.qojmedal-silver" in scoreboard_page
             and "td.scorepl.qojmedal-bronze" in scoreboard_page,
             "public scoreboard must style all three unstarred medal bands")
@@ -393,6 +400,10 @@ def main() -> None:
     team_base = text("overlay/domserver/webapp/templates/team/base.html.twig")
     require("qoj-team-refresh" in team_base,
             "the team page must refresh itself while a verdict is pending")
+    require("pendingOnPage() ? 1500 : 10000" in team_base
+            and "data.token !== seen" in team_base,
+            "the team page must poll 1.5s while pending and reload on any "
+            "standings-digest change")
     submit_scripts = text("overlay/domserver/webapp/templates/team/partials/submit_scripts.html.twig")
     require("qojInitMode" in submit_scripts and "粘贴框是空的" in submit_scripts,
             "paste mode starts with the hidden file input no longer required")

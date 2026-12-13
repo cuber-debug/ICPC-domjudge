@@ -282,8 +282,17 @@ def judge(jid, submitid, probid, langid):
     started = time.time()
     raw = ""
     while time.time() < deadline:
-        # poll fast right after submitting, then settle down
-        time.sleep(2 if (time.time() - started) < 30 else POLL)
+        # Adaptive verdict polling: most qoj.ac verdicts land within ~15s, so
+        # poll 1s up front (fast verdict = fast scoreboard), 3s through the
+        # first minute, then settle to POLL for the long tail.
+        elapsed = time.time() - started
+        if elapsed < 15:
+            wait = 1
+        elif elapsed < 60:
+            wait = 3
+        else:
+            wait = POLL
+        time.sleep(wait)
         try:
             vm = Q.verdict_map(s, QOJ_CID)
         except Exception as exc:  # cloudflare / network hiccup: rebuild session

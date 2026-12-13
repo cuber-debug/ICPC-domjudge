@@ -11,7 +11,10 @@
 
     <script id="qoj-team-refresh">
     // This page lists my own submissions, so it has to follow the verdicts on its
-    // own: two seconds while anything is pending, ten once everything is judged.
+    // own.  The pulse token carries the standings digest, so a reload fires the
+    // moment this team's row can have moved.  Cadence: 1.5s while anything is
+    // pending (verdicts usually land within seconds of the submit), 10s when
+    // everything is judged.
     (function () {
       var seen = null;
       function pendingOnPage() {
@@ -22,13 +25,13 @@
           .then(function (r) { return r.ok ? r.json() : null; })
           .then(function (data) {
             if (!data || !data.token) { window.setTimeout(tick, 10000); return; }
-            if (seen === null) { seen = data.token; window.setTimeout(tick, 2000); return; }
+            if (seen === null) { seen = data.token; window.setTimeout(tick, pendingOnPage() ? 1500 : 10000); return; }
             if (data.token !== seen) { window.location.reload(); return; }
-            window.setTimeout(tick, pendingOnPage() ? 2000 : 10000);
+            window.setTimeout(tick, pendingOnPage() ? 1500 : 10000);
           })
           .catch(function () { window.setTimeout(tick, 10000); });
       }
-      window.setTimeout(tick, 2000);
+      window.setTimeout(tick, pendingOnPage() ? 1500 : 2000);
     })();
     </script>
 
