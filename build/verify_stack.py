@@ -27,11 +27,13 @@ def check_line_endings() -> None:
     takes the whole tool down.
     """
     bad = []
-    for root in ("tools", "build/stack"):
+    for root in (ROOT.parent / "tools", ROOT / "stack"):
         for dirpath, dirnames, files in os.walk(root):
             dirnames[:] = [d for d in dirnames if d != "__pycache__"]
             for name in files:
                 candidate = os.path.join(dirpath, name)
+                if name.endswith(".pyc"):
+                    continue
                 with open(candidate, "rb") as fh:
                     if b"\r\n" in fh.read():
                         bad.append(candidate)
