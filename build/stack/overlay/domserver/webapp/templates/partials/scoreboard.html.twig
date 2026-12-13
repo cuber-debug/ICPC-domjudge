@@ -291,6 +291,10 @@ table.scoreboard tr:has(td.scorepl.qojmedal-silver) > td.scorepl { background:#c
 table.scoreboard tr:has(td.scorepl.qojmedal-bronze) > td.scorepl { background:#cd7f32 !important; }
 /* Pending uses the same DOMjudge incorrect-cell geometry as AC/WA; only the colour differs. */
 table.scoreboard .score_incorrect.score_pending { background:#6f42c1 !important; border-color:#6f42c1 !important; color:#fff !important; }
+/* Anti-flicker: until qoj-medal-bands has painted, band rows stay transparent.
+   The class is added synchronously by the script, so at most one paint happens
+   without bands and it is invisible rather than a bare flash. */
+html:not(.qojmedals-ready) table.scoreboard tr > td { background: transparent !important; }
 </style>
 
 {% if not static and not jury and (ajax is not defined or not ajax) %}
@@ -358,31 +362,41 @@ table.scoreboard .score_incorrect.score_pending { background:#6f42c1 !important;
   }
   function applyMedals() {
     var rows = [].slice.call(document.querySelectorAll('table.scoreboard tr[id^="team:"]'));
-    rows.forEach(function (row) {
-      var cell = row.querySelector('td.scorepl');
-      if (cell) cell.classList.remove('qojmedal-gold', 'qojmedal-silver', 'qojmedal-bronze');
-    });
     var field = rows.filter(playing);
     var total = field.length;
-    if (!total) return;
-    var gold = Math.ceil(total * 0.1);
-    var silver = Math.ceil(total * 0.3);
-    var bronze = Math.ceil(total * 0.6);
-    field.forEach(function (row, index) {
-      var place = index + 1;
-      var medal = place <= gold ? 'gold' : place <= silver ? 'silver' : place <= bronze ? 'bronze' : null;
-      if (!medal) return;
+    var gold = total ? Math.ceil(total * 0.1) : 0;
+    var silver = total ? Math.ceil(total * 0.3) : 0;
+    var bronze = total ? Math.ceil(total * 0.6) : 0;
+    rows.forEach(function (row) {
       var cell = row.querySelector('td.scorepl');
-      if (cell) cell.classList.add('qojmedal-' + medal);
+      if (!cell) return;
+      var place = field.indexOf(row) + 1;
+      var medal = place > 0 && place <= gold ? 'gold'
+                : place > 0 && place <= silver ? 'silver'
+                : place > 0 && place <= bronze ? 'bronze' : '';
+      var wanted = medal ? 'qojmedal-' + medal : '';
+      // Idempotent: only touch the DOM when a class would actually change.
+      // Remove-then-readd on every pass painted a colourless frame in between,
+      // which is what made the first-place row band flicker.
+      ['qojmedal-gold', 'qojmedal-silver', 'qojmedal-bronze'].forEach(function (cls) {
+        if (cls === wanted) {
+          if (!cell.classList.contains(cls)) cell.classList.add(cls);
+        } else if (cell.classList.contains(cls)) {
+          cell.classList.remove(cls);
+        }
+      });
     });
   }
-  var queued = false;
   function schedule() {
-    if (queued) return;
-    queued = true;
-    window.setTimeout(function () { queued = false; applyMedals(); }, 0);
+    // MutationObserver callbacks run as microtasks BEFORE the next paint.  The
+    // old setTimeout(0) ran after the paint, so every table re-render showed
+    // one bare frame before the bands returned - the same flicker.
+    applyMedals();
   }
   applyMedals();
   new MutationObserver(schedule).observe(document.documentElement, {childList: true, subtree: true});
+  // The bands are on now: release the rows this stylesheet kept invisible
+  // while the script had not run yet (see qojboard-css).
+  document.documentElement.classList.add('qojmedals-ready');
 })();
 </script>

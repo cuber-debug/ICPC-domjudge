@@ -237,8 +237,9 @@ def main() -> None:
             "workspace rebuild must preserve the authoritative full QOJ manifest atomically")
     require('"pid": pid' in mkws and "def qoj_problem_id(probid):" in judge
             and "qoj_problem_map().get(letter)" in judge and 'DJ_STALE", "3"' in judge
-            and "tpl.format(cid=int(cid), penalty=1200)" in judge,
-            "QOJ problem IDs must survive workspace imports and bridge verdicts must not wait fifteen minutes")
+            and "def _penalty_seconds():" in judge,
+            "QOJ problem IDs must survive workspace imports and the judge bridge must "
+            "read the source penalty (xcp_meta), not a hardcoded 1200")
     require("sc.pending_public=1, sc.pending_restricted=1" in judge
             and "UPDATE scorecache sc JOIN submission" in judge,
             "QOJ judge bridge must mark active submissions pending in both scoreboards")
@@ -351,8 +352,12 @@ def main() -> None:
     require("qoj-starred-filter" in scoreboard_page
             and "searchParams.get('all') === '0'" in scoreboard_page
             and "function setRank(row, rank, compact)" in scoreboard_page
-            and "cell.dataset.qojOriginalRank" in scoreboard_page,
-            "the scoreboard hides starred teams unless the box is checked and compacts visible ranks")
+            and "cell.dataset.qojOriginalRank" in scoreboard_page
+            and "qojmedals-ready" in scoreboard_page
+            and "Idempotent: only touch the DOM" in scoreboard_page,
+            "the scoreboard hides starred teams unless the box is checked and compacts "
+            "visible ranks; medal repaint must be idempotent and pre-paint safe "
+            "(the first-place band flickered on every re-render)")
     submission_list = text("overlay/domserver/webapp/templates/team/partials/submission_list.html.twig")
     require("_elapsed = _start ? (submission.submittime - _start) : 0" in submission_list
             and "(_elapsed / 3600) | round(0, 'floor')" in submission_list,

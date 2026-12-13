@@ -325,12 +325,35 @@ def migrate():
 
 
 
+def _penalty_seconds():
+    """The source's penalty value, falling back to the ICPC default of 20 min.
+
+    qojconsole.recompute_cache() reads xcp_meta.penalty for the same template;
+    a hardcoded 1200 here let the team page's own-verdict recompute disagree
+    with the mirrored board about every wrong-try penalty."""
+    value = _cfg_value("penalty_seconds", None)
+    if value is None:
+        try:
+            out = query(
+                "SELECT penalty FROM xcp_meta ORDER BY fetched_at DESC LIMIT 1;"
+            ).strip()
+            if out:
+                value = int(out.split("\t")[0])
+        except Exception:  # noqa: BLE001  missing table is not fatal
+            value = None
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return 1200
+
+
 def _recompute(cid):
     """本队判完之后立刻重算缓存，团队页马上能看到分数。"""
     try:
         tpl = open("/opt/qojmirror/recompute.sql.tpl", encoding="utf-8").read()
         result = subprocess.run(["sudo", "-n", "/usr/bin/mysql", "domjudge"],
-                                input=tpl.format(cid=int(cid), penalty=1200).encode(),
+                                input=tpl.format(cid=int(cid),
+                                                 penalty=_penalty_seconds()).encode(),
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False)
         if result.returncode:
             log("recompute FAILED (%d): %s" %
