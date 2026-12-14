@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import json
 import base64
+import datetime
 import os
 import shutil
 import socket
@@ -394,6 +395,8 @@ def assemble(parts: list[Path], out: Path) -> None:
     """Atomically rebuild the disk from the verified release parts.
 
     Size alone cannot identify a release, so an existing disk is never trusted.
+    The old disk is not deleted: it is renamed next to the new one, because it is
+    the only copy of the previous install's contests.
     """
     log(f"assembling verified {out.name}")
     tmp = out.with_suffix(".tmp")
@@ -402,6 +405,11 @@ def assemble(parts: list[Path], out: Path) -> None:
             with p.open("rb") as src:
                 shutil.copyfileobj(src, dst, CHUNK)
     _forget_running_vm(out)
+    if out.exists():
+        stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+        backup = out.with_name(f"{out.name}.bak-{stamp}")
+        out.replace(backup)
+        log(f"  previous disk kept as {backup.name}")
     last = None
     for attempt in range(10):
         try:

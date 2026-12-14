@@ -4,7 +4,7 @@
 桌面窗口，里面预装整套 ICPC 竞赛环境（DOMjudge + QOJ 回放/判题桥 +
 VS Code + 浏览器）。
 
-当前发布版：**v0.4.2**（[最新 Release](https://github.com/cuber-debug/ICPC-domjudge/releases/latest)）。
+当前发布版：**v0.4.3**（[最新 Release](https://github.com/cuber-debug/ICPC-domjudge/releases/latest)）。
 
 ## 下载与首次启动
 
@@ -20,6 +20,10 @@ VS Code + 浏览器）。
 
 安装器下载支持断点续传。网络临时中断时，关闭后重新运行同一个安装器即可继续，
 无需手动合并镜像分卷。
+
+重新运行安装器升级时，旧磁盘不会被直接覆盖：它会被改名为
+`icpc.qcow2.bak-<时间戳>` 留在 `images` 目录里，里面是上一版安装里的比赛和提交。
+确认新版本没问题后可以手动删掉它（约占 3 GB）。
 
 ### 下载失败时的恢复
 
