@@ -542,8 +542,7 @@ def main() -> None:
             "installer drops a README in the install root")
     require("_forget_running_vm" in installer and "is busy, retrying" in installer,
             "installer replaces a disk a running guest may still hold")
-    require('with_name(f"{out.name}.bak-{stamp}")' in installer
-            and "previous disk kept as" in installer,
+    require(".bak-{stamp}" in installer and "previous disk kept as" in installer,
             "upgrading must keep the previous disk instead of destroying its contests")
     require('assembling verified {out.name}' in installer and 'image already assembled' not in installer,
             "installer must rebuild the disk from verified release parts")

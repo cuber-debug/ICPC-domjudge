@@ -408,6 +408,10 @@ def assemble(parts: list[Path], out: Path) -> None:
     if out.exists():
         stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
         backup = out.with_name(f"{out.name}.bak-{stamp}")
+        n = 1
+        while backup.exists():
+            n += 1
+            backup = out.with_name(f"{out.name}.bak-{stamp}-{n}")
         out.replace(backup)
         log(f"  previous disk kept as {backup.name}")
     last = None
