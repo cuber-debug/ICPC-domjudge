@@ -46,6 +46,9 @@ jobs:
         with:
           name: image
           path: build/out/
+          # The parts are qcow2/zstd payloads; re-deflating them burns runner
+          # CPU for no size win and slows both upload and the release download.
+          compression-level: 0
 
   installer:
     runs-on: windows-2022
@@ -57,12 +60,15 @@ jobs:
       - run: pip install pyinstaller
       - run: pyinstaller --onefile --noconsole --name ICPC-Local-Setup installer/installer.py
       - uses: actions/upload-artifact@v4
-        with: { name: installer, path: dist/ICPC-Local-Setup.exe }
+        with: { name: installer, path: dist/ICPC-Local-Setup.exe, compression-level: 0 }
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     needs: [image, installer]
+    # The 5.7 GB artifact download and the vendor fetches can wedge; bound the
+    # job instead of letting a wedged mirror hold the queue for hours.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4

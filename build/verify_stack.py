@@ -675,6 +675,12 @@ def main() -> None:
     rootfs_text = (ROOT / "rootfs.sh").read_text(encoding="utf-8")
     require(rootfs_text.index('cp -a build/stack "$ROOT/tmp/stack"') < rootfs_text.index("chroot \"$ROOT\" /bin/bash /tmp/setup.sh"),
             "the stack must be inside the image before setup.sh installs the manual")
+    require("compression_type=zstd" in rootfs_text,
+            "rootfs.sh must write a zstd-compressed qcow2 or releases regrow by gigabytes")
+    require(rootfs_text.index('rm -rf "$ROOT/var/lib/apt/lists"/*') < rootfs_text.index("mkfs.ext4 -q -F -L ICPC"),
+            "rootfs.sh must purge apt caches, logs, tmp and extra locales before mkfs bakes the tree")
+    require(workflow.count("compression-level: 0") >= 2 and "timeout-minutes: 45" in workflow,
+            "release workflow must bound both jobs and stop re-compressing already compressed artifacts")
     require('"$HERE/workspace/usage.html"' in (STACK / "firstboot.sh").read_text(encoding="utf-8"),
             "firstboot.sh must install the manual too, for a guest that already booted")
     require("workspace docs refreshed" in (ROOT.parent / "tools" / "deploy-stack.sh").read_text(encoding="utf-8"),

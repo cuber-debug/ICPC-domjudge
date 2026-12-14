@@ -270,11 +270,30 @@ if mountpoint -q "$ROOT/proc"; then
   umount -l "$ROOT/proc"
 fi
 
+# Slim the tree while it is still a directory: apt caches, logs, temporary
+# files and locales other than English/Chinese never need to reach the image,
+# and they would otherwise shrink to nothing useful only after decompression.
+# This must run before mkfs.ext4 -d, which copies exactly what is on disk here.
+rm -rf "$ROOT/var/lib/apt/lists"/* \
+       "$ROOT/var/cache/apt/archives"/*.deb \
+       "$ROOT/var/cache/debconf"/*.dat-old \
+       "$ROOT/var/log"/* \
+       "$ROOT/tmp"/* \
+       "$ROOT/var/tmp"/*
+find "$ROOT/usr/share/locale" -mindepth 1 -maxdepth 1 -type d \
+  ! -name 'en*' ! -name 'zh*' -exec rm -rf {} + 2>/dev/null || true
+find "$ROOT/usr/share/help" -mindepth 1 -maxdepth 1 -type d \
+  ! -name 'en*' ! -name 'zh*' -exec rm -rf {} + 2>/dev/null || true
+find "$ROOT/usr/share/man" -mindepth 1 -maxdepth 1 -type d \
+  ! -name 'man*' ! -name 'en*' ! -name 'zh*' -exec rm -rf {} + 2>/dev/null || true
+
 # bake the rootfs into a real ext4 image, then convert to a (compressed) qcow2
 rm -f build/rootfs.img "$IMG"
 truncate -s "$SIZE" build/rootfs.img
 mkfs.ext4 -q -F -L ICPC -d build/rootfs build/rootfs.img
-qemu-img convert -f raw -O qcow2 -c build/rootfs.img "$IMG"
+# zstd compresses the large idle image better than zlib. QEMU 7.1+ reads it and
+# the bundled installer ships QEMU 11.x, so every supported launcher is fine.
+qemu-img convert -f raw -O qcow2 -c -o compression_type=zstd build/rootfs.img "$IMG"
 rm -f build/rootfs.img build/vmlinuz build/initrd.img
 K=$(ls -1 build/rootfs/boot/vmlinuz-* | sort -V | tail -1)
 I=$(ls -1 build/rootfs/boot/initrd.img-* | sort -V | tail -1)

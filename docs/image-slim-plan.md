@@ -7,8 +7,8 @@
 
 | 方案条目 | 现状 | 结论 |
 |---|---|---|
-| 1a. apt clean + 删 lists + fstrim | rootfs.sh **未做** | ✅ 可直接加 |
-| 1b. qcow2 zstd 压缩 | 现在用 `qemu-img convert -c`（zlib，见 qemu-img info：`compression type: zlib`） | ✅ 一行改动 `-o compression_type=zstd`（QEMU ≥7.1 支持，本机 QEMU 11.1.0 没问题） |
+| 1a. apt clean + 删 lists + fstrim | **已实现**（rootfs.sh 在 mkfs 前清理 apt 列表/缓存、日志、tmp、非中英 locale） | ✅ 已完成 |
+| 1b. qcow2 zstd 压缩 | **已实现**：`qemu-img convert -c -o compression_type=zstd`（QEMU ≥7.1 支持，本机/捆绑 QEMU 11.x 均满足） | ✅ 已完成 |
 | 2a. gnome-core 替代 ubuntu-desktop-minimal | 已用 `ubuntu-desktop-minimal` + 显式 gnome-shell/gdm3（rootfs.sh:49-51），不是全家桶 | ⚠️ 收益有限（minimal 已经砍过一轮），可再试但不保证大头 |
 | 2b. 去 snap 化（Firefox 走 DEB） | **已经做了**（rootfs.sh:44-66，mozillateam PPA + 锁版本安装） | ✅ 无需再做 |
 | 2c. 删 LibreOffice/Thunderbird/GNOME Games | **没装过**（debootstrap minbase + 显式包清单，从未引入） | ✅ 无需再做 |
@@ -168,7 +168,7 @@ installer.py 新增动作："更新比赛组件（保留数据）"
 
 ## 五、实施顺序（修正版）
 
-1. **管线压缩**（1.1 清理 + 1.2 zstd）：改 rootfs.sh 两处 + split.sh 不动，半小时，下次发版生效，5.6G → 约 3.5-4G
+1. **管线压缩**（1.1 清理 + 1.2 zstd）：已实施（rootfs.sh 两处，下次发版生效，预期 5.6G → 约 3.5-4G）
 2. **zram**（3.2）：rootfs.sh + firstboot.sh 各几行，需一次完整构建验证
 3. **stack 增量更新**（4）：installer.py + build.yml，工作量最大，价值也最大
 4. **gnome-core 替换**（2.2）：观察项，前三条做完后看还需要不要
@@ -187,4 +187,4 @@ installer.py 新增动作："更新比赛组件（保留数据）"
 - verify_stack.py 是所有改动的门禁，改 rootfs.sh/模板/nginx 后必须跑它
 - 内核与模块版本一致性检查（rootfs.sh:285-290）不能删
 - GitHub Actions 有 `timeout-minutes: 45`（build.yml:16），构建日志显示最快 22 分钟，改动不要引入新的慢步骤
-- release job 的 `download-artifact` 5.27GB 卡住问题仍待修（建议给 release job 加 `timeout-minutes`，`upload-artifact` 加 `compression-level: 0`——这是独立优化，别和本方案混在一个 PR）
+- release job 的 `download-artifact` 5.27GB 卡住问题**已修**：release job 加 `timeout-minutes: 45`，image/installer 的 `upload-artifact` 加 `compression-level: 0`（qcow2 分卷和 exe 本身已压缩）
