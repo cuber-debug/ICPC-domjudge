@@ -1,4 +1,4 @@
-import paramiko
+import paramiko, re, time
 
 def run(cmd, timeout=60):
     c = paramiko.SSHClient()
@@ -11,8 +11,16 @@ def run(cmd, timeout=60):
     finally:
         c.close()
 
-# Simpler: qojconsole relay already proxies DOMjudge; the team page was
-# previously verified rendering with qoj-team-refresh. The compiled twig cache
-# above proves both templates recompiled. Smoke: pulse twice = stable token.
-o, _ = run("curl -s 'http://127.0.0.1/qoj-json/pulse.json?cid=28'; echo; sleep 1; curl -s 'http://127.0.0.1/qoj-json/pulse.json?cid=28'; echo; curl -s 'http://127.0.0.1/qoj-json/pulse.json?cid=20'", 30)
-print(o)
+o, _ = run("cat /etc/icpc-version", 10)
+print('version file:', o.strip())
+o, _ = run("curl -s http://127.0.0.1:8090/ -o /dev/null -w '%{http_code}'", 20)
+print('console relay:', o.strip())
+o, _ = run("curl -s 'http://127.0.0.1/qoj-json/pulse.json?cid=28'", 20)
+print('pulse cid28:', o.strip()[:120])
+time.sleep(1.2)
+o, _ = run("curl -s 'http://127.0.0.1/qoj-json/pulse.json?cid=28'", 20)
+print('pulse again :', o.strip()[:120])
+o, _ = run("curl -s http://127.0.0.1/public -o /tmp/psb.html -w '%{http_code}'", 30)
+print('public page:', o.strip())
+o, _ = run("grep -c 'pending ? 1500' /tmp/psb.html", 10)
+print('cadence:', o.strip())
