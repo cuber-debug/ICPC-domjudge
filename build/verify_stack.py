@@ -531,8 +531,12 @@ def main() -> None:
             "installer must reject unhashed release assets")
     require("def desktop_dir(" in installer and "SHGetKnownFolderPath" in installer,
             "the shortcut follows a redirected desktop")
-    require("启动 ICPC Local.bat" in installer,
-            "the install root gets a double-clickable launcher")
+    require("启动 ICPC Local.vbs" in installer and "LAUNCH_VBS" in installer
+            and "qemu-system-x86_64w.exe" in installer and "CREATE_NO_WINDOW" in installer,
+            "launching must never leave a black cmd console in front of the VM")
+    require("def human_bytes(" in installer and "MB/s" in installer
+            and "{human_bytes(done)} / {human_bytes(total)}" in installer,
+            "the installer progress line must show megabytes per second and downloaded size")
     require("README_B64" in installer and 'ROOT / "README.txt"' in installer
             and "write_readme()" in installer,
             "installer drops a README in the install root")

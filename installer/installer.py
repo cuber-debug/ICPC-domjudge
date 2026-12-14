@@ -110,6 +110,16 @@ def log(msg: str) -> None:
     print(msg, flush=True)
 
 
+def human_bytes(n: float) -> str:
+    """Download sizes read as 0.62 GB rather than 662340812 bytes."""
+    units = ("B", "KB", "MB", "GB", "TB")
+    for unit in units:
+        if n < 1024 or unit == units[-1]:
+            return f"{int(n)} {unit}" if unit == "B" else f"{n:.2f} {unit}"
+        n /= 1024
+    return f"{n:.2f} TB"
+
+
 def sha256(path: Path) -> str:
     h = hashlib.sha256()
     with path.open("rb") as f:
@@ -484,6 +494,22 @@ AUTOFIT_VBS = (
     '-File ""%s""", 0, False' + NL
 )
 
+# Launcher for the desktop shortcut and the install root.  It works out whether
+# it sits in the install root or in addons\, then runs the batch invisible:
+# window style 0 hides the console the batch would otherwise open.
+LAUNCH_VBS = (
+    'Set fso = CreateObject("Scripting.FileSystemObject")' + NL +
+    'base = fso.GetParentFolderName(WScript.ScriptFullName)' + NL +
+    'If fso.FileExists(base & "\\images\\run-me.bat") Then' + NL +
+    '  root = base' + NL +
+    'Else' + NL +
+    '  root = fso.GetParentFolderName(base)' + NL +
+    'End If' + NL +
+    'Set sh = CreateObject("WScript.Shell")' + NL +
+    'sh.CurrentDirectory = root & "\\images"' + NL +
+    'sh.Run """" & root & "\\images\\run-me.bat""", 0, False' + NL
+)
+
 
 # The README that lands in the install root: how to start, where the pages are,
 # what to do when something looks wrong.  Base64 keeps the Chinese text intact
@@ -588,7 +614,11 @@ def shortcut() -> None:
     bat = IMAGES / "run-me.bat"
     bat.write_text(
         "@echo off\r\n"
-        f'set "Q={QEMU_DIR}\\qemu-system-x86_64.exe"\r\n'
+        # The windowed build is the same emulator without a console subsystem,
+        # so starting it never leaves a black cmd window pinned in front of the
+        # VNC viewer. Fall back to the plain build on an unusual QEMU layout.
+        f'set "Q={QEMU_DIR}\\qemu-system-x86_64w.exe"\r\n'
+        f'if not exist "%Q%" set "Q={QEMU_DIR}\\qemu-system-x86_64.exe"\r\n'
         f'set "V={VNC_VIEWER}"\r\n'
         f'set "D={IMAGES}"\r\n'
         f'set "A={ROOT}\\addons"\r\n'
@@ -609,28 +639,32 @@ def shortcut() -> None:
         "timeout /t 2 /nobreak >nul\r\n"
         'start "ICPC Local" "%V%" -PreferredEncoding Tight -AutoSelect=0 -FullColor=1 -QualityLevel=6 -CustomCompressLevel=1 -CompressLevel=0 -PointerEventInterval=8 -AlwaysCursor=1 -CursorType System -RemoteResize=0 -MenuKey F12 -FullScreen=0 -Maximize=1 127.0.0.1:5900\r\n'
         'start "" /b %SystemRoot%\\System32\\wscript.exe //nologo "%A%\\autofit.vbs"\r\n',
-        encoding="utf-8",
+        # newline="" keeps the explicit CRLFs literal; the default translation
+        # would write \r\r\n, which cmd tolerates but wscript's VBS parser does not.
+        encoding="utf-8", newline="",
     )
     addons = ROOT / "addons"
     addons.mkdir(parents=True, exist_ok=True)
     (addons / "autofit.ps1").write_text(AUTOFIT_PS1, encoding="utf-8")
-    (addons / "autofit.vbs").write_text(AUTOFIT_VBS % (addons / "autofit.ps1"), encoding="utf-8")
+    (addons / "autofit.vbs").write_text(AUTOFIT_VBS % (addons / "autofit.ps1"), encoding="utf-8", newline="")
+    # A .vbs launcher runs under wscript (GUI subsystem), so double-clicking it
+    # never opens a console at all; the batch file behind it is invisible.
+    launcher = LAUNCH_VBS
+    (addons / "launch.vbs").write_text(launcher, encoding="utf-8", newline="")
     link = desktop_dir() / f"{APP}.lnk"
+    wscript = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "wscript.exe"
     ps = (
         "$s=(New-Object -COM WScript.Shell).CreateShortcut('%s');"
-        "$s.TargetPath='%s';$s.WorkingDirectory='%s';$s.Save()"
-    ) % (link, bat, IMAGES)
+        "$s.TargetPath='%s';$s.Arguments='//nologo \"%s\"';"
+        "$s.WorkingDirectory='%s';$s.Save()"
+    ) % (link, wscript, addons / "launch.vbs", ROOT)
     subprocess.run(["powershell", "-NoProfile", "-Command", ps], check=False)
     # A launcher in the install root: people look there first, and the real
     # run-me.bat hides one level down inside images\.
-    starter = ROOT / "启动 ICPC Local.bat"
+    starter = ROOT / "启动 ICPC Local.vbs"
     try:
-        starter.write_text(
-            "@echo off\r\n"
-            'cd /d "%~dp0"\r\n'
-            'call "images\\run-me.bat"\r\n',
-            encoding="utf-8",
-        )
+        starter.write_text(launcher, encoding="utf-8", newline="")
+        (ROOT / "启动 ICPC Local.bat").unlink(missing_ok=True)
         log(f"launcher: {starter}")
     except Exception as exc:  # noqa: BLE001
         log(f"launcher skipped: {exc}")
@@ -666,13 +700,23 @@ def run(manifest: dict, bar: ttk.Progressbar, label: tk.Label) -> None:
             root.after(0, lambda: label.config(text=text))
 
         def make_progress(name: str, index: int, count: int):
+            state = {"time": time.monotonic(), "done": 0, "speed": 0.0}
+
             def prog(done: int, total: int) -> None:
+                now = time.monotonic()
+                dt = now - state["time"]
+                if dt >= 0.4:
+                    state["speed"] = max(done - state["done"], 0) / dt
+                    state["time"], state["done"] = now, done
+
                 def update() -> None:
                     percent = done * 100 // max(total, 1)
                     bar["maximum"] = total
                     bar["value"] = done
                     label["text"] = (
-                        f"Stage 5/8 — {name} ({index}/{count}, {percent}%)"
+                        f"Stage 5/8 — {name} ({index}/{count}, {percent}%)\n"
+                        f"{human_bytes(done)} / {human_bytes(total)}"
+                        f" — {state['speed'] / 1048576:.1f} MB/s"
                     )
                 root.after(0, update)
             return prog
@@ -716,7 +760,11 @@ def run(manifest: dict, bar: ttk.Progressbar, label: tk.Label) -> None:
         shortcut()
         stage("Stage 8/8 — starting ICPC Local")
         root.after(0, lambda: bar.configure(value=bar["maximum"]))
-        subprocess.Popen([str(IMAGES / "run-me.bat")], shell=True)
+        flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
+        subprocess.Popen(
+            ["wscript.exe", "//nologo", str(ROOT / "addons" / "launch.vbs")],
+            creationflags=flags,
+        )
         root.after(1200, root.destroy)
     except Exception as exc:  # noqa: BLE001
         root.after(0, lambda: label.config(text=f"failed: {exc}"))
@@ -727,11 +775,11 @@ def main() -> int:
     global root
     root = tk.Tk()
     root.title(APP)
-    root.geometry("460x150")
+    root.geometry("640x170")
     tk.Label(root, text="ICPC Local installer", font=("Segoe UI", 13, "bold")).pack(pady=(14, 4))
-    label = tk.Label(root, text="checking for updates...")
+    label = tk.Label(root, text="checking for updates...", wraplength=620, justify="center")
     label.pack()
-    bar = ttk.Progressbar(root, length=400, mode="determinate")
+    bar = ttk.Progressbar(root, length=580, mode="determinate")
     bar.pack(pady=10)
     root.update()
 
