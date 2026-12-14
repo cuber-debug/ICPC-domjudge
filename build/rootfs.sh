@@ -277,9 +277,12 @@ fi
 rm -rf "$ROOT/var/lib/apt/lists"/* \
        "$ROOT/var/cache/apt/archives"/*.deb \
        "$ROOT/var/cache/debconf"/*.dat-old \
-       "$ROOT/var/log"/* \
        "$ROOT/tmp"/* \
        "$ROOT/var/tmp"/*
+# Empty the log tree but keep its directories: packages ship /var/log subdirs
+# (nginx needs /var/log/nginx) and fail at boot when mkfs bakes a tree without
+# them. Deleting the directories broke nginx on the v0.4.1 release image.
+find "$ROOT/var/log" -mindepth 1 ! -type d -delete 2>/dev/null || true
 find "$ROOT/usr/share/locale" -mindepth 1 -maxdepth 1 -type d \
   ! -name 'en*' ! -name 'zh*' -exec rm -rf {} + 2>/dev/null || true
 find "$ROOT/usr/share/help" -mindepth 1 -maxdepth 1 -type d \

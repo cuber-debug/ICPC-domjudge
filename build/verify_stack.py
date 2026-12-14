@@ -683,6 +683,11 @@ def main() -> None:
             "rootfs.sh must write a zstd-compressed qcow2 or releases regrow by gigabytes")
     require(rootfs_text.index('rm -rf "$ROOT/var/lib/apt/lists"/*') < rootfs_text.index("mkfs.ext4 -q -F -L ICPC"),
             "rootfs.sh must purge apt caches, logs, tmp and extra locales before mkfs bakes the tree")
+    require('find "$ROOT/var/log" -mindepth 1 ! -type d -delete' in rootfs_text,
+            "rootfs.sh must empty /var/log without deleting its directories "
+            "(nginx ships /var/log/nginx and fails at boot without it)")
+    require('"$ROOT/var/log"/*' not in rootfs_text,
+            "rootfs.sh must not remove the /var/log directory tree itself")
     require(workflow.count("compression-level: 0") >= 2 and "timeout-minutes: 45" in workflow,
             "release workflow must bound both jobs and stop re-compressing already compressed artifacts")
     require('"$HERE/workspace/usage.html"' in (STACK / "firstboot.sh").read_text(encoding="utf-8"),
