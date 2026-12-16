@@ -139,8 +139,7 @@ table.scoreboard .qoj-pending-bridge{min-height:inherit !important;box-sizing:in
 </style>
 <script id="qoj-pending-scoreboard-bridge">
 (function () {
-  // Once the authoritative public row is available, local guessing is retired.
-  var publicRowReady = false;
+  // /public is not served locally; local pending guessing is retired.
   function pendingLabels() {
     var labels = new Set();
     // AJAX fragments have changed table and state class names across DOMjudge
@@ -202,24 +201,8 @@ table.scoreboard .qoj-pending-bridge{min-height:inherit !important;box-sizing:in
     });
   }
   function copyOwnRowFromPublic() {
-    var ownRow = document.querySelector('table.scoreboard tbody tr[id^="team:"]');
-    if (!ownRow) return;
-    var ownId = ownRow.id;
-    fetch('/public', {credentials: 'same-origin', cache: 'no-store'})
-      .then(function (r) { return r.ok ? r.text() : ''; })
-      .then(function (html) {
-        if (!html) return;
-        var doc = new DOMParser().parseFromString(html, 'text/html');
-        var publicRow = doc.getElementById(ownId);
-        if (!publicRow) return;
-        // The public board is authoritative for every score, try count and
-        // pending state. Mirror the whole local-team row, not one guessed cell.
-        publicRowReady = true;
-        if (ownRow.innerHTML !== publicRow.innerHTML) {
-          ownRow.className = publicRow.className;
-          ownRow.innerHTML = publicRow.innerHTML;
-        }
-      }).catch(function () { /* paintPending remains the offline fallback */ });
+    // /public is not served locally: the team scoreboard row is authoritative.
+    return;
   }
   var syncTimer = null;
   function schedule() {

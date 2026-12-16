@@ -203,6 +203,10 @@ def activate_contest(cid):
         conn.commit()
     finally:
         conn.close()
+    try:
+        enroll_team_in_current_contest(_team_id(), cid)
+    except Exception as exc:  # noqa: BLE001
+        print("activate_contest: enroll local team failed: %s" % exc)
     print("activate_contest: enabled cid=%d (touched %d rows)" % (cid, disabled))
     return cid
 

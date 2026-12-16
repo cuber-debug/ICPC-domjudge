@@ -449,10 +449,10 @@ def main() -> None:
             and "UNIX_TIMESTAMP()+7*86400,1,0,0,0,1," in _qc,
             "a mirrored contest must stay closed to all teams: otherwise every enabled "
             "account (leftover demo teams) is ranked on the board and may submit into it")
-    require("public { return 302 /login;" not in text("etc/nginx/domjudge")
-            and "public { return 404;" not in text("etc/nginx/domjudge"),
-            "the nginx site must not shadow /public: the mirror's front end and the "
-            "team page's authoritative-row fetch both live there")
+    require("location = /public { return 302 /team; }" in text("etc/nginx/domjudge")
+            and "fetch('/public'" not in team_base,
+            "/public is not served locally: anonymous board entry points to /team, "
+            "which requires a team login")
     _fs = ROOT.parent / "tools" / "reseed-board.sh"
     fix_sichuan = _fs.read_text(encoding="utf-8") if _fs.exists() else ""
     require(bool(fix_sichuan), "tools/reseed-board.sh must ship: it is what refills a board")
@@ -489,13 +489,10 @@ def main() -> None:
             and "box.className = 'score_incorrect score_pending qoj-pending-bridge'" in team_base
             and "box.innerHTML = '&nbsp;<span>1 try</span>';" in team_base
             and "function copyOwnRowFromPublic()" in team_base
-            and "fetch('/public'" in team_base
+            and "fetch('/public'" not in team_base
             and "'/public/scoreboard'" not in team_base
-            and "ownRow.innerHTML = publicRow.innerHTML" in team_base
-            and "authoritative for every score" in team_base
-            and "var publicRowReady = false" in team_base
+            and "/public is not served locally" in team_base
             and "Never manufacture local pending cells" in team_base
-            and "publicRowReady = true;" in team_base
             and ".score_incorrect.score_pending" in team_base
             and "labelsInHeader.indexOf(label)" in team_base
             and ".sol_pending, .sol_running" in team_base

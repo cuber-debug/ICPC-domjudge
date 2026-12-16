@@ -52,6 +52,7 @@ server {
 
     listen 80;
     location = / { return 302 /team; }
+    location = /public { return 302 /team; }
     listen [::]:80;
     server_name localhost;
 

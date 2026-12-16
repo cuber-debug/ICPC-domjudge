@@ -135,6 +135,33 @@ def fix_times(target_cid, qoj_cid):
             cur.execute("UPDATE contest SET enabled=0, deactivatetime=UNIX_TIMESTAMP() "
                         "WHERE externalid LIKE 'qoj:%%' AND cid<>%s", (target_cid,))
             cur.execute("UPDATE contest SET enabled=1, public=0 WHERE cid=%s", (target_cid,))
+            # A contest closed to all teams (open_to_all_teams=0) only shows the
+            # teams listed in contestteam.  Without the bound local team /team
+            # renders "no active contest", so enroll it as a starred entry.
+            our_team = (cfg.get("our_team") or "accuber").strip() or "accuber"
+            cur.execute("SELECT teamid FROM team WHERE externalid=%s OR name=%s "
+                        "ORDER BY teamid LIMIT 1", (our_team, our_team))
+            trow = cur.fetchone()
+            if trow:
+                teamid = int(trow[0])
+            else:
+                cur.execute("INSERT INTO team (externalid, name, display_name, categoryid, "
+                            "affilid, enabled, penalty) VALUES (%s,%s,%s,4,NULL,1,0)",
+                            (our_team, our_team, our_team))
+                teamid = int(cur.lastrowid)
+            cur.execute("INSERT IGNORE INTO contestteam (cid,teamid) VALUES (%s,%s)",
+                        (target_cid, teamid))
+            cur.execute("INSERT IGNORE INTO scorecache "
+                        "(cid,teamid,probid,submissions_restricted,pending_restricted,"
+                        "solvetime_restricted,is_correct_restricted,submissions_public,"
+                        "pending_public,solvetime_public,is_correct_public,is_first_to_solve) "
+                        "SELECT %s,%s,cp.probid,0,0,0,0,0,0,0,0,0 "
+                        "FROM contestproblem cp WHERE cp.cid=%s",
+                        (target_cid, teamid, target_cid))
+            cur.execute("INSERT IGNORE INTO rankcache "
+                        "(cid,teamid,points_restricted,totaltime_restricted,"
+                        "points_public,totaltime_public) VALUES (%s,%s,0,0,0,0)",
+                        (target_cid, teamid))
             start = (cfg.get("start") or "").strip()
             dur = int(cfg.get("duration_min") or 300)
             if start:
